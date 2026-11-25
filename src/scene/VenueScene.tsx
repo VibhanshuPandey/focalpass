@@ -1,0 +1,138 @@
+"use client";
+
+import { useEffect, useMemo } from "react";
+import { Canvas, useThree } from "@react-three/fiber";
+import { InstancedMesh, PerspectiveCamera, Vector3 } from "three";
+import { useStore } from "zustand";
+import type { Layout, Seat } from "@/venue/layout";
+import type { Venue } from "@/venue/schema";
+import { overviewPose, seatPose, sectionPose, type CameraPose } from "@/venue/camera";
+import type { ViewStore } from "@/state/view";
+import { CameraRig } from "./CameraRig";
+import { DevTools } from "./DevTools";
+import { Room } from "./Room";
+import { Screen } from "./Screen";
+import { SeatInstances } from "./SeatInstances";
+
+type Props = { venue: Venue; layout: Layout; store: ViewStore; className?: string };
+
+export function VenueScene({ venue, layout, store, className }: Props) {
+  return (
+    <div className={className} data-testid="venue-canvas">
+      <Canvas dpr={[1, 2]} camera={{ fov: 50, near: 0.05, far: 400 }} gl={{ antialias: true }}>
+        <color attach="background" args={["#0b0d12"]} />
+        <ambientLight intensity={0.55} />
+        <directionalLight position={[6, 18, 22]} intensity={1.3} />
+        <Scene venue={venue} layout={layout} store={store} />
+        <DevTools />
+      </Canvas>
+    </div>
+  );
+}
+
+function Scene({ venue, layout, store }: Omit<Props, "className">) {
+  const mode = useStore(store, (s) => s.mode);
+  const sectionId = useStore(store, (s) => s.sectionId);
+  const seatId = useStore(store, (s) => s.seatId);
+  const size = useThree((s) => s.size);
+  const aspect = size.width / Math.max(1, size.height);
+
+  const seatsByTier = useMemo(() => {
+    const m = new Map<string, Seat[]>();
+    for (const s of layout.seats) m.set(s.tierId, [...(m.get(s.tierId) ?? []), s]);
+    return m;
+  }, [layout]);
+
+  const pose: CameraPose = useMemo(() => {
+    if (mode === "seat" && seatId) {
+      const seat = layout.seats.find((s) => s.id === seatId);
+      if (seat) return seatPose(seat, venue);
+    }
+    if (mode !== "overview" && sectionId) {
+      const sec = layout.sections.find((s) => s.id === sectionId);
+      if (sec) return sectionPose(sec, layout, aspect);
+    }
+    return overviewPose(venue, layout, aspect);
+  }, [mode, sectionId, seatId, layout, venue, aspect]);
+
+  const onPick = (seat: Seat) => {
+    const st = store.getState();
+    if (st.mode === "overview") st.selectSection(seat.sectionId);
+    else st.selectSeat(seat.id);
+  };
+
+  return (
+    <>
+      <Screen venue={venue} />
+      <Room venue={venue} />
+      {venue.tiers.map((tier) => (
+        <SeatInstances
+          key={tier.id}
+          venue={venue}
+          tier={tier}
+          seats={seatsByTier.get(tier.id) ?? []}
+          mode={mode}
+          sectionId={sectionId}
+          seatId={seatId}
+          onPick={onPick}
+        />
+      ))}
+      <CameraRig pose={pose} lookAround={mode === "seat"} />
+      <TestHooks venue={venue} layout={layout} store={store} />
+    </>
+  );
+}
+
+const hooksOn = process.env.NEXT_PUBLIC_TEST_HOOKS === "1" || process.env.NODE_ENV === "development";
+
+function TestHooks({ venue, layout, store }: Omit<Props, "className">) {
+  const camera = useThree((s) => s.camera) as PerspectiveCamera;
+  const scene = useThree((s) => s.scene);
+  const gl = useThree((s) => s.gl);
+  useEffect(() => {
+    if (!hooksOn) return;
+    const dirOf = (p: CameraPose): [number, number, number] => {
+      const v = new Vector3(p.target[0] - p.position[0], p.target[1] - p.position[1], p.target[2] - p.position[2]).normalize();
+      return [v.x, v.y, v.z];
+    };
+    const w = window as unknown as { __focalpass?: unknown };
+    w.__focalpass = {
+      ready: true,
+      view: () => {
+        const { mode, sectionId, seatId } = store.getState();
+        return { mode, sectionId, seatId };
+      },
+      selectSeat: (id: string) => store.getState().selectSeat(id),
+      selectSection: (id: string) => store.getState().selectSection(id),
+      back: () => store.getState().back(),
+      camera: () => {
+        const d = camera.getWorldDirection(new Vector3());
+        return { position: camera.position.toArray(), direction: [d.x, d.y, d.z], fov: camera.fov };
+      },
+      seatPose: (id: string) => {
+        const seat = layout.seats.find((s) => s.id === id);
+        if (!seat) throw new Error("unknown seat " + id);
+        const p = seatPose(seat, venue);
+        return { position: p.position, direction: dirOf(p), fov: p.fov };
+      },
+      seatScreen: (id: string) => {
+        const seat = layout.seats.find((s) => s.id === id);
+        if (!seat) throw new Error("unknown seat " + id);
+        const p = new Vector3(seat.position[0], seat.position[1] + 0.45, seat.position[2]).project(camera);
+        const rect = gl.domElement.getBoundingClientRect();
+        return { x: rect.left + ((p.x + 1) / 2) * rect.width, y: rect.top + ((1 - p.y) / 2) * rect.height };
+      },
+      seatMeshes: () => {
+        let n = 0;
+        scene.traverse((o) => {
+          if (o instanceof InstancedMesh && o.userData.seatTier) n++;
+        });
+        return n;
+      },
+    };
+    return () => {
+      delete w.__focalpass;
+    };
+  }, [camera, scene, gl, store, layout, venue]);
+  return null;
+}

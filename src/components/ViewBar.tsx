@@ -1,0 +1,51 @@
+"use client";
+
+import { useStore } from "zustand";
+import type { Layout } from "@/venue/layout";
+import type { Venue } from "@/venue/schema";
+import type { ViewStore } from "@/state/view";
+
+const titleCase = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+/** Top bar: Back on the left (thumb/mouse start point), what you are looking at in the middle. */
+export function ViewBar({ venue, layout, store }: { venue: Venue; layout: Layout; store: ViewStore }) {
+  const mode = useStore(store, (s) => s.mode);
+  const sectionId = useStore(store, (s) => s.sectionId);
+  const seatId = useStore(store, (s) => s.seatId);
+  const back = useStore(store, (s) => s.back);
+
+  const section = layout.sections.find((s) => s.id === sectionId);
+  const seat = layout.seats.find((s) => s.id === seatId);
+
+  let title = venue.name;
+  let hint = "Tap a block of seats";
+  if (mode === "section" && section) {
+    title = section.label;
+    hint = "Tap a seat to see its view";
+  }
+  if (mode === "seat" && seat) {
+    const cat = venue.categories[seat.category];
+    title = `${titleCase(seat.category)} · Row ${seat.row} · Seat ${seat.number}`;
+    hint = cat ? `₹${cat.price} · drag to look around` : "drag to look around";
+  }
+
+  return (
+    <div
+      data-testid="view-bar"
+      className="pointer-events-none absolute inset-x-0 top-0 z-10 flex items-center gap-3 p-3"
+    >
+      <button
+        type="button"
+        onClick={back}
+        disabled={mode === "overview"}
+        className="pointer-events-auto h-11 min-w-11 rounded-full bg-white/10 px-4 text-sm font-medium text-white backdrop-blur transition hover:bg-white/20 disabled:opacity-0"
+      >
+        Back
+      </button>
+      <div className="min-w-0 flex-1 text-white" aria-live="polite">
+        <p className="truncate text-base font-semibold">{title}</p>
+        <p className="truncate text-xs text-white/70">{hint}</p>
+      </div>
+    </div>
+  );
+}

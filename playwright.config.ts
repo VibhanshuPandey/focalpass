@@ -6,7 +6,10 @@ export default defineConfig({
   fullyParallel: false,
   workers: 1,
   reporter: "line",
-  use: { baseURL: "http://localhost:3100" },
+  use: {
+    baseURL: "http://localhost:3100",
+    launchOptions: { args: ["--enable-unsafe-swiftshader", "--use-angle=swiftshader", "--enable-webgl", "--ignore-gpu-blocklist"] },
+  },
   projects: [
     { name: "desktop", use: { viewport: { width: 1440, height: 900 } } },
     {

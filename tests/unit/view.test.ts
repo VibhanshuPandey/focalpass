@@ -1,0 +1,65 @@
+import { beforeEach, describe, expect, test } from "vitest";
+import cinema from "@/venue/venues/grand-cinema.json";
+import { parseVenue } from "@/venue/schema";
+import { layoutVenue } from "@/venue/layout";
+import { createViewStore, type ViewStore } from "@/state/view";
+
+const layout = layoutVenue(parseVenue(cinema));
+let store: ViewStore;
+beforeEach(() => {
+  store = createViewStore(layout);
+});
+const s = () => store.getState();
+
+describe("view store", () => {
+  test("starts in overview", () => {
+    expect(s().mode).toBe("overview");
+    expect(s().sectionId).toBeUndefined();
+    expect(s().seatId).toBeUndefined();
+  });
+
+  test("selectSection moves to section mode", () => {
+    s().selectSection("stalls-1");
+    expect(s().mode).toBe("section");
+    expect(s().sectionId).toBe("stalls-1");
+  });
+
+  test("selectSeat from a section moves to seat mode", () => {
+    s().selectSection("stalls-1");
+    s().selectSeat("stalls-F-7");
+    expect(s().mode).toBe("seat");
+    expect(s().seatId).toBe("stalls-F-7");
+  });
+
+  test("selectSeat from overview also sets the seat's section", () => {
+    s().selectSeat("stalls-A-1");
+    expect(s().mode).toBe("seat");
+    expect(s().sectionId).toBe("stalls-0");
+  });
+
+  test("selectSeat while in seat mode switches seats", () => {
+    s().selectSeat("stalls-A-1");
+    s().selectSeat("recliners-K-3");
+    expect(s().seatId).toBe("recliners-K-3");
+    expect(s().sectionId).toBe("recliners-0");
+  });
+
+  test("back goes seat -> section -> overview and stays there", () => {
+    s().selectSeat("stalls-F-7");
+    s().back();
+    expect(s().mode).toBe("section");
+    expect(s().seatId).toBeUndefined();
+    expect(s().sectionId).toBe("stalls-1");
+    s().back();
+    expect(s().mode).toBe("overview");
+    expect(s().sectionId).toBeUndefined();
+    s().back();
+    expect(s().mode).toBe("overview");
+  });
+
+  test("unknown ids are ignored", () => {
+    s().selectSeat("nope-Z-99");
+    s().selectSection("nope");
+    expect(s().mode).toBe("overview");
+  });
+});

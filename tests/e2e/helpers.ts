@@ -1,0 +1,41 @@
+import type { Page } from "@playwright/test";
+
+export type Vec = [number, number, number];
+export type Hooks = {
+  ready: boolean;
+  view(): { mode: string; sectionId?: string; seatId?: string };
+  selectSeat(id: string): void;
+  selectSection(id: string): void;
+  back(): void;
+  camera(): { position: Vec; direction: Vec; fov: number };
+  seatPose(id: string): { position: Vec; direction: Vec; fov: number };
+  seatMeshes(): number;
+  seatScreen(id: string): { x: number; y: number };
+};
+
+declare global {
+  interface Window {
+    __focalpass?: Hooks;
+  }
+}
+
+export async function openCinema(page: Page): Promise<string[]> {
+  const errors: string[] = [];
+  page.on("console", (m) => {
+    if (m.type() === "error") errors.push(m.text());
+  });
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.goto("/cinema");
+  await page.waitForFunction(() => window.__focalpass?.ready === true, null, { timeout: 30_000 });
+  return errors;
+}
+
+export async function cameraGap(page: Page, seatId: string): Promise<{ pos: number; dir: number }> {
+  return page.evaluate((id) => {
+    const h = window.__focalpass!;
+    const c = h.camera();
+    const p = h.seatPose(id);
+    const d = (a: number[], b: number[]) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+    return { pos: d(c.position, p.position), dir: d(c.direction, p.direction) };
+  }, seatId);
+}
