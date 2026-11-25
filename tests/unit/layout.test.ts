@@ -1,0 +1,83 @@
+import { describe, expect, test } from "vitest";
+import cinema from "@/venue/venues/grand-cinema.json";
+import { parseVenue } from "@/venue/schema";
+import { layoutVenue, type Seat } from "@/venue/layout";
+
+const venue = parseVenue(cinema);
+const { seats, sections } = layoutVenue(venue);
+const byId = new Map(seats.map((s) => [s.id, s]));
+const get = (id: string): Seat => {
+  const s = byId.get(id);
+  if (!s) throw new Error("missing seat " + id);
+  return s;
+};
+const dist = (a: Seat, b: Seat) => Math.hypot(a.position[0] - b.position[0], a.position[2] - b.position[2]);
+
+describe("layoutVenue", () => {
+  test("one seat per schema seat", () => {
+    const total = venue.tiers.flatMap((t) => t.rows).reduce((n, r) => n + r.seats, 0);
+    expect(seats).toHaveLength(total);
+  });
+
+  test("ids are unique and follow tier-row-number", () => {
+    expect(new Set(seats.map((s) => s.id)).size).toBe(seats.length);
+    for (const s of seats) expect(s.id).toBe(`${s.tierId}-${s.row}-${s.number}`);
+    expect(byId.has("stalls-A-1")).toBe(true);
+    expect(byId.has("stalls-A-22")).toBe(true);
+    expect(byId.has("recliners-L-10")).toBe(true);
+  });
+
+  test("each row sits higher and further back than the row in front", () => {
+    for (const tier of venue.tiers) {
+      for (let r = 1; r < tier.rows.length; r++) {
+        const front = get(`${tier.id}-${tier.rows[r - 1].label}-1`);
+        const back = get(`${tier.id}-${tier.rows[r].label}-1`);
+        expect(back.position[1]).toBeGreaterThan(front.position[1]);
+        expect(back.position[2]).toBeGreaterThan(front.position[2]);
+      }
+    }
+  });
+
+  test("seat 1 is on the audience's left (negative x)", () => {
+    expect(get("stalls-A-1").position[0]).toBeLessThan(0);
+  });
+
+  test("symmetric rows are mirrored about x = 0", () => {
+    const a = get("stalls-C-1");
+    const b = get("stalls-C-22");
+    expect(a.position[0]).toBeCloseTo(-b.position[0], 6);
+    expect(a.position[2]).toBeCloseTo(b.position[2], 6);
+  });
+
+  test("rows curve toward the screen at the ends", () => {
+    expect(get("stalls-C-1").position[2]).toBeLessThan(get("stalls-C-11").position[2]);
+  });
+
+  test("an aisle leaves a gap wider than 1.5 seat spacings", () => {
+    const spacing = venue.tiers[0].seatSpacingX;
+    expect(dist(get("stalls-A-5"), get("stalls-A-6"))).toBeGreaterThan(1.5 * spacing);
+    expect(dist(get("stalls-A-6"), get("stalls-A-7"))).toBeLessThan(1.1 * spacing);
+  });
+
+  test("every seat is in exactly one section", () => {
+    const counts = new Map<string, number>();
+    for (const sec of sections) for (const id of sec.seatIds) counts.set(id, (counts.get(id) ?? 0) + 1);
+    expect(counts.size).toBe(seats.length);
+    for (const n of counts.values()) expect(n).toBe(1);
+    for (const s of seats) expect(sections.find((x) => x.id === s.sectionId)?.seatIds).toContain(s.id);
+  });
+
+  test("stalls split into Left, Centre and Right sections", () => {
+    const labels = sections.filter((s) => s.tierId === "stalls").map((s) => s.label);
+    expect(labels).toEqual(["Stalls Left", "Stalls Centre", "Stalls Right"]);
+  });
+
+  test("every seat faces the screen centre within 1 degree", () => {
+    for (const s of seats) {
+      const want = Math.atan2(-s.position[0], -s.position[2]);
+      let diff = Math.abs(s.rotationY - want) % (2 * Math.PI);
+      if (diff > Math.PI) diff = 2 * Math.PI - diff;
+      expect(diff).toBeLessThan((1 * Math.PI) / 180);
+    }
+  });
+});
