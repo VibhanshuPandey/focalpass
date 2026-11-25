@@ -16,6 +16,7 @@ type Props = {
 };
 
 const SELECTED = new Color("#ffffff");
+const DRAG_PX = 6;
 const DIM = new Color("#3a3f4c");
 
 /** All seats of one tier in a single InstancedMesh (one draw call). */
@@ -54,6 +55,9 @@ export function SeatInstances({ venue, tier, seats, mode, sectionId, seatId, onP
 
   const pick = (e: ThreeEvent<MouseEvent>) => {
     if (e.instanceId === undefined) return;
+    // R3F fires onClick for any press+release on the same mesh, however far the pointer moved.
+    // A drag (orbit or look-around) that ends over a seat must not pick it.
+    if (e.delta > DRAG_PX) return;
     e.stopPropagation();
     const seat = seats[e.instanceId];
     if (seat) onPick(seat);

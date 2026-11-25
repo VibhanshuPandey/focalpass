@@ -8,7 +8,9 @@ import type { ViewStore } from "@/state/view";
 const titleCase = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 /** Top bar: Back on the left (thumb/mouse start point), what you are looking at in the middle. */
-export function ViewBar({ venue, layout, store }: { venue: Venue; layout: Layout; store: ViewStore }) {
+type Props = { venue: Venue; layout: Layout; store: ViewStore; in3d: boolean };
+
+export function ViewBar({ venue, layout, store, in3d }: Props) {
   const mode = useStore(store, (s) => s.mode);
   const sectionId = useStore(store, (s) => s.sectionId);
   const seatId = useStore(store, (s) => s.seatId);
@@ -18,15 +20,16 @@ export function ViewBar({ venue, layout, store }: { venue: Venue; layout: Layout
   const seat = layout.seats.find((s) => s.id === seatId);
 
   let title = venue.name;
-  let hint = "Tap a block of seats";
+  let hint = in3d ? "Tap a block of seats" : "Pick a seat";
   if (mode === "section" && section) {
     title = section.label;
-    hint = "Tap a seat to see its view";
+    hint = in3d ? "Tap a seat to see its view" : "Pick a seat";
   }
   if (mode === "seat" && seat) {
     const cat = venue.categories[seat.category];
     title = `${titleCase(seat.category)} · Row ${seat.row} · Seat ${seat.number}`;
-    hint = cat ? `₹${cat.price} · drag to look around` : "drag to look around";
+    const price = cat ? `₹${cat.price}` : "";
+    hint = in3d ? [price, "drag to look around"].filter(Boolean).join(" · ") : price;
   }
 
   return (

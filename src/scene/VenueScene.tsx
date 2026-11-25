@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo } from "react";
+import { Component, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Canvas, useThree } from "@react-three/fiber";
 import { InstancedMesh, PerspectiveCamera, Vector3 } from "three";
 import { useStore } from "zustand";
@@ -14,9 +14,31 @@ import { Room } from "./Room";
 import { Screen } from "./Screen";
 import { SeatInstances } from "./SeatInstances";
 
-type Props = { venue: Venue; layout: Layout; store: ViewStore; className?: string };
+type Props = { venue: Venue; layout: Layout; store: ViewStore; className?: string; onFail?: () => void };
 
-export function VenueScene({ venue, layout, store, className }: Props) {
+/** Catches renderer failures (no context, lost driver) so the page can fall back to the 2D grid. */
+class SceneBoundary extends Component<{ onFail?: () => void; children: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  componentDidCatch() {
+    this.props.onFail?.();
+  }
+  render() {
+    return this.state.failed ? null : this.props.children;
+  }
+}
+
+export function VenueScene(props: Props) {
+  return (
+    <SceneBoundary onFail={props.onFail}>
+      <VenueCanvas {...props} />
+    </SceneBoundary>
+  );
+}
+
+function VenueCanvas({ venue, layout, store, className }: Props) {
   const mode = useStore(store, (s) => s.mode);
   return (
     // data-touch drives touch-action in globals.css: one-finger swipes scroll the page except in seat view.
@@ -32,12 +54,12 @@ export function VenueScene({ venue, layout, store, className }: Props) {
   );
 }
 
-function Scene({ venue, layout, store }: Omit<Props, "className">) {
+function Scene({ venue, layout, store }: Omit<Props, "className" | "onFail">) {
   const mode = useStore(store, (s) => s.mode);
   const sectionId = useStore(store, (s) => s.sectionId);
   const seatId = useStore(store, (s) => s.seatId);
   const size = useThree((s) => s.size);
-  const aspect = size.width / Math.max(1, size.height);
+  const aspect = useStableAspect(size.width / Math.max(1, size.height));
 
   const seatsByTier = useMemo(() => {
     const m = new Map<string, Seat[]>();
@@ -45,17 +67,20 @@ function Scene({ venue, layout, store }: Omit<Props, "className">) {
     return m;
   }, [layout]);
 
-  const pose: CameraPose = useMemo(() => {
-    if (mode === "seat" && seatId) {
-      const seat = layout.seats.find((s) => s.id === seatId);
-      if (seat) return seatPose(seat, venue);
-    }
+  // Seat view does not depend on the screen shape, so a resize never turns your head back.
+  const seatView = useMemo(() => {
+    const seat = mode === "seat" && seatId ? layout.seats.find((s) => s.id === seatId) : undefined;
+    return seat ? seatPose(seat, venue) : undefined;
+  }, [mode, seatId, layout, venue]);
+
+  const framed: CameraPose = useMemo(() => {
     if (mode !== "overview" && sectionId) {
       const sec = layout.sections.find((s) => s.id === sectionId);
       if (sec) return sectionPose(sec, layout, aspect);
     }
     return overviewPose(venue, layout, aspect);
-  }, [mode, sectionId, seatId, layout, venue, aspect]);
+  }, [mode, sectionId, layout, venue, aspect]);
+  const pose = seatView ?? framed;
 
   const onPick = (seat: Seat) => {
     const st = store.getState();
@@ -85,12 +110,23 @@ function Scene({ venue, layout, store }: Omit<Props, "className">) {
   );
 }
 
+/**
+ * Aspect used for framing. Small changes (a phone's URL bar showing or hiding, a scrollbar) keep the
+ * current framing; only a real change such as rotating the phone (more than 20%) re-frames.
+ */
+function useStableAspect(aspect: number): number {
+  const [stable, setStable] = useState(aspect > 0 ? aspect : 1);
+  if (aspect > 0 && Math.abs(Math.log(aspect / stable)) > 0.2) setStable(aspect);
+  return stable;
+}
+
 const hooksOn = process.env.NEXT_PUBLIC_TEST_HOOKS === "1" || process.env.NODE_ENV === "development";
 
-function TestHooks({ venue, layout, store }: Omit<Props, "className">) {
+function TestHooks({ venue, layout, store }: Omit<Props, "className" | "onFail">) {
   const camera = useThree((s) => s.camera) as PerspectiveCamera;
   const scene = useThree((s) => s.scene);
   const gl = useThree((s) => s.gl);
+  const size = useThree((s) => s.size);
   useEffect(() => {
     if (!hooksOn) return;
     const dirOf = (p: CameraPose): [number, number, number] => {
@@ -124,6 +160,12 @@ function TestHooks({ venue, layout, store }: Omit<Props, "className">) {
         const rect = gl.domElement.getBoundingClientRect();
         return { x: rect.left + ((p.x + 1) / 2) * rect.width, y: rect.top + ((1 - p.y) / 2) * rect.height };
       },
+      sectionPose: (id: string) => {
+        const sec = layout.sections.find((s) => s.id === id);
+        if (!sec) throw new Error("unknown section " + id);
+        const p = sectionPose(sec, layout, size.width / Math.max(1, size.height));
+        return { position: p.position, direction: dirOf(p), fov: p.fov };
+      },
       seatMeshes: () => {
         let n = 0;
         scene.traverse((o) => {
@@ -135,6 +177,6 @@ function TestHooks({ venue, layout, store }: Omit<Props, "className">) {
     return () => {
       delete w.__focalpass;
     };
-  }, [camera, scene, gl, store, layout, venue]);
+  }, [camera, scene, gl, size, store, layout, venue]);
   return null;
 }

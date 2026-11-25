@@ -62,3 +62,62 @@ test("clicking a section then a seat with the mouse works", async ({ page }) => 
   await page.mouse.click(p.x, p.y);
   await expect.poll(() => page.evaluate(() => window.__focalpass!.view().seatId)).toBe("stalls-F-11");
 });
+
+test("Back during a fly-in settles on the section view", async ({ page }) => {
+  await openCinema(page);
+  await page.evaluate(() => window.__focalpass!.selectSeat("stalls-F-7"));
+  await page.waitForTimeout(300);
+  await page.evaluate(() => window.__focalpass!.back());
+  await cameraSettled(page);
+  const gap = await page.evaluate(() => {
+    const h = window.__focalpass!;
+    const c = h.camera().position;
+    const p = h.sectionPose("stalls-1").position;
+    return Math.hypot(c[0] - p[0], c[1] - p[1], c[2] - p[2]);
+  });
+  expect(gap).toBeLessThan(0.05);
+  expect(await page.evaluate(() => window.__focalpass!.view().mode)).toBe("section");
+});
+
+test("dragging to look around and releasing over a seat does not change seat", async ({ page }) => {
+  await openCinema(page);
+  await page.evaluate(() => window.__focalpass!.selectSeat("stalls-F-7"));
+  await cameraSettled(page);
+  const front = await page.evaluate(() => window.__focalpass!.seatScreen("stalls-E-8"));
+  await page.mouse.move(720, 200);
+  await page.mouse.down();
+  await page.mouse.move(front.x, front.y, { steps: 12 });
+  await page.mouse.up();
+  await page.waitForTimeout(400);
+  expect(await page.evaluate(() => window.__focalpass!.view().seatId)).toBe("stalls-F-7");
+});
+
+test("orbit-dragging across seats in overview does not open a section", async ({ page }) => {
+  await openCinema(page);
+  const a = await page.evaluate(() => window.__focalpass!.seatScreen("stalls-F-3"));
+  const b = await page.evaluate(() => window.__focalpass!.seatScreen("stalls-F-20"));
+  await page.mouse.move(a.x, a.y);
+  await page.mouse.down();
+  await page.mouse.move(b.x, b.y, { steps: 12 });
+  await page.mouse.up();
+  await page.waitForTimeout(400);
+  expect(await page.evaluate(() => window.__focalpass!.view().mode)).toBe("overview");
+});
+
+test("a small height change (phone URL bar) keeps where you are looking in seat view", async ({ page }) => {
+  await openCinema(page);
+  await page.evaluate(() => window.__focalpass!.selectSeat("stalls-F-7"));
+  await cameraSettled(page);
+  // look around: drag sideways in empty space above the seats
+  await page.mouse.move(500, 150);
+  await page.mouse.down();
+  await page.mouse.move(800, 150, { steps: 10 });
+  await page.mouse.up();
+  await cameraSettled(page);
+  const before = await page.evaluate(() => window.__focalpass!.camera().direction);
+  await page.setViewportSize({ width: 1440, height: 840 });
+  await page.waitForTimeout(300);
+  await cameraSettled(page);
+  const after = await page.evaluate(() => window.__focalpass!.camera().direction);
+  expect(Math.hypot(before[0] - after[0], before[1] - after[1], before[2] - after[2])).toBeLessThan(0.01);
+});

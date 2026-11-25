@@ -93,3 +93,34 @@ test("tapping seats in 3D still selects a section, then a seat", async ({ page }
   await page.touchscreen.tap(p.x, p.y);
   await expect.poll(() => page.evaluate(() => window.__focalpass!.view().seatId)).toBe("stalls-F-11");
 });
+
+test("if 3D fails after the WebGL check, the grid shows instead of a blank page", async ({ page }) => {
+  await page.addInitScript(() => {
+    let webglCalls = 0;
+    const orig = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, type: string, ...rest: unknown[]) {
+      if (type.startsWith("webgl") && ++webglCalls > 1) return null;
+      return (orig as (...a: unknown[]) => unknown).call(this, type, ...rest);
+    } as typeof orig;
+  });
+  await page.goto("/cinema");
+  await expect(page.getByText("3D view is not available on this device")).toBeVisible();
+  await expect(page.getByTestId("seat-grid")).toBeVisible();
+});
+
+test("without 3D the top bar does not tell you to drag or tap blocks", async ({ page }) => {
+  await page.addInitScript(() => {
+    const orig = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, type: string, ...rest: unknown[]) {
+      if (type.startsWith("webgl")) return null;
+      return (orig as (...a: unknown[]) => unknown).call(this, type, ...rest);
+    } as typeof orig;
+  });
+  await page.goto("/cinema");
+  const bar = page.getByTestId("view-bar");
+  await expect(bar).not.toContainText("Tap a block");
+  await page.getByRole("tab", { name: "Stalls Centre" }).tap();
+  await page.getByRole("button", { name: "Gold Row F Seat 7" }).tap();
+  await expect(bar).toContainText("Row F · Seat 7");
+  await expect(bar).not.toContainText("drag");
+});

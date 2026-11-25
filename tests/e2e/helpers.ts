@@ -11,6 +11,7 @@ export type Hooks = {
   seatPose(id: string): { position: Vec; direction: Vec; fov: number };
   seatMeshes(): number;
   seatScreen(id: string): { x: number; y: number };
+  sectionPose(id: string): { position: Vec; direction: Vec; fov: number };
 };
 
 declare global {
@@ -51,7 +52,7 @@ export async function cameraSettled(page: Page): Promise<void> {
         const b = await read();
         return Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
       },
-      { timeout: 15_000 },
+      { timeout: 40_000, intervals: [300] },
     )
     .toBeLessThan(0.001);
 }

@@ -19,7 +19,9 @@ const noop = () => () => {};
 export function CinemaView() {
   const [store] = useState(() => createViewStore(layout));
   const [display, setDisplay] = useState<Display>("3d");
-  const webgl = useSyncExternalStore(noop, hasWebGL, () => true);
+  const canWebGL = useSyncExternalStore(noop, hasWebGL, () => true);
+  const [sceneFailed, setSceneFailed] = useState(false);
+  const webgl = canWebGL && !sceneFailed;
   const showGrid = !webgl || display === "grid";
 
   const pickFromGrid = (seat: Seat) => {
@@ -29,14 +31,15 @@ export function CinemaView() {
 
   return (
     <main className="min-h-dvh bg-[#0b0d12] text-white">
-      {/* Phones: 72dvh stage so the page always has room to scroll; desktop: full screen. */}
-      <section className="relative h-[72dvh] w-full overflow-hidden md:h-dvh">
+      {/* Phones: 72svh stage (svh, not dvh: the URL bar must not resize the 3D view) so the page always has room to scroll; desktop: full screen. */}
+      <section className="relative h-[72svh] w-full overflow-hidden md:h-svh">
         {webgl && (
           <VenueScene
             venue={venue}
             layout={layout}
             store={store}
             className={display === "3d" ? "absolute inset-0" : "hidden"}
+            onFail={() => setSceneFailed(true)}
           />
         )}
         {showGrid && (
@@ -48,7 +51,7 @@ export function CinemaView() {
             className="absolute inset-0 overflow-y-auto pt-20"
           />
         )}
-        <ViewBar venue={venue} layout={layout} store={store} />
+        <ViewBar venue={venue} layout={layout} store={store} in3d={webgl && display === "3d"} />
         {webgl ? (
           <div className="pointer-events-none absolute inset-x-0 bottom-4 z-10 flex justify-center">
             <ModeToggle value={display} onChange={setDisplay} />
