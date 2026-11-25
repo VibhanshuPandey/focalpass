@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { cameraGap, openCinema } from "./helpers";
+import { cameraGap, openCinema, cameraSettled } from "./helpers";
 
 test.beforeEach(({}, info) => {
   test.skip(info.project.name !== "desktop", "desktop 3D behaviour");
@@ -17,6 +17,7 @@ test("selecting a seat flies the camera to its eye-level view", async ({ page })
   await page.evaluate(() => window.__focalpass!.selectSeat("stalls-F-7"));
   await expect(page.getByTestId("view-bar")).toContainText("Row F · Seat 7");
   await expect.poll(async () => (await cameraGap(page, "stalls-F-7")).pos, { timeout: 5_000 }).toBeLessThan(0.05);
+  await cameraSettled(page);
   expect((await cameraGap(page, "stalls-F-7")).dir).toBeLessThan(0.02);
   expect(await page.evaluate(() => window.__focalpass!.camera().fov)).toBeCloseTo(70, 0);
 });
@@ -51,12 +52,12 @@ test("Back goes seat -> section -> overview", async ({ page }) => {
 
 test("clicking a section then a seat with the mouse works", async ({ page }) => {
   await openCinema(page);
-  await page.waitForTimeout(1500);
+  await cameraSettled(page);
   const at = () => page.evaluate(() => window.__focalpass!.seatScreen("stalls-F-11"));
   let p = await at();
   await page.mouse.click(p.x, p.y);
   await expect.poll(() => page.evaluate(() => window.__focalpass!.view().mode)).toBe("section");
-  await page.waitForTimeout(2500);
+  await cameraSettled(page);
   p = await at();
   await page.mouse.click(p.x, p.y);
   await expect.poll(() => page.evaluate(() => window.__focalpass!.view().seatId)).toBe("stalls-F-11");

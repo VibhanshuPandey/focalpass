@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 
 export type Vec = [number, number, number];
 export type Hooks = {
@@ -38,4 +38,20 @@ export async function cameraGap(page: Page, seatId: string): Promise<{ pos: numb
     const d = (a: number[], b: number[]) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
     return { pos: d(c.position, p.position), dir: d(c.direction, p.direction) };
   }, seatId);
+}
+
+/** Waits until the camera has stopped moving (two reads 250 ms apart within 1 mm). */
+export async function cameraSettled(page: Page): Promise<void> {
+  const read = () => page.evaluate(() => window.__focalpass!.camera().position);
+  await expect
+    .poll(
+      async () => {
+        const a = await read();
+        await page.waitForTimeout(250);
+        const b = await read();
+        return Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+      },
+      { timeout: 15_000 },
+    )
+    .toBeLessThan(0.001);
 }

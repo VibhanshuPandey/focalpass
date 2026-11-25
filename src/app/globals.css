@@ -24,3 +24,13 @@ body {
   color: var(--foreground);
   font-family: Arial, Helvetica, sans-serif;
 }
+
+/* 3D stage: let one-finger vertical swipes scroll the page (camera-controls sets touch-action: none). */
+[data-touch="scroll"],
+[data-touch="scroll"] * {
+  touch-action: pan-y !important;
+}
+[data-touch="look"],
+[data-touch="look"] * {
+  touch-action: none !important;
+}

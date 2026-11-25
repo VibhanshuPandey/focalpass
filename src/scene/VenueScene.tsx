@@ -17,8 +17,10 @@ import { SeatInstances } from "./SeatInstances";
 type Props = { venue: Venue; layout: Layout; store: ViewStore; className?: string };
 
 export function VenueScene({ venue, layout, store, className }: Props) {
+  const mode = useStore(store, (s) => s.mode);
   return (
-    <div className={className} data-testid="venue-canvas">
+    // data-touch drives touch-action in globals.css: one-finger swipes scroll the page except in seat view.
+    <div className={className} data-testid="venue-canvas" data-touch={mode === "seat" ? "look" : "scroll"}>
       <Canvas dpr={[1, 2]} camera={{ fov: 50, near: 0.05, far: 400 }} gl={{ antialias: true }}>
         <color attach="background" args={["#0b0d12"]} />
         <ambientLight intensity={0.55} />

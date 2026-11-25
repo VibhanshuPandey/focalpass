@@ -32,7 +32,7 @@ export function ViewBar({ venue, layout, store }: { venue: Venue; layout: Layout
   return (
     <div
       data-testid="view-bar"
-      className="pointer-events-none absolute inset-x-0 top-0 z-10 flex items-center gap-3 p-3"
+      className="pointer-events-none absolute inset-x-0 top-0 z-10 flex items-center gap-3 bg-gradient-to-b from-black/80 via-black/50 to-transparent p-3 pb-8"
     >
       <button
         type="button"

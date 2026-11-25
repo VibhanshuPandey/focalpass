@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
-import { CameraControls } from "@react-three/drei";
+import { CameraControls, CameraControlsImpl as CCImpl } from "@react-three/drei";
 import { PerspectiveCamera, Vector3 } from "three";
 
 type CameraControlsImpl = CameraControls;
@@ -22,11 +22,14 @@ export function CameraRig({ pose, lookAround }: Props) {
   const ref = useRef<CameraControlsImpl>(null);
   const get = useThree((s) => s.get);
   const fovTarget = useRef(pose.fov);
+  const placed = useRef(false);
 
   useEffect(() => {
     const c = ref.current;
     if (!c) return;
-    const animate = !prefersReducedMotion();
+    // First placement is instant: the page opens on the overview instead of flying in from the origin.
+    const animate = placed.current && !prefersReducedMotion();
+    placed.current = true;
     const [px, py, pz] = pose.position;
     let [tx, ty, tz] = pose.target;
     if (lookAround) {
@@ -47,6 +50,10 @@ export function CameraRig({ pose, lookAround }: Props) {
       cam.fov = pose.fov;
       cam.updateProjectionMatrix();
     }
+    // Touch: in overview/section one finger scrolls the page (two fingers orbit); in seat view one finger looks around.
+    const { ACTION } = CCImpl;
+    c.touches.one = lookAround ? ACTION.TOUCH_ROTATE : ACTION.NONE;
+    c.touches.two = lookAround ? ACTION.NONE : ACTION.TOUCH_DOLLY_ROTATE;
     void c.setLookAt(px, py, pz, tx, ty, tz, animate);
   }, [pose, lookAround, get]);
 

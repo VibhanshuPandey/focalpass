@@ -1,22 +1,73 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import cinemaData from "@/venue/venues/grand-cinema.json";
 import { parseVenue } from "@/venue/schema";
-import { layoutVenue } from "@/venue/layout";
+import { layoutVenue, type Seat } from "@/venue/layout";
 import { createViewStore } from "@/state/view";
+import { hasWebGL } from "@/lib/webgl";
 import { VenueScene } from "@/scene/VenueScene";
 import { ViewBar } from "@/components/ViewBar";
+import { SeatGrid } from "@/components/SeatGrid";
+import { ModeToggle, type Display } from "@/components/ModeToggle";
+import { PriceLegend } from "@/components/PriceLegend";
 
 const venue = parseVenue(cinemaData);
 const layout = layoutVenue(venue);
+const noop = () => () => {};
 
 export function CinemaView() {
   const [store] = useState(() => createViewStore(layout));
+  const [display, setDisplay] = useState<Display>("3d");
+  const webgl = useSyncExternalStore(noop, hasWebGL, () => true);
+  const showGrid = !webgl || display === "grid";
+
+  const pickFromGrid = (seat: Seat) => {
+    store.getState().selectSeat(seat.id);
+    if (webgl) setDisplay("3d");
+  };
+
   return (
-    <div className="relative h-dvh w-full overflow-hidden bg-[#0b0d12]">
-      <VenueScene venue={venue} layout={layout} store={store} className="absolute inset-0" />
-      <ViewBar venue={venue} layout={layout} store={store} />
-    </div>
+    <main className="min-h-dvh bg-[#0b0d12] text-white">
+      {/* Phones: 72dvh stage so the page always has room to scroll; desktop: full screen. */}
+      <section className="relative h-[72dvh] w-full overflow-hidden md:h-dvh">
+        {webgl && (
+          <VenueScene
+            venue={venue}
+            layout={layout}
+            store={store}
+            className={display === "3d" ? "absolute inset-0" : "hidden"}
+          />
+        )}
+        {showGrid && (
+          <SeatGrid
+            venue={venue}
+            layout={layout}
+            store={store}
+            onPick={pickFromGrid}
+            className="absolute inset-0 overflow-y-auto pt-20"
+          />
+        )}
+        <ViewBar venue={venue} layout={layout} store={store} />
+        {webgl ? (
+          <div className="pointer-events-none absolute inset-x-0 bottom-4 z-10 flex justify-center">
+            <ModeToggle value={display} onChange={setDisplay} />
+          </div>
+        ) : (
+          <p className="absolute inset-x-0 bottom-0 z-10 bg-black/70 px-4 py-3 text-center text-sm text-white/80">
+            3D view is not available on this device
+          </p>
+        )}
+      </section>
+
+      <section className="mx-auto flex min-h-[45dvh] max-w-3xl flex-col gap-4 px-5 py-8">
+        <h2 className="text-lg font-semibold">{venue.name}</h2>
+        <PriceLegend venue={venue} />
+        <p className="text-sm leading-6 text-white/70">
+          Tap a block of seats to zoom in, then tap a seat to see the screen from it. Switch to Seats for the
+          classic seat map.
+        </p>
+      </section>
+    </main>
   );
 }
