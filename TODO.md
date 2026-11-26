@@ -1,7 +1,22 @@
 # FocalPass: where we are
 
-Updated 2026-11-25. Resume from here.
+Updated 2026-11-27. **Resume here.**
 
+## Next session (start here)
+
+1. Owner has not yet picked how to run **plan 1** (`docs/superpowers/plans/2026-11-27-seat-hall-kit-blender.md`). Recommendation given: **native** (build in-session, owner watches in Blender, one reviewer at the end). Ask, then execute.
+2. Before Blender work: open Blender 5.3, N panel > **MCP for Blender** > Connect. Re-enable the 12 `blender-*` skills and `film-shot-language` (remove them from `skillOverrides` in ~/.claude/settings.json); turn them off again after.
+3. Then plans 2 (engine foundations) and 3 (integration + seat inspector) from the approved spec `docs/superpowers/specs/2026-11-27-seat-hall-kit-design.md`.
+4. The pitch-site opening (Nolan-style, reel into projector, ride the beam to Row F Seat 9) waits for the kit; rough timing draft: `art/spike/renders/draft_v10001-0360.mp4` (rebuild: `art/spike/build_draft.py`, untracked). Owner has not given feedback on the draft's pacing yet.
+
+## Done 2026-11-26/27
+- Opening concept: Nolan principles (verified quotes in ~/.claude/skills/film-shot-language/references/nolan-principles.md); our own skill `film-shot-language` with `camera_check.py`.
+- Blender 5.3 + mcp-for-blender connected; 12 EL4CTEO blender skills installed globally.
+- Spec approved: seat kit (standard + recliner open/closed, status glow), premium hall + 3 lighting states, recline toggle, moviegoers, screen picture + Scope/Flat, seat scores, accessibility, seat inspector. Owner: seats premium but not the headline; use PVR/IMAX research for numbers, no trade dress.
+
+---
+
+## Earlier status (2026-11-25)
 ## Done: phase 1 (cinema in 3D), branch `phase1-cinema`, not merged, no remote
 
 - Cinema from JSON (240 seats, 2 tiers), procedural layout, eye-level seat view, eased fly-in.
