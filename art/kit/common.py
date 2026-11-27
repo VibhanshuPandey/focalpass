@@ -107,6 +107,71 @@ def tris(obj):
         ev.to_mesh_clear()
 
 
+def box_uv(ob, scale=1.0):
+    """Box-project UVs by each face's dominant normal axis (metres * scale). Good for tiling materials."""
+    me = ob.data
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    uv = bm.loops.layers.uv.verify()
+    for f in bm.faces:
+        n = f.normal
+        ax = max(range(3), key=lambda i: abs(n[i]))
+        a, b = [(1, 2), (0, 2), (0, 1)][ax]
+        for lp in f.loops:
+            co = lp.vert.co
+            lp[uv].uv = (co[a] * scale, co[b] * scale)
+    bm.to_mesh(me)
+    bm.free()
+
+
+def material(name, color=(0.5, 0.5, 0.5, 1.0)):
+    """Get or create a placeholder material (Task 4 replaces the look)."""
+    mat = bpy.data.materials.get(name)
+    if mat is None:
+        mat = bpy.data.materials.new(name)
+        bsdf = next(n for n in mat.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
+        bsdf.inputs["Base Color"].default_value = color
+        mat.diffuse_color = color
+    return mat
+
+
+def apply_modifiers(ob):
+    """Apply every modifier on ob, in order (needs an operator; context overridden)."""
+    for name in [m.name for m in ob.modifiers]:
+        with bpy.context.temp_override(object=ob, active_object=ob, selected_objects=[ob],
+                                       selected_editable_objects=[ob]):
+            res = bpy.ops.object.modifier_apply(modifier=name)
+        assert res == {"FINISHED"}, (ob.name, name, res)
+
+
+def world_bbox(obs):
+    import mathutils
+    pts = [ob.matrix_world @ mathutils.Vector(c) for ob in obs for c in ob.bound_box]
+    lo = [min(p[i] for p in pts) for i in range(3)]
+    hi = [max(p[i] for p in pts) for i in range(3)]
+    return lo, hi
+
+
+def loft(name, sections, coll, caps=True):
+    """Mesh from a list of closed rings (each a list of 3D points, same count): quads between
+    consecutive rings, n-gon caps on the first and last ring. Normals recalculated outward."""
+    me = bpy.data.meshes.new(name)
+    bm = bmesh.new()
+    rings = [[bm.verts.new(p) for p in ring] for ring in sections]
+    n = len(rings[0])
+    for a, b in zip(rings, rings[1:]):
+        for i in range(n):
+            j = (i + 1) % n
+            bm.faces.new((a[i], a[j], b[j], b[i]))
+    if caps:
+        bm.faces.new(rings[0])
+        bm.faces.new(list(reversed(rings[-1])))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bm.to_mesh(me)
+    bm.free()
+    return new_object(name, me, coll)
+
+
 def vendor(module):
     """Import a vendored blender-skills script by name (e.g. vendor("qa_check"))."""
     return importlib.import_module(module)
