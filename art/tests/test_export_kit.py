@@ -92,7 +92,31 @@ def test_manifest_values():
     sr = MAN["hall"]["stairRail"]
     assert sr["module"] in MAN["hall"]["modules"] and abs(sr["rise"] - sr["run"] * sr["stepRise"] / sr["stepTread"]) < 1e-3
     for kind in ("standard", "recliner"):
-        assert MAN[kind]["lodDistances"][0] == 0 and MAN[kind]["glowMaskColorSpace"] == "none"
+        assert MAN[kind]["glowMaskColorSpace"] == "none" and "TEXCOORD_0" in MAN[kind]["glowMaskUse"]
+        assert MAN[kind]["lodMeshes"]["1"] == lod_parts(kind, 1)
+    assert set(MAN["hall"]["mounts"]) == set(MAN["hall"]["modules"])
+
+
+def test_venue_triangle_budget():
+    # worst viewer in the real 240-seat venue under the manifest's LOD policy, + a hall allowance
+    import json as _json
+    import math
+    from vignette import VENUE, layout
+    seats = layout(_json.load(open(VENUE)))
+    pol = MAN["standard"]["lodPolicy"]
+    tri = {"standard": MAN["standard"]["tris"], "recliner": MAN["recliner"]["tris"]}
+    hall_allowance = 25000
+    worst = (0, None)
+    for v in seats:
+        ex, ey = v["loc"][0], v["loc"][1]
+        d = sorted(((math.hypot(s["loc"][0] - ex, s["loc"][1] - ey), s) for s in seats), key=lambda e: e[0])
+        t = hall_allowance
+        for i, (dist, s) in enumerate(d):
+            k = "recliner" if s["tier"] == "recliners" else "standard"
+            t += tri[k][0] if i < pol["heroInstances"] else tri[k][1] if dist < pol["lod1Within"] else tri[k][2]
+        worst = max(worst, (t, v["row"] + str(v["n"])), key=lambda w: w[0])
+    print(f"venue worst case: {worst[0]} tris at {worst[1]}")
+    assert worst[0] <= pol["venueTriCap"], worst
 
 
 def test_pose_signs_in_gltf():

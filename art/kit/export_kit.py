@@ -16,7 +16,33 @@ from seat_recliner import D as RD, eye_point, hinges, pose_recliner
 
 OUT_DEFAULT = os.path.join(os.path.dirname(ART), "public", "models", "kit")
 WEBP_Q = 82
-LOD_DISTANCES = [0, 6.0, 14.0]   # camera-to-seat metres where hero / LOD1 / LOD2 start (plan 2 may tune)
+# LOD policy, sized against the spec's hard 150k-triangle venue cap (worst viewer, see test_export_kit):
+# hero only for the selected seat + its 3 most visible neighbours, LOD1 nearer than 13 m, LOD2 beyond.
+LOD_POLICY = {"heroInstances": 4, "heroFor": "selected seat + left, right and the seat in front",
+              "lod1Within": 13.0, "units": "metres, eye to seat origin, horizontal", "venueTriCap": 150000}
+GLOW_CONTRACT = ("multiply the per-seat status colour by this mask as emissive on the LOD meshes; it uses TEXCOORD_0 "
+                 "of the LOD1/LOD2 meshes (the baked atlas, same UVs as baseColor). Hero meshes have their own "
+                 "material M_Glow on the piping: drive its emissive per instance instead.")
+MOUNTS = {   # glTF space of each module: Y up; 'front' = the side people see
+    "SM_WallPanel": "wall: back face on the wall plane, origin bottom centre, front +Z",
+    "SM_CoveStrip": "wall: back face on the wall plane at the trough base, front +Z, light washes up",
+    "SM_StepLight": "riser: back face on the riser face, origin centre, front +Z (face it down the aisle)",
+    "SM_MaskCurtain": "hangs from its track: origin top centre, extends down -Y, front +Z",
+    "SM_Speaker": "wall: back face on the wall plane, origin centre, front +Z",
+    "SM_ExitSign": "wall: back face on the wall plane, origin centre, front +Z",
+    "SM_ExitDoor": "wall: back face on the wall plane, origin floor centre, front +Z",
+    "SM_HandRail": "floor: origin at the base of its first post, level rail runs along -Z for 1.2 m",
+    "SM_StairRail": "nosing: one tread, see stairRail",
+    "SM_RailLevel": "nosing/landing: one tread, see stairRail",
+    "SM_RailPost": "nosing/landing: origin at the post base",
+    "SM_ProjectionPort": "back wall: back face on the wall plane, origin centre, front +Z (faces the screen)",
+    "SM_StageSegment": "floor: origin at the stage front edge centre; platform runs back along -Z, fascia faces +Z (rotate 180 deg so the fascia faces the audience)",
+    "SM_BaffleSegment": "screen surround: back face on the screen plane, origin centre, front +Z; rotate 90 deg about Z for side runs",
+    "SM_MaskTrack": "ceiling/wall bracket: origin on the mount, track runs along X",
+    "SM_CeilingCloud": "ceiling: origin at the ceiling mount (top centre), panel hangs 0.3 m below",
+    "SM_AirGrille": "surface: back face on the mounting surface, origin centre, front +Z",
+    "SM_RowMarker": "seat side or riser: back face on the mount, origin centre, front +Z (faces the aisle)",
+}
 
 
 def _g(v):
@@ -91,10 +117,12 @@ def export_kit(out_dir=OUT_DEFAULT):
         "standard": {
             "file": "seat_standard.glb", "eye": [0, DIMS["standard"]["eye"], 0], "width": DIMS["standard"]["width"],
             "parts": list(TARGETS["standard"]), "rowEndOnly": ["SM_SeatStd_ArmEnd"],
-            "lods": ["", "_LOD1", "_LOD2"], "tris": tri_lods("standard"),
+            "lods": ["", "_LOD1", "_LOD2"], "lodMeshes": {"0": list(TARGETS["standard"]), "1": lod_parts("standard", 1),
+                                                       "2": lod_parts("standard", 2)},
+            "tris": tri_lods("standard"),
             "variants": {"silver": loose["Standard_BaseColor"], "gold": loose["Standard_BaseColor_Gold"]},
-            "glowMask": loose["Standard_Glow"], "glowMaskColorSpace": "none",
-            "lodDistances": LOD_DISTANCES,
+            "glowMask": loose["Standard_Glow"], "glowMaskColorSpace": "none", "glowMaskUse": GLOW_CONTRACT,
+            "lodPolicy": LOD_POLICY,
             "heroMaterials": ("hero: glTF factors + seamless detail tiles placed by KHR_texture_transform + "
                               "ambient occlusion in COLOR_0 (enable vertexColors); LOD1/LOD2: baked atlas"),
         },
@@ -112,20 +140,26 @@ def export_kit(out_dir=OUT_DEFAULT):
                               "no rotation.")},
             "eye": {"upright": _g(eye_point(0)), "reclined": _g(eye_point(1))},
             "headPitchDeg": list(RD["head_pitch_deg"]),
-            "lods": ["", "_LOD1", "_LOD2"], "tris": tri_lods("recliner"),
-            "glowMask": loose["Recliner_Glow"], "glowMaskColorSpace": "none",
-            "lodDistances": LOD_DISTANCES,
+            "lods": ["", "_LOD1", "_LOD2"], "lodMeshes": {"0": list(TARGETS["recliner"]), "1": lod_parts("recliner", 1),
+                                                       "2": lod_parts("recliner", 2)},
+            "tris": tri_lods("recliner"),
+            "glowMask": loose["Recliner_Glow"], "glowMaskColorSpace": "none", "glowMaskUse": GLOW_CONTRACT,
+            "lodPolicy": LOD_POLICY,
             "heroMaterials": ("hero: glTF factors + seamless detail tiles placed by KHR_texture_transform + "
                               "ambient occlusion in COLOR_0 (enable vertexColors); LOD1/LOD2: baked atlas"),
         },
-        "hall": {"file": "hall_kit.glb", "modules": list(MODULES), "carpetMaterial": "M_Carpet",
+        "hall": {"file": "hall_kit.glb", "modules": list(MODULES), "mounts": {m: MOUNTS[m] for m in MODULES},
+                 "carpetMaterial": "M_Carpet",
+                 "batching": "static modules sharing a material should be merged/instanced per material by the engine",
                  "stairRail": {"module": "SM_StairRail", "level": "SM_RailLevel", "post": "SM_RailPost",
                                "postEvery": DIMS["stair"]["post_every"], "run": DIMS["stair"]["rail_run"],
                                "rise": round(DIMS["stair"]["rail_run"] * DIMS["stair"]["rise"] / DIMS["stair"]["tread"], 4),
                                "railHeight": DIMS["stair"]["rail_height"],
                                "stepRise": DIMS["stair"]["rise"], "stepTread": DIMS["stair"]["tread"],
-                               "note": ("one piece per tread. Flight climbing away from the screen (-Z in glTF): SM_StairRail i at "
-                                        "nosing i, i.e. origin + i*(0, rise, -run), scaled uniformly by venueRise/stepRise "
+                               "note": ("one piece per tread, in module-local glTF space the flight climbs along -Z. Place pieces "
+                                        "with the seats' yaw convention (local +Z faces the screen), so local -Z points away "
+                                        "from the screen, i.e. up the rake (+z in venue space). SM_StairRail i at nosing i: "
+                                        "origin + i*(0, rise, -run) in local space, scaled uniformly by venueRise/stepRise "
                                         "(keeps the pitch). Landings and the top extension: SM_RailLevel per tread at landing "
                                         "height. SM_RailPost at both ends of every run and every postEvery treads (scale its "
                                         "height only).")}},

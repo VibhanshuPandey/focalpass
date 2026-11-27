@@ -18,9 +18,11 @@ TEX_DIR = os.path.join(ART, "out", "textures")
 STEM = {"standard": "Standard", "recliner": "Recliner"}
 # per-part triangle targets (LOD1, LOD2)
 TARGETS = {
-    "standard": {"SM_SeatStd_Shell": (280, 48), "SM_SeatStd_Cushion": (130, 20), "SM_SeatStd_ArmL": (95, 24),
-                 "SM_SeatStd_ArmEnd": (95, 24), "SM_SeatStd_Plate": (12, 12), "SM_SeatStd_Leg": (40, 12)},
-    "recliner": {"SM_Recliner_Base": (340, 60), "SM_Recliner_Back": (250, 40), "SM_Recliner_Footrest": (50, 12),
+    # LOD1 sized so the worst viewer in a 240-seat venue stays under the spec's 150k venue cap
+    # (4 hero seats + LOD1 within 13 m + LOD2 beyond); test_export_kit checks it on the real layout
+    "standard": {"SM_SeatStd_Shell": (205, 48), "SM_SeatStd_Cushion": (95, 20), "SM_SeatStd_ArmL": (68, 24),
+                 "SM_SeatStd_ArmEnd": (68, 24), "SM_SeatStd_Plate": (12, 12), "SM_SeatStd_Leg": (28, 12)},
+    "recliner": {"SM_Recliner_Base": (250, 60), "SM_Recliner_Back": (180, 40), "SM_Recliner_Footrest": (34, 12),
                  "SM_Recliner_Glow": (12, 12), "SM_Recliner_Linkage": (24, 12)},
 }
 WEAR, GRIME = 0.15, 0.2   # plan values, now driven by the baked curvature
@@ -30,8 +32,44 @@ EXPLODE = {"recliner": {"SM_Recliner_Back": 2.0, "SM_Recliner_Footrest": 4.0, "S
 EXTRUSION = 0.03          # ray reach covering LOD1's measured drift from the hero
 
 
-def lod_parts(kind, level):
+# After baking, each seat's LOD parts are merged into as few meshes as possible (one material per
+# seat type, so fewer meshes = fewer draw calls per instanced tier). Moving recliner parts stay apart.
+LOD_GROUPS = {
+    "standard": {"SM_SeatStd_Body": ["SM_SeatStd_Shell", "SM_SeatStd_Cushion", "SM_SeatStd_ArmL", "SM_SeatStd_Plate",
+                                     "SM_SeatStd_Leg"],
+                 "SM_SeatStd_ArmEnd": ["SM_SeatStd_ArmEnd"]},          # row ends only
+    "recliner": {"SM_Recliner_Base": ["SM_Recliner_Base"],
+                 "SM_Recliner_Back": ["SM_Recliner_Back", "SM_Recliner_Glow"],   # glow strip rides on the back
+                 "SM_Recliner_Footrest": ["SM_Recliner_Footrest"],
+                 "SM_Recliner_Linkage": ["SM_Recliner_Linkage"]},
+}
+
+
+def _part_lods(kind, level):
     return [f"{n}_LOD{level}" for n in TARGETS[kind]]
+
+
+def lod_parts(kind, level):
+    """Final LOD meshes (after merge_lods)."""
+    return [f"{g}_LOD{level}" for g in LOD_GROUPS[kind]]
+
+
+def merge_lods(kind):
+    O = bpy.data.objects
+    for lvl in (1, 2):
+        for group, members in LOD_GROUPS[kind].items():
+            names = [f"{m}_LOD{lvl}" for m in members]
+            target_name = f"{group}_LOD{lvl}"
+            head = O[names[0]]
+            rest = [O[n] for n in names[1:]]
+            for r in rest:
+                r.parent = None if r.parent and r.parent.name in names else r.parent
+            if rest:
+                join_into(head, rest)
+            if head.name != target_name:
+                head.name = target_name
+                head.data.name = target_name
+            assert head.name == target_name, head.name
 
 
 def _tri_count(me):
@@ -93,16 +131,16 @@ def make_seat_lods(kind):
             src = O[n] if lvl == 1 else O[f"{n}_LOD1"]
             _decimated(src, f"{n}_LOD{lvl}", t1 if lvl == 1 else t2)
         if lvl == 1:
-            _unwrap_together([O[n] for n in lod_parts(kind, 1)])
+            _unwrap_together([O[n] for n in _part_lods(kind, 1)])
     for lvl in (1, 2):
         if kind == "recliner":
             g, b = O[f"SM_Recliner_Glow_LOD{lvl}"], O[f"SM_Recliner_Back_LOD{lvl}"]
             g.parent, g.matrix_parent_inverse = b, O["SM_Recliner_Glow"].matrix_parent_inverse.copy()
-        for n in lod_parts(kind, lvl):
+        for n in _part_lods(kind, lvl):
             O[n].hide_set(True)
             O[n].hide_render = True
     bpy.context.view_layer.update()
-    return {lvl: {n: _tri_count(O[n].data) for n in lod_parts(kind, lvl)} for lvl in (1, 2)}
+    return {lvl: {n: _tri_count(O[n].data) for n in _part_lods(kind, lvl)} for lvl in (1, 2)}
 
 
 def _bake_low(kind):
@@ -114,8 +152,8 @@ def _bake_low(kind):
         bpy.data.objects.remove(old, do_unlink=True)
     mat = bpy.data.materials.get("M_tmp_bake") or bpy.data.materials.new("M_tmp_bake")
     copies = []
-    coll = O[lod_parts(kind, 1)[0]].users_collection[0]
-    for n in lod_parts(kind, 1):
+    coll = O[_part_lods(kind, 1)[0]].users_collection[0]
+    for n in _part_lods(kind, 1):
         c = O[n].copy()
         c.data = O[n].data.copy()
         c.parent = None
@@ -262,9 +300,10 @@ def _post(kind, stem, low, res_main):
     bpy.data.meshes.remove(me)
     mat = _baked_material(stem)
     for lvl in (1, 2):
-        for n in lod_parts(kind, lvl):
+        for n in _part_lods(kind, lvl):
             O[n].data.materials.clear()
             O[n].data.materials.append(mat)
             for p in O[n].data.polygons:
                 p.material_index = 0
+    merge_lods(kind)
     return {"device": res_main["device"], "textures": sorted(f for f in os.listdir(TEX_DIR) if f.startswith(f"T_{stem}_"))}

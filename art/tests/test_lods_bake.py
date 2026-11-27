@@ -23,7 +23,7 @@ FILES = {"standard": ["Standard_BaseColor", "Standard_Normal", "Standard_ORM", "
 
 def test_lod_budgets():
     for kind in ("standard", "recliner"):
-        for lvl, cap in ((1, 700), (2, 150)):
+        for lvl, cap in ((1, 500 if kind == "standard" else 520), (2, 150)):
             total = sum(tris(O[n]) for n in lod_parts(kind, lvl))
             assert 0 < total <= cap, (kind, lvl, total)
 
@@ -48,7 +48,9 @@ def test_hinges_kept():
         for part, key in (("SM_Recliner_Back", "back"), ("SM_Recliner_Footrest", "footrest")):
             loc = O[f"{part}_LOD{lvl}"].matrix_world.translation
             assert all(abs(loc[i] - h[key][i]) < 1e-5 for i in range(3)), (part, lvl, tuple(loc))
-    assert O["SM_Recliner_Glow_LOD1"].parent.name == "SM_Recliner_Back_LOD1"
+    # the glow strip is merged into the back at every LOD (moves with it, one mesh fewer)
+    assert "SM_Recliner_Glow_LOD1" not in O and "SM_Recliner_Glow_LOD2" not in O
+    assert sorted(lod_parts("standard", 1)) == ["SM_SeatStd_ArmEnd_LOD1", "SM_SeatStd_Body_LOD1"]
 
 
 def test_textures_written():

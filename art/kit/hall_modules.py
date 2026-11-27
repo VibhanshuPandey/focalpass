@@ -12,14 +12,14 @@ from materials import apply_materials
 COLL = "COL_Hall"
 MODULES = ["SM_WallPanel", "SM_CoveStrip", "SM_StepLight", "SM_MaskCurtain", "SM_Speaker", "SM_ExitSign",
            "SM_HandRail", "SM_StairRail", "SM_RailLevel", "SM_RailPost", "SM_ProjectionPort", "SM_StageSegment", "SM_BaffleSegment",
-           "SM_MaskTrack", "SM_CeilingCloud", "SM_AirGrille", "SM_RowMarker"]
+           "SM_MaskTrack", "SM_CeilingCloud", "SM_AirGrille", "SM_RowMarker", "SM_ExitDoor"]
 # where the modules sit when built (a display line-up; the engine places instances itself)
 SHOWCASE = {"SM_WallPanel": (-3.0, 3.0, 0.0), "SM_CoveStrip": (-0.8, 3.0, 2.6),
             "SM_StepLight": (0.6, 3.0, 0.1), "SM_MaskCurtain": (1.6, 3.0, 7.0),
             "SM_Speaker": (2.8, 3.0, 2.2), "SM_ExitSign": (2.8, 3.0, 2.9), "SM_HandRail": (4.0, 1.8, 0.0), "SM_StairRail": (5.0, 1.8, 0.0), "SM_RailLevel": (5.0, 2.3, 0.0), "SM_RailPost": (5.0, 2.8, 0.0),
             "SM_ProjectionPort": (6.5, 3.0, 2.5), "SM_StageSegment": (-3.0, -1.0, 0.0), "SM_BaffleSegment": (0.0, -1.0, 2.0),
             "SM_MaskTrack": (1.6, -1.0, 3.5), "SM_CeilingCloud": (-0.5, 0.5, 4.5), "SM_AirGrille": (4.0, 3.0, 3.5),
-            "SM_RowMarker": (6.5, 3.0, 1.0)}
+            "SM_RowMarker": (6.5, 3.0, 1.0), "SM_ExitDoor": (7.5, 3.0, 0.0)}
 
 
 def _mats():
@@ -253,8 +253,21 @@ def row_marker(coll, mats):
     return _finish(bezel, [face])
 
 
+def exit_door(coll, mats):
+    """Double exit door 1.8 x 2.1 m in a frame, push bars, kick plates (origin floor centre on the
+    wall plane, front -Y). The exit sign goes above it."""
+    frame = _box("SM_ExitDoor", coll, (2.0, 0.08, 2.2), (0, -0.04, 1.1), mats, METAL, bevel=0.006)
+    parts = []
+    for sx in (-1, 1):
+        parts.append(_box(f"SM_tmp_leaf{sx}", coll, (0.885, 0.05, 2.08), (sx * 0.4475, -0.085, 1.05), mats, MATTE, bevel=0.004))
+        parts.append(_box(f"SM_tmp_bar{sx}", coll, (0.7, 0.05, 0.05), (sx * 0.45, -0.135, 1.0), mats, METAL, bevel=0.008))
+        parts.append(_box(f"SM_tmp_kick{sx}", coll, (0.82, 0.004, 0.25), (sx * 0.4475, -0.1115, 0.16), mats, METAL))
+    return _finish(frame, parts)
+
+
 BUILDERS = [wall_panel, cove_strip, step_light, mask_curtain, speaker, exit_sign, hand_rail, stair_rail, rail_level, rail_post,
-            projection_port, stage_segment, baffle_segment, mask_track, ceiling_cloud, air_grille, row_marker]
+            projection_port, stage_segment, baffle_segment, mask_track, ceiling_cloud, air_grille, row_marker,
+            exit_door]
 
 
 def build_hall():

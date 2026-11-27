@@ -13,7 +13,7 @@ R = build_hall()
 O = bpy.data.objects
 NAMES = ["SM_WallPanel", "SM_CoveStrip", "SM_StepLight", "SM_MaskCurtain", "SM_Speaker", "SM_ExitSign",
          "SM_HandRail", "SM_StairRail", "SM_RailLevel", "SM_RailPost", "SM_ProjectionPort", "SM_StageSegment", "SM_BaffleSegment",
-         "SM_MaskTrack", "SM_CeilingCloud", "SM_AirGrille", "SM_RowMarker"]
+         "SM_MaskTrack", "SM_CeilingCloud", "SM_AirGrille", "SM_RowMarker", "SM_ExitDoor"]
 
 
 def _local_bounds(ob):
@@ -46,7 +46,7 @@ def test_mount_origins():
     lo, hi = _local_bounds(O["SM_CeilingCloud"])
     assert abs(hi[2]) < 1e-4 and lo[2] < -0.2 and abs(lo[0] + hi[0]) < 1e-4, (lo, hi)
     for n in ("SM_Speaker", "SM_ExitSign", "SM_CoveStrip", "SM_ProjectionPort", "SM_BaffleSegment", "SM_AirGrille",
-              "SM_RowMarker", "SM_MaskTrack"):
+              "SM_RowMarker", "SM_MaskTrack", "SM_ExitDoor"):
         lo, hi = _local_bounds(O[n])
         assert abs(hi[1]) < 1e-4, (n, lo, hi)   # back face on the wall plane (y = 0)
 

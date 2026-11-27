@@ -103,6 +103,29 @@ def _stair(coll, name, x0, x1, y_start, y_top, h0, h1, mat, nose, light_every=2)
     return n
 
 
+def _rail_run(coll, tag, x, y_f1, y_f2, n_fl, rise, tread, h_mid, h_top, scale):
+    """Handrail along one edge of a two-flight stair: flight 1, landing (level), flight 2, top
+    extension, posts every 4 treads and at the run ends."""
+    pieces = [("SM_StairRail", y_f1 + i * tread, (i + 1) * rise) for i in range(n_fl - 1)]
+    y_last1 = y_f1 + (n_fl - 1) * tread
+    land_n = round((y_f2 - tread - y_last1) / tread)
+    pieces += [("SM_RailLevel", y_last1 + j * tread, h_mid) for j in range(land_n)]
+    pieces += [("SM_StairRail", y_f2 + i * tread, h_mid + (i + 1) * rise) for i in range(-1, n_fl - 1)]
+    y_top = y_f2 + (n_fl - 1) * tread
+    pieces += [("SM_RailLevel", y_top + j * tread, h_top) for j in range(4)]
+    for k, (mod, y, z) in enumerate(pieces):
+        ob = _place(coll, mod, f"VG_Rail_{tag}_{k}", (x, y, z))
+        ob.scale = (scale, scale, scale)
+    posts = [(y_f1, rise)] + [(y_f1 + i * tread, (i + 1) * rise) for i in range(4, n_fl - 1, 4)] + \
+            [(y_last1, h_mid), (y_f2 - tread, h_mid)] + \
+            [(y_f2 + i * tread, h_mid + (i + 1) * rise) for i in range(3, n_fl - 1, 4)] + \
+            [(y_top, h_top), (y_top + 4 * tread, h_top)]
+    for k, (y, z) in enumerate(posts):
+        ob = _place(coll, "SM_RailPost", f"VG_Post_{tag}_{k}", (x, y, z))
+        ob.scale = (1, 1, scale)
+    return len(pieces)
+
+
 def _seat_collection(name, parts, gold=False, recline=0.0):
     """A hidden collection holding one seat (linked meshes) to instance many times."""
     import seat_recliner as sr
@@ -308,6 +331,8 @@ def build_vignette(reclined_seats=(("K", 3), ("L", 6), ("L", 7)), seat_cam=("F",
             x = side * (half + 0.5 + j * 0.98)
             _place(coll, "SM_MaskCurtain", f"VG_Mask_{side}_{j}", (x, 0.35 + j * 0.02, scr["elevation"] + scr["height"] + 0.2))
 
+    rec_t = next(t for t in venue["tiers"] if t["id"] == "recliners")
+    rec_y_l = rec_t["baseY"] + rec_t["rakeStepY"]
     # wall dressing: panels, coves, speakers, exits, step lights, handrails
     for side in (-1, 1):
         rz = math.radians(-90 * side)
@@ -319,8 +344,8 @@ def build_vignette(reclined_seats=(("K", 3), ("L", 6), ("L", 7)), seat_cam=("F",
             _place(coll, "SM_CoveStrip", f"VG_Cove_{side}_{j}", (x, 0.5 + 2.0 * j, 6.0), rz)
         for j, y in enumerate((4.0, 8.0, 12.0, 16.0, 19.5)):
             _place(coll, "SM_Speaker", f"VG_Spk_{side}_{j}", (x, y, 7.2), rz)
-        _place(coll, "SM_ExitSign", f"VG_ExitFront_{side}", (x, 1.2, 2.6), rz)
-        _place(coll, "SM_ExitSign", f"VG_ExitBack_{side}", (x, 18.0, 7.0), rz)
+        _place(coll, "SM_ExitSign", f"VG_ExitFront_{side}", (x, 1.2, 2.45), rz)
+        _place(coll, "SM_ExitSign", f"VG_ExitBack_{side}", (x, 18.6, rec_y_l + 2.45), rz)
     # stalls aisles: a half-step in front of every row riser (0.32 m row rise -> two 0.16 m steps)
     stalls = next(t for t in venue["tiers"] if t["id"] == "stalls")
     cy_s = stalls["baseZ"] - stalls["curveRadius"]
@@ -354,7 +379,7 @@ def build_vignette(reclined_seats=(("K", 3), ("L", 6), ("L", 7)), seat_cam=("F",
     xc = (sx0 + sx1) / 2
     k_front = cy_r + math.sqrt(k_front_r ** 2 - xc ** 2)
     l_front = cy_r + math.sqrt(l_front_r ** 2 - xc ** 2)
-    n_fl = 12                                         # risers per flight, two flights
+    n_fl = 13                                         # risers per flight, two flights (26 x ~162 mm)
     rise = rec["baseY"] / (2 * n_fl)
     tread = rise * st["tread"] / st["rise"]
     scale = rise / st["rise"]
@@ -371,34 +396,27 @@ def build_vignette(reclined_seats=(("K", 3), ("L", 6), ("L", 7)), seat_cam=("F",
         stairs += _stair(coll, f"VG_SideB_{side}", a, b, y_f2, k_front, h_mid, rec["baseY"], carpet, riser)
         stairs += _stair(coll, f"VG_SideKL_{side}", a, b, l_front - 3 * 0.30, l_front, rec["baseY"],
                          rec["baseY"] + rec["rakeStepY"], carpet, riser, light_every=1)
-        # handrail on the open (seat-side) edge: per-tread pieces + posts every 4 treads and at the ends
-        x = side * (sx0 + 0.06)
-        pieces = []
-        for i in range(n_fl - 1):                                         # flight 1, nosing i -> i+1
-            pieces.append(("SM_StairRail", y_f1 + i * tread, (i + 1) * rise))
-        y_last1 = y_f1 + (n_fl - 1) * tread
-        for j in range(4):                                                # landing: level to one tread short of flight 2
-            pieces.append(("SM_RailLevel", y_last1 + j * tread, h_mid))
-        for i in range(-1, n_fl - 1):                                     # flight 2 (from the virtual nosing at landing height)
-            pieces.append(("SM_StairRail", y_f2 + i * tread, h_mid + (i + 1) * rise))
-        y_top = y_f2 + (n_fl - 1) * tread
-        for j in range(4):                                                # top extension on the recliner landing
-            pieces.append(("SM_RailLevel", y_top + j * tread, rec["baseY"]))
-        for k, (mod, y, z) in enumerate(pieces):
-            ob = _place(coll, mod, f"VG_Rail_{side}_{k}", (x, y, z))
-            ob.scale = (scale, scale, scale)
-        posts = [(y_f1, rise)] + [(y_f1 + i * tread, (i + 1) * rise) for i in range(4, n_fl - 1, 4)] + \
-                [(y_last1, h_mid), (y_f2 - tread, h_mid)] + \
-                [(y_f2 + i * tread, h_mid + (i + 1) * rise) for i in range(3, n_fl - 1, 4)] + \
-                [(y_top, rec["baseY"]), (y_top + 4 * tread, rec["baseY"])]
-        for k, (y, z) in enumerate(posts):
-            ob = _place(coll, "SM_RailPost", f"VG_Post_{side}_{k}", (x, y, z))
-            ob.scale = (1, 1, scale)
-        rails.append(len(pieces))
+        # handrails on both edges (seat side and wall side): per-tread pieces + posts every 4 treads and at the ends
+        for edge, x in (("in", side * (sx0 + 0.06)), ("wall", side * (sx1 - 0.08))):
+            rails.append(_rail_run(coll, f"{side}_{edge}", x, y_f1, y_f2, n_fl, rise, tread, h_mid, rec["baseY"], scale))
     # centre recliner aisle: K -> L
     k_c, l_c = cy_r + k_front_r, cy_r + l_front_r
     stairs += _stair(coll, "VG_CentreKL", -0.5, 0.5, l_c - 3 * 0.30, l_c, rec["baseY"],
                      rec["baseY"] + rec["rakeStepY"], carpet, riser, light_every=1)
+    # centre K -> L handrail (3 risers): pieces at the flight's own pitch, posts at both ends
+    kl_rise, kl_tread = rec["rakeStepY"] / 3, 0.30
+    kl_scale = kl_rise / st["rise"]
+    for i in range(2):
+        ob = _place(coll, "SM_StairRail", f"VG_RailKL_{i}", (0.45, l_c - 3 * kl_tread + i * kl_tread, rec["baseY"] + (i + 1) * kl_rise))
+        ob.scale = (1, kl_tread / st["tread"], kl_rise / st["rise"])
+    for k, (y, z) in enumerate(((l_c - 3 * kl_tread, rec["baseY"] + kl_rise), (l_c - kl_tread, rec["baseY"] + 3 * kl_rise))):
+        ob = _place(coll, "SM_RailPost", f"VG_PostKL_{k}", (0.45, y, z))
+        ob.scale = (1, 1, kl_scale)
+    # exits: doors under the signs (front corners at floor level, back corners on the recliner tier)
+    for side in (-1, 1):
+        rz = math.radians(-90 * side)
+        _place(coll, "SM_ExitDoor", f"VG_DoorFront_{side}", (side * WALL_X, 1.2, 0.0), rz)
+        _place(coll, "SM_ExitDoor", f"VG_DoorBack_{side}", (side * WALL_X, 18.6, rec["baseY"] + rec["rakeStepY"]), rz)
     rec = next(t for t in venue["tiers"] if t["id"] == "recliners")
     cy, rad = rec["baseZ"] - rec["curveRadius"], rec["curveRadius"] - SEAT_FRONT["rec"]
     for j in range(-5, 5):

@@ -26,8 +26,8 @@ BACK_LEN = 0.61                # hinge -> back top along the back
 BACK_THICK = 0.14
 FOOT_LEN, FOOT_THICK = 0.36, 0.06
 FOOT_OPEN_DEG = 82             # hangs down closed -> 8 deg below horizontal open
-EYE_UP = (0.0, 0.096, D["eye_upright"])
-EYE_RECL = (0.0, 0.096 + D["eye_back_shift"], D["eye_reclined"])
+EYE_UP = (0.0, 0.0, D["eye_upright"])                        # spec: no fore/aft offset upright
+EYE_RECL = (0.0, D["eye_back_shift"], D["eye_reclined"])     # spec: about 0.30 m back when reclined
 _SLIDE = [0.0]                 # footrest linkage travel at t = 1, solved at build for the spec reach
 
 _A0 = math.radians(D["back_deg"][0])
@@ -121,6 +121,11 @@ def _base(coll, leather, walnut, metal):
         side = box(f"SM_tmp_arm{sgn}", (HALF - ARM_IN, 0.58, 0.62), (cx, FRONT + 0.29, 0.31), coll)
         st.run(objects=[side.name], preset="midpoly", apply=True, width=0.025, segments=3)
         set_mats(side, mats, 0)
+        # upholstered outer panel (reads as a stitched inset, not a flat slab, from the aisle)
+        panel = box(f"SM_tmp_panel{sgn}", (0.012, 0.46, 0.40), (sgn * (HALF + 0.002), FRONT + 0.30, 0.31), coll)
+        st.run(objects=[panel.name], preset="midpoly", apply=True, width=0.005, segments=2)
+        set_mats(panel, mats, 0)
+        parts.append(panel)
         top = box(f"SM_tmp_top{sgn}", (HALF - ARM_IN + 0.004, 0.57, 0.04), (cx, -0.07, 0.635), coll)
         cut = box(f"CUT_cup{sgn}", (0.001, 0.001, 0.001), (0, 0, 0), coll)
         cme = bmesh.new()
