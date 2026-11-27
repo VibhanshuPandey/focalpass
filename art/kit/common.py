@@ -35,6 +35,12 @@ DIMS = {
         "back_deg": (100, 150),
         "footrest_reach": 0.5,
     },
+    "stair": {
+        "rise": 0.17,           # per step
+        "tread": 0.30,
+        "rail_height": 0.9,     # rail top above the nosing line
+        "rail_run": 1.2,        # horizontal run of one SM_StairRail segment (4 treads)
+    },
     "budget": {
         "standard_hero": 2500,
         "recliner_hero": 4000,

@@ -4,18 +4,18 @@ import math
 
 import bmesh
 import bpy
-from mathutils import Matrix
+from mathutils import Matrix, Vector
 
-from common import box_uv, join_into, loft, new_object, reset_collection, set_mats, tris, vendor
+from common import DIMS, box_uv, join_into, loft, new_object, reset_collection, set_mats, tris, vendor
 from materials import apply_materials
 
 COLL = "COL_Hall"
 MODULES = ["SM_WallPanel", "SM_CoveStrip", "SM_StepLight", "SM_MaskCurtain", "SM_Speaker", "SM_ExitSign",
-           "SM_HandRail"]
+           "SM_HandRail", "SM_StairRail"]
 # where the modules sit when built (a display line-up; the engine places instances itself)
 SHOWCASE = {"SM_WallPanel": (-3.0, 3.0, 0.0), "SM_CoveStrip": (-0.8, 3.0, 2.6),
             "SM_StepLight": (0.6, 3.0, 0.1), "SM_MaskCurtain": (1.6, 3.0, 7.0),
-            "SM_Speaker": (2.8, 3.0, 2.2), "SM_ExitSign": (2.8, 3.0, 2.9), "SM_HandRail": (4.0, 1.8, 0.0)}
+            "SM_Speaker": (2.8, 3.0, 2.2), "SM_ExitSign": (2.8, 3.0, 2.9), "SM_HandRail": (4.0, 1.8, 0.0), "SM_StairRail": (5.0, 1.8, 0.0)}
 
 
 def _mats():
@@ -144,7 +144,36 @@ def hand_rail(coll, mats):
     return _finish(rail, parts)
 
 
-BUILDERS = [wall_panel, cove_strip, step_light, mask_curtain, speaker, exit_sign, hand_rail]
+def stair_rail(coll, mats):
+    """Raked stair rail segment, tiled up a flight by the engine: one vertical post at the lower end
+    (origin = its base, standing on a step nosing) and the rail rising one segment (rail_run along
+    the flight, rail_run * rise / tread up), rail top rail_height above the nosing line, warm LED
+    line under the rail. The level SM_HandRail is the code-required extension at the top landing;
+    its first post closes the flight."""
+    s = DIMS["stair"]
+    run, rise, h = s["rail_run"], s["rail_run"] * s["rise"] / s["tread"], s["rail_height"]
+    slope = math.atan2(rise, run)
+    length = math.hypot(run, rise)
+    r_rail = 0.022
+    axis0 = Vector((0, 0, h - r_rail))
+    mid = axis0 + Vector((0, run / 2, rise / 2))
+    rail = _cyl("SM_StairRail", coll, r_rail, length,
+                Matrix.Translation(mid) @ Matrix.Rotation(-(math.pi / 2 - slope), 4, "X"), mats, METAL)
+    parts = [
+        _cyl("SM_tmp_spost", coll, 0.018, h - r_rail - 0.006, Matrix.Translation((0, 0, (h - r_rail + 0.006) / 2)), mats, METAL, 10),
+        _cyl("SM_tmp_splate", coll, 0.05, 0.012, Matrix.Translation((0, 0, 0.006)), mats, METAL, 16),
+    ]
+    down = Vector((0, math.sin(slope), -math.cos(slope)))
+    led = _box("SM_tmp_sled", coll, (0.012, length - 0.1, 0.006), (0, 0, 0), mats, LIGHT)
+    led.data.transform(Matrix.Translation(mid + down * (r_rail - 0.002)) @ Matrix.Rotation(slope, 4, "X"))
+    parts.append(led)
+    for p in parts[:2] + [rail]:
+        for f in p.data.polygons:
+            f.use_smooth = len(f.vertices) == 4
+    return _finish(rail, parts)
+
+
+BUILDERS = [wall_panel, cove_strip, step_light, mask_curtain, speaker, exit_sign, hand_rail, stair_rail]
 
 
 def build_hall():

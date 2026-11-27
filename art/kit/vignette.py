@@ -293,6 +293,18 @@ def build_vignette(reclined_seats=(("K", 3), ("L", 6), ("L", 7)), seat_cam=("F",
         stairs += _stair(coll, f"VG_Side_{side}", a, b, k_front - n * 0.30, k_front, 0.0, rec["baseY"], carpet, riser)
         stairs += _stair(coll, f"VG_SideKL_{side}", a, b, l_front - 3 * 0.30, l_front, rec["baseY"],
                          rec["baseY"] + rec["rakeStepY"], carpet, riser, light_every=1)
+    # raked handrail on the open (seat-side) edge of each side flight + level extension at the top
+    from common import DIMS
+    run = DIMS["stair"]["rail_run"]
+    n_side = round(rec["baseY"] / STAIR_RISE)
+    rise_act = rec["baseY"] / n_side
+    for side in (-1, 1):
+        x = side * (sx0 + 0.06)
+        y0 = k_front - n_side * 0.30
+        segs = int(n_side * 0.30 // run)
+        for j in range(segs):
+            _place(coll, "SM_StairRail", f"VG_StairRail_{side}_{j}", (x, y0 + j * run, rise_act * (1 + j * run / 0.30)))
+        _place(coll, "SM_HandRail", f"VG_StairRailTop_{side}", (x, y0 + segs * run, rec["baseY"] + 0.05))
     # centre recliner aisle: K -> L
     k_c, l_c = cy_r + k_front_r, cy_r + l_front_r
     stairs += _stair(coll, "VG_CentreKL", -0.5, 0.5, l_c - 3 * 0.30, l_c, rec["baseY"],

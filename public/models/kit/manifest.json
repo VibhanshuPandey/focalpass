@@ -130,7 +130,8 @@
       "SM_MaskCurtain",
       "SM_Speaker",
       "SM_ExitSign",
-      "SM_HandRail"
+      "SM_HandRail",
+      "SM_StairRail"
     ],
     "carpetMaterial": "M_Carpet"
   }

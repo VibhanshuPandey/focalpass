@@ -12,7 +12,7 @@ from hall_modules import MODULES, build_hall  # noqa: E402
 R = build_hall()
 O = bpy.data.objects
 NAMES = ["SM_WallPanel", "SM_CoveStrip", "SM_StepLight", "SM_MaskCurtain", "SM_Speaker", "SM_ExitSign",
-         "SM_HandRail"]
+         "SM_HandRail", "SM_StairRail"]
 
 
 def _local_bounds(ob):
@@ -41,6 +41,22 @@ def test_mount_origins():
     for n in ("SM_Speaker", "SM_ExitSign", "SM_CoveStrip"):
         lo, hi = _local_bounds(O[n])
         assert abs(hi[1]) < 1e-4, (n, lo, hi)   # back face on the wall plane (y = 0)
+
+
+def test_stair_rail_geometry():
+    from common import DIMS
+    s = DIMS["stair"]
+    rise = s["rail_run"] * s["rise"] / s["tread"]
+    ob = O["SM_StairRail"]
+    lo, hi = _local_bounds(ob)
+    assert abs(lo[2]) < 1e-4 and abs(lo[1] + 0.06) < 0.02, (lo, hi)        # origin = lower post base
+    assert abs((hi[1] - lo[1]) - (s["rail_run"] + 0.06 + 0.024)) < 0.03, (lo, hi)
+    # rail top at the lower post and at the far end sits rail_height above the nosing line
+    vs = [v.co for v in ob.data.vertices]
+    near = max(v.z for v in vs if abs(v.y) < 0.03 and v.z > 0.5)
+    far = max(v.z for v in vs if abs(v.y - s["rail_run"]) < 0.03)
+    assert abs(near - s["rail_height"]) < 0.03, near
+    assert abs(far - (s["rail_height"] + rise)) < 0.03, far
 
 
 def test_emissive():
