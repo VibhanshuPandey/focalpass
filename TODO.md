@@ -10,7 +10,8 @@ Updated 2026-11-27. **Resume here.**
 - [x] Task 4 materials: 11 materials, 6/6 tests; Silver/Gold switch; Codex review applied (5 taken, 2 rejected: dark *metallic* bronze breaks PBR, glow-as-dielectric reason was wrong for glTF)
 - [x] Task 5 hall modules: 7 modules (40-380 tris each), 6/6 tests; Codex review applied (6 taken: indirect uplight cove, ISO-style lit exit face, step-light hood, broader panel facets, matte speaker, handrail posts at both ends; 2 rejected: masking motion is plan 2's engine job, curtain tris already low)
 - Review scene `art/kit/vignette.py` (not exported): two standard rows + recliner row on tiers, panels, coves, speakers, exit, Scope screen with Flat masking, pre-show light. Camera VG_Cam. Use it for Task 8's owner look.
-- [ ] Task 6 LODs + bakes (also: curvature bake -> turn wear up), 7 export + manifest, 8 build_all + owner look
+- [x] Task 6 LODs + bakes: standard LOD1 650 / LOD2 140 tris, recliner LOD1 676 / LOD2 136; one 1024 atlas per seat type (BaseColor, Normal, ORM, Glow mask, Gold BaseColor); GPU bake ~40 s per seat; 5/5 tests. Wear now driven by baked curvature (plan values 0.15 / 0.2) in the texture, not on the hero.
+- [ ] Task 7 export + manifest, 8 build_all + owner look
 - Live Blender file: `Documents/Blender/focalpass-sandbox.blend`, scene FP_Kit (Untitled.blend left as it was)
 
 Decisions (check these):
