@@ -18,7 +18,9 @@ def main():
     bad = []
     for f in files:
         print(f"== {os.path.basename(f)}", flush=True)
-        r = subprocess.run([exe, "-b", "--factory-startup", "--python-exit-code", "1", "-P", f],
+        # start from an EMPTY scene: the factory startup Cube sits at the origin and would occlude bakes
+        r = subprocess.run([exe, "-b", "--factory-startup", "--python-exit-code", "1",
+                            "--python-expr", "import bpy; bpy.ops.wm.read_factory_settings(use_empty=True)", "-P", f],
                            capture_output=True, text=True, encoding="utf-8", errors="replace")
         lines = [ln for ln in (r.stdout + r.stderr).splitlines()
                  if ln.startswith(("PASS", "FAIL", "Traceback", "  ", "Error", "ModuleNotFound", "AssertionError"))

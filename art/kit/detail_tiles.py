@@ -151,7 +151,8 @@ def bake_hero_ao(kind, samples=64):
         c = np.empty(len(attr.data) * 4, np.float32)
         attr.data.foreach_get("color", c)
         c = c.reshape(-1, 4)
-        c[:, :3] = AO_FLOOR + (1 - AO_FLOOR) * c[:, :3]
+        # 32 levels: removes invisible sampling noise that compresses badly (each GLB must stay <= 300 KB)
+        c[:, :3] = AO_FLOOR + (1 - AO_FLOOR) * np.round(c[:, :3] * 32) / 32
         c[:, 3] = 1
         attr.data.foreach_set("color", c.ravel())
     return {ob.name: len(ob.data.color_attributes["AO"].data) for ob in parts}

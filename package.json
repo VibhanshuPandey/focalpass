@@ -12,7 +12,7 @@
     "e2e": "playwright test",
     "e2e:prod": "playwright test -c playwright.prod.config.ts",
     "art:test": "python art/run_tests.py",
-    "art:build": "\"%BLENDER_EXE%\" -b --factory-startup --python-exit-code 1 -P art/kit/build_all.py"
+    "art:build": "python art/build.py"
   },
   "dependencies": {
     "@react-three/drei": "^10.7.9",

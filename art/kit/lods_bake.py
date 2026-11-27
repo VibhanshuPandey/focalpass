@@ -209,7 +209,7 @@ def _baked_material(stem):
     return bpy.data.materials[name]
 
 
-def bake_seat(kind, res=1024, samples=32):
+def bake_seat(kind, res=1024, samples=96):
     from materials import apply_materials
     os.makedirs(TEX_DIR, exist_ok=True)
     stem = STEM[kind]

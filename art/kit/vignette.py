@@ -39,7 +39,11 @@ def _slab(coll, name, x0, x1, y0, y1, z0, z1, mat):
     return ob
 
 
-def build_vignette(recline=0.0):
+def build_vignette(recline=0.0, reclined_seats=()):
+    """recline: pose for every recliner (0 upright .. 1 reclined); reclined_seats: recliner indices
+    (0-5, left to right) fully reclined regardless. Adds VG_Cam (overview) and VG_SeatCam (eye of
+    recliner 2: 70 deg FOV looking at the screen centre, the app's seat view)."""
+    import seat_recliner as sr
     from materials import apply_materials
     coll = reset_collection(COLL)
     apply_materials("hall")
@@ -71,15 +75,18 @@ def build_vignette(recline=0.0):
         else:
             for k in range(6):
                 x = -2.05 + 0.82 * k
+                t = 1.0 if k in reclined_seats else recline
                 base = _inst(coll, "SM_Recliner_Base", f"VG_RecBase_{n}", (x, y, z))
-                h = bpy.data.objects["SM_Recliner_Back"].location
-                back = _inst(coll, "SM_Recliner_Back", f"VG_RecBack_{n}", (x, y + h.y, z + h.z))
-                back.rotation_euler.x = -math.radians(50 * recline)
+                h = sr.HINGE_BACK
+                back = _inst(coll, "SM_Recliner_Back", f"VG_RecBack_{n}", (x, y + h[1], z + h[2]))
+                back.rotation_euler.x = -math.radians(50 * t)
                 glow = _inst(coll, "SM_Recliner_Glow", f"VG_RecGlow_{n}", bpy.data.objects["SM_Recliner_Glow"].location, parent=back)
                 glow.matrix_parent_inverse.identity()
-                f = bpy.data.objects["SM_Recliner_Footrest"]
-                foot = _inst(coll, "SM_Recliner_Footrest", f"VG_RecFoot_{n}", (x, y + f.location.y, z + f.location.z))
-                foot.rotation_euler.x = f.rotation_euler.x
+                hf = sr.HINGE_FOOT
+                foot = _inst(coll, "SM_Recliner_Footrest", f"VG_RecFoot_{n}", (x, y + hf[1] - sr._SLIDE[0] * t, z + hf[2]))
+                foot.rotation_euler.x = -math.radians(sr.FOOT_OPEN_DEG * t)
+                if k == 2:
+                    seat_eye = Vector((x, y, z)) + Vector(sr.EYE_UP).lerp(Vector(sr.EYE_RECL), t)
                 _inst(coll, "SM_Recliner_Linkage", f"VG_RecLink_{n}", foot.location.copy())
                 n += 1
 
@@ -142,5 +149,12 @@ def build_vignette(recline=0.0):
     cam.location = (-3.6, 4.2, 2.9)
     d = Vector((0.6, -5.0, 1.4)) - cam.location
     cam.rotation_euler = d.to_track_quat("-Z", "Y").to_euler()
+    sd = bpy.data.cameras.get("VG_SeatCam") or bpy.data.cameras.new("VG_SeatCam")
+    sd.sensor_fit, sd.angle = "HORIZONTAL", math.radians(70)
+    seat = bpy.data.objects.new("VG_SeatCam", sd)
+    coll.objects.link(seat)
+    seat.location = seat_eye
+    d = Vector((0.0, -6.5, 1.0 + 7.2 / 2.39 / 2)) - seat_eye
+    seat.rotation_euler = d.to_track_quat("-Z", "Y").to_euler()
     bpy.context.scene.camera = cam
-    return {"objects": len(coll.objects)}
+    return {"objects": len(coll.objects), "seat_eye": tuple(round(v, 3) for v in seat_eye)}

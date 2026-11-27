@@ -14,7 +14,10 @@ Updated 2026-11-27. **Resume here.**
 - [x] Task 7 export: public/models/kit/ seat_standard.glb 250 KB, seat_recliner.glb 245 KB, hall_kit.glb 46 KB + 4 WebP (Gold base colour, glow masks) + manifest.json = 613 KB of 2 MB; meshopt + WebP, tangents on seats; round-trip re-import checked; 5/5 tests. Codex: GLBs clean; manifest gained slide vector, LOD distances (0/6/14 m), glow-mask colour space, rotation sign note.
 - [x] Task 7b hero detail (owner asked 2026-11-27): found the hero materials were exporting as white, fully metallic, roughness 1 (procedural links dropped by glTF). Now export-safe: factors + 4 seamless 512 px detail tiles (fabric weave, leather grain, carpet normals; book-matched walnut colour) via KHR_texture_transform, hero AO in COLOR_0, wear layer removed from the hero (it lives in the baked LOD textures). New tests read the exported values back out of the GLBs. Sizes: standard 274 KB, recliner 280 KB, hall 54 KB, total ~664 KB.
 - Plan 2 note: loader needs MeshoptDecoder; enable vertexColors on hero meshes (COLOR_0 = AO); glow masks are data (NoColorSpace).
-- [ ] Task 8 build_all + owner look
+- [x] Task 8: `pnpm art:build` (art/build.py -> headless build_all.py) rebuilds the whole kit from an EMPTY scene: QA pass, all budgets met, 679 KB, review sheets in art/review/. 48/48 tests (`python art/run_tests.py`).
+  - Found + fixed: headless tests used to build inside Blender's default 2 m startup Cube, so earlier AO bakes were occluded by it; the runner now starts from an empty scene. Bake samples 96.
+- **Owner look pending:** live Blender scene FP_Kit, COL_Vignette: VG_Cam (overview) and VG_SeatCam (back-row recliner eye, 70 deg FOV, screen centre); recliners 1 and 4 reclined. Record the owner's verdict here.
+- **Plan 1 is complete** once the owner signs off. Next: plan 2 (engine foundations) from the spec.
 - Live Blender file: `Documents/Blender/focalpass-sandbox.blend`, scene FP_Kit (Untitled.blend left as it was)
 
 Decisions (check these):
