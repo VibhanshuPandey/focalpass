@@ -131,17 +131,29 @@
       "SM_Speaker",
       "SM_ExitSign",
       "SM_HandRail",
-      "SM_StairRail"
+      "SM_StairRail",
+      "SM_RailLevel",
+      "SM_RailPost",
+      "SM_ProjectionPort",
+      "SM_StageSegment",
+      "SM_BaffleSegment",
+      "SM_MaskTrack",
+      "SM_CeilingCloud",
+      "SM_AirGrille",
+      "SM_RowMarker"
     ],
     "carpetMaterial": "M_Carpet",
     "stairRail": {
       "module": "SM_StairRail",
-      "run": 1.2,
-      "rise": 0.68,
+      "level": "SM_RailLevel",
+      "post": "SM_RailPost",
+      "postEvery": 4,
+      "run": 0.3,
+      "rise": 0.17,
       "railHeight": 0.9,
       "stepRise": 0.17,
       "stepTread": 0.3,
-      "note": "tile up a flight climbing away from the screen, i.e. along -Z in glTF: segment j at origin + j*(0, rise, -run) from the lowest nosing; finish with SM_HandRail as the level extension on the top landing"
+      "note": "one piece per tread. Flight climbing away from the screen (-Z in glTF): SM_StairRail i at nosing i, i.e. origin + i*(0, rise, -run), scaled uniformly by venueRise/stepRise (keeps the pitch). Landings and the top extension: SM_RailLevel per tread at landing height. SM_RailPost at both ends of every run and every postEvery treads (scale its height only)."
     }
   }
 }

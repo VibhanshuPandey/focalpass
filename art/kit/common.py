@@ -39,7 +39,8 @@ DIMS = {
         "rise": 0.17,           # per step
         "tread": 0.30,
         "rail_height": 0.9,     # rail top above the nosing line
-        "rail_run": 1.2,        # horizontal run of one SM_StairRail segment (4 treads)
+        "rail_run": 0.30,       # one rail piece per tread (SM_StairRail sloped, SM_RailLevel level)
+        "post_every": 4,        # SM_RailPost every n treads and at each end
     },
     "budget": {
         "standard_hero": 2500,

@@ -24,10 +24,14 @@ SPECS = {
     "M_Carpet": ("fabric", (0.07, 0.06, 0.11), 0.97, 0, {}),
     "M_CoveLight": ("plastic", (0.90, 0.88, 0.84), 0.30, 0, {}),
     "M_ExitGreen": ("plastic", (0.05, 0.60, 0.25), 0.30, 0, {}),
+    "M_PortGlass": ("plastic", (0.02, 0.022, 0.026), 0.05, 0, {}),      # booth port: dark, glossy, opaque (no booth interior)
+    "M_RowSign": ("plastic", (0.85, 0.80, 0.72), 0.4, 0, {}),           # row plaque face, soft glow
+    "M_CloudLight": ("plastic", (0.90, 0.88, 0.84), 0.30, 0, {}),       # ceiling-cloud LED edge (dims with the house)
 }
 # emissive defaults: Glow is a mask the engine drives (0 here); hall lights have a working default
 EMISSION = {"M_Glow": ((1, 1, 1), 0.0), "M_CoveLight": ((1.0, 0.82, 0.62), 4.0),
-            "M_ExitGreen": ((0.1, 1.0, 0.35), 8.0)}
+            "M_ExitGreen": ((0.1, 1.0, 0.35), 8.0), "M_RowSign": ((1.0, 0.86, 0.68), 1.5), "M_CloudLight": ((1.0, 0.82, 0.62), 2.0),
+            "M_PortGlass": ((0.7, 0.8, 1.0), 0.0)}
 # detail tile per material: (tile key, map, tile size in metres, normal strength)
 DETAIL = {
     "M_FabricSilver": ("Fabric", "normal", 0.10, 0.6), "M_FabricGold": ("Fabric", "normal", 0.10, 0.6),
@@ -45,7 +49,8 @@ OBJECTS = {
 NEEDS = {
     "standard": ["M_FabricSilver", "M_FabricGold", "M_ArmPad", "M_MetalDark", "M_Glow"],
     "recliner": ["M_Leather", "M_Walnut", "M_MetalDark", "M_Glow"],
-    "hall": ["M_AcousticFabric", "M_Carpet", "M_CoveLight", "M_ExitGreen", "M_MetalDark", "M_ArmPad"],
+    "hall": ["M_AcousticFabric", "M_Carpet", "M_CoveLight", "M_ExitGreen", "M_MetalDark", "M_ArmPad",
+             "M_PortGlass", "M_RowSign", "M_CloudLight"],
 }
 
 

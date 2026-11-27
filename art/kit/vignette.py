@@ -37,8 +37,10 @@ def layout(venue):
                 x, z = radius * math.sin(th), centre_z + radius * math.cos(th)
                 X, Y = -x, z
                 block_end = n == row["seats"] or n in row["aisles"]
+                block_start = n == 1 or (n - 1) in row["aisles"]
                 seats.append(dict(tier=tier["id"], row=row["label"], n=n, cat=row["category"], r=r,
-                                  loc=(X, Y, y), yaw=math.atan2(-X, Y), block_end=block_end))
+                                  loc=(X, Y, y), yaw=math.atan2(-X, Y), block_end=block_end,
+                                  block_start=block_start))
     return seats
 
 
@@ -151,9 +153,12 @@ def _place(coll, src, name, loc, yaw=0.0):
 # in every state (egress lighting); house lights and coves dim; the screen takes over.
 LIGHT_STATES = ("pre-show", "trailers", "film")
 LIGHT_LEVELS = {             # value per state: pre-show, trailers, film
-    "down": (900.0, 110.0, 0.0),      # warm house downlights (W)
-    "cove": (160.0, 55.0, 6.0),       # wall-wash coves (W)
-    "spill": (1800.0, 6000.0, 6000.0),  # light thrown back from the screen (W)
+    # film keeps a faint glow (real halls never go fully black; a seat-view product must still show rows)
+    "down": (900.0, 160.0, 0.0),      # warm house downlights (W)
+    "cove": (160.0, 70.0, 22.0),      # wall-wash coves (W)
+    "cloud": (140.0, 45.0, 8.0),      # indirect light above the ceiling clouds (W)
+    "cloud_led": (2.0, 0.6, 0.08),    # visible LED edge of the clouds (emission)
+    "spill": (1800.0, 5200.0, 3600.0),  # light thrown back from the screen onto the audience (W)
     "screen": (0.45, 1.4, 1.4),       # screen emission (pre-show: ad slide, then picture)
 }
 
@@ -195,9 +200,12 @@ def _lighting_rig(coll, screen_mat):
         if ob.type != "LIGHT":
             continue
         key = "down" if ob.name.startswith("VG_Down") else "cove" if ob.name.startswith("VG_CoveLight") \
-            else "spill" if ob.name == "VG_ScreenSpill" else None
+            else "cloud" if ob.name.startswith("VG_CloudLight") else "spill" if ob.name == "VG_ScreenSpill" else None
         if key:
             _drive(ob.data, "energy", LIGHT_LEVELS[key], ctrl)
+    cl = bpy.data.materials["M_CloudLight"]
+    cb = next(n for n in cl.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
+    _drive(cl.node_tree, cb.inputs["Emission Strength"].path_from_id("default_value"), LIGHT_LEVELS["cloud_led"], ctrl)
     b = next(n for n in screen_mat.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
     _drive(screen_mat.node_tree, b.inputs["Emission Strength"].path_from_id("default_value"),
            LIGHT_LEVELS["screen"], ctrl)
@@ -334,7 +342,10 @@ def build_vignette(reclined_seats=(("K", 3), ("L", 6), ("L", 7)), seat_cam=("F",
             hn.location, hn.rotation_euler = (X, Y, 0), (0, 0, yaw)
             _place(coll, "SM_StepLight", f"VG_StepL_{r}_{k}", (X, Y - 0.001, z - 0.08), yaw)
 
-    # side-aisle stairs along both walls: floor -> recliner tier (row K), then K -> L
+    # side-aisle stairs along both walls: floor -> landing -> recliner tier (row K), then K -> L.
+    # Pitch = the rail module's (rise/tread), so rail pieces fit by a uniform scale.
+    from common import DIMS
+    st = DIMS["stair"]
     rec = next(t for t in venue["tiers"] if t["id"] == "recliners")
     cy_r = rec["baseZ"] - rec["curveRadius"]
     k_front_r = rec["curveRadius"] - SEAT_FRONT["rec"]
@@ -343,25 +354,47 @@ def build_vignette(reclined_seats=(("K", 3), ("L", 6), ("L", 7)), seat_cam=("F",
     xc = (sx0 + sx1) / 2
     k_front = cy_r + math.sqrt(k_front_r ** 2 - xc ** 2)
     l_front = cy_r + math.sqrt(l_front_r ** 2 - xc ** 2)
+    n_fl = 12                                         # risers per flight, two flights
+    rise = rec["baseY"] / (2 * n_fl)
+    tread = rise * st["tread"] / st["rise"]
+    scale = rise / st["rise"]
+    land = 5 * tread                                  # landing: last nosing of flight 1 -> first of flight 2
+    y_f2 = k_front - n_fl * tread                     # flight 2 first riser
+    y_f1 = y_f2 - land - (n_fl - 1) * tread           # flight 1 first riser
     stairs = 0
+    rails = []
     for side in (-1, 1):
         a, b = sorted((side * sx0, side * sx1))
-        n = round(rec["baseY"] / STAIR_RISE)
-        stairs += _stair(coll, f"VG_Side_{side}", a, b, k_front - n * 0.30, k_front, 0.0, rec["baseY"], carpet, riser)
+        h_mid = n_fl * rise
+        stairs += _stair(coll, f"VG_SideA_{side}", a, b, y_f1, y_f1 + n_fl * tread, 0.0, h_mid, carpet, riser)
+        _slab(coll, f"VG_Landing_{side}", a, b, y_f1 + n_fl * tread, y_f2 + 0.3, 0.0, h_mid, carpet)
+        stairs += _stair(coll, f"VG_SideB_{side}", a, b, y_f2, k_front, h_mid, rec["baseY"], carpet, riser)
         stairs += _stair(coll, f"VG_SideKL_{side}", a, b, l_front - 3 * 0.30, l_front, rec["baseY"],
                          rec["baseY"] + rec["rakeStepY"], carpet, riser, light_every=1)
-    # raked handrail on the open (seat-side) edge of each side flight + level extension at the top
-    from common import DIMS
-    run = DIMS["stair"]["rail_run"]
-    n_side = round(rec["baseY"] / STAIR_RISE)
-    rise_act = rec["baseY"] / n_side
-    for side in (-1, 1):
+        # handrail on the open (seat-side) edge: per-tread pieces + posts every 4 treads and at the ends
         x = side * (sx0 + 0.06)
-        y0 = k_front - n_side * 0.30
-        segs = int(n_side * 0.30 // run)
-        for j in range(segs):
-            _place(coll, "SM_StairRail", f"VG_StairRail_{side}_{j}", (x, y0 + j * run, rise_act * (1 + j * run / 0.30)))
-        _place(coll, "SM_HandRail", f"VG_StairRailTop_{side}", (x, y0 + segs * run, rec["baseY"] + 0.05))
+        pieces = []
+        for i in range(n_fl - 1):                                         # flight 1, nosing i -> i+1
+            pieces.append(("SM_StairRail", y_f1 + i * tread, (i + 1) * rise))
+        y_last1 = y_f1 + (n_fl - 1) * tread
+        for j in range(4):                                                # landing: level to one tread short of flight 2
+            pieces.append(("SM_RailLevel", y_last1 + j * tread, h_mid))
+        for i in range(-1, n_fl - 1):                                     # flight 2 (from the virtual nosing at landing height)
+            pieces.append(("SM_StairRail", y_f2 + i * tread, h_mid + (i + 1) * rise))
+        y_top = y_f2 + (n_fl - 1) * tread
+        for j in range(4):                                                # top extension on the recliner landing
+            pieces.append(("SM_RailLevel", y_top + j * tread, rec["baseY"]))
+        for k, (mod, y, z) in enumerate(pieces):
+            ob = _place(coll, mod, f"VG_Rail_{side}_{k}", (x, y, z))
+            ob.scale = (scale, scale, scale)
+        posts = [(y_f1, rise)] + [(y_f1 + i * tread, (i + 1) * rise) for i in range(4, n_fl - 1, 4)] + \
+                [(y_last1, h_mid), (y_f2 - tread, h_mid)] + \
+                [(y_f2 + i * tread, h_mid + (i + 1) * rise) for i in range(3, n_fl - 1, 4)] + \
+                [(y_top, rec["baseY"]), (y_top + 4 * tread, rec["baseY"])]
+        for k, (y, z) in enumerate(posts):
+            ob = _place(coll, "SM_RailPost", f"VG_Post_{side}_{k}", (x, y, z))
+            ob.scale = (1, 1, scale)
+        rails.append(len(pieces))
     # centre recliner aisle: K -> L
     k_c, l_c = cy_r + k_front_r, cy_r + l_front_r
     stairs += _stair(coll, "VG_CentreKL", -0.5, 0.5, l_c - 3 * 0.30, l_c, rec["baseY"],
@@ -374,6 +407,54 @@ def build_vignette(reclined_seats=(("K", 3), ("L", 6), ("L", 7)), seat_cam=("F",
         _place(coll, "SM_HandRail", f"VG_Rail_{j}", (X + 0.6 * math.cos(t), Y - 0.6 * math.sin(t) + 0.05, rec["baseY"]),
                math.atan2(-X, Y) + math.radians(90))
 
+    # front of house: stage front, velour frame round the screen, masking tracks
+    for k in range(9):
+        _place(coll, "SM_StageSegment", f"VG_Stage_{k}", (-8.0 + 2.0 * k, 2.2, 0.0), math.pi)
+    top = scr["elevation"] + scr["height"]
+    for k in range(16):
+        t = (k - 7.5) / R
+        _place(coll, "SM_BaffleSegment", f"VG_BaffleTop_{k}", (R * math.sin(t), R - R * math.cos(t), top + 0.4), math.pi + t)
+    for side in (-1, 1):
+        t = side * (half + 0.4) / R
+        for k in range(9):
+            ob = _place(coll, "SM_BaffleSegment", f"VG_BaffleSide_{side}_{k}",
+                        (R * math.sin(t), R - R * math.cos(t), scr["elevation"] - 0.6 + 1.0 * k + 0.5), math.pi + t)
+            ob.rotation_euler = (0, math.pi / 2, math.pi + t)
+        _place(coll, "SM_MaskTrack", f"VG_Track_{side}", (side * 8.95, 0.36, top + 0.27))
+    # back of house: panels across the back wall above the recliner tier, projection port, grilles
+    for j in range(14):
+        _place(coll, "SM_WallPanel", f"VG_BackPanel_{j}", (-7.8 + 1.2 * j, BACK_Y, rec["baseY"] + rec["rakeStepY"] + 0.05))
+    _place(coll, "SM_ProjectionPort", "VG_Port", (0.0, BACK_Y, 8.9))
+    _place(coll, "SM_ProjectionPort", "VG_Port2", (2.2, BACK_Y, 8.9))
+    for j, x in enumerate((-5.5, 5.5)):
+        _place(coll, "SM_AirGrille", f"VG_BackGrille_{j}", (x, BACK_Y, 9.6))
+    # ceiling: acoustic clouds with indirect light above, slot diffusers between them
+    i = 0
+    for x in (-5.0, 0.0, 5.0):
+        for y in (4.0, 7.5, 11.0, 14.5, 18.0):
+            _place(coll, "SM_CeilingCloud", f"VG_Cloud_{i}", (x, y, CEIL))
+            ld = bpy.data.lights.get(f"VG_CloudLight_{i}") or bpy.data.lights.new(f"VG_CloudLight_{i}", "AREA")
+            ld.energy, ld.size, ld.color = 140, 2.2, (1.0, 0.84, 0.66)
+            lo = bpy.data.objects.new(f"VG_CloudLight_{i}", ld)
+            coll.objects.link(lo)
+            lo.location, lo.rotation_euler = (x, y, CEIL - 0.25), (math.pi, 0, 0)   # faces up, washes the ceiling
+            i += 1
+    for j, (x, y) in enumerate((x, y) for x in (-2.5, 2.5) for y in (5.75, 12.75, 19.2)):
+        g = _place(coll, "SM_AirGrille", f"VG_Grille_{j}", (x, y, CEIL))
+        g.rotation_euler = (math.pi / 2, 0, 0)
+    # row plaques on every aisle-end seat (letters are drawn by the app)
+    for s in seats:
+        rec_seat = s["tier"] == "recliners"
+        off = 0.405 if rec_seat else 0.311
+        y_off, z_off = (-0.2, 0.5) if rec_seat else (0.02, 0.45)
+        for flag, sx, turn in (("block_start", -1, -math.pi / 2), ("block_end", 1, math.pi / 2)):
+            if s[flag]:
+                c, sn = math.cos(s["yaw"]), math.sin(s["yaw"])
+                lx, ly = sx * off, y_off
+                X = s["loc"][0] + lx * c - ly * sn
+                Y = s["loc"][1] + lx * sn + ly * c
+                _place(coll, "SM_RowMarker", f"VG_RowMk_{s['row']}{s['n']}_{flag[6]}", (X, Y, s["loc"][2] + z_off), s["yaw"] + turn)
+
     # light: wall-wash coves, warm pre-show downlights, screen spill
     for side in (-1, 1):
         for j in range(10):
@@ -384,19 +465,20 @@ def build_vignette(reclined_seats=(("K", 3), ("L", 6), ("L", 7)), seat_cam=("F",
             ob.location = (side * (WALL_X - 0.06), 0.5 + 2.0 * j, 6.02)
             ob.rotation_euler = (0, math.radians(180 - 15 * side), 0)
     i = 0
+    i = 0
     for x in (-5.0, 0.0, 5.0):
-        for y in (5.0, 10.0, 15.0, 19.0):
+        for y in (5.75, 9.25, 12.75, 16.25):
             ld = bpy.data.lights.get(f"VG_Down_{i}") or bpy.data.lights.new(f"VG_Down_{i}", "SPOT")
             ld.energy, ld.color, ld.spot_size, ld.spot_blend = 900, (1.0, 0.82, 0.62), math.radians(75), 0.6
             ob = bpy.data.objects.new(f"VG_Down_{i}", ld)
             coll.objects.link(ob)
-            ob.location = (x, y, CEIL - 0.2)
+            ob.location = (x, y, CEIL - 0.45)
             i += 1
     ld = bpy.data.lights.get("VG_ScreenSpill") or bpy.data.lights.new("VG_ScreenSpill", "AREA")
     ld.energy, ld.size, ld.color = 6000, 16.0, (0.6, 0.68, 0.9)
     sp = bpy.data.objects.new("VG_ScreenSpill", ld)
     coll.objects.link(sp)
-    sp.location, sp.rotation_euler = (0, 0.6, 4.7), (math.radians(-90), 0, 0)
+    sp.location, sp.rotation_euler = (0, 0.6, 4.7), (math.radians(90), 0, 0)   # faces the audience (+Y)
 
     # cameras: overview from the back corner, and the app's seat view
     cam_d = bpy.data.cameras.get("VG_Cam") or bpy.data.cameras.new("VG_Cam")
@@ -416,10 +498,10 @@ def build_vignette(reclined_seats=(("K", 3), ("L", 6), ("L", 7)), seat_cam=("F",
     stair_d.lens = 20
     stair = bpy.data.objects.new("VG_StairCam", stair_d)
     coll.objects.link(stair)
-    stair.location = (-xc, k_front - round(rec["baseY"] / STAIR_RISE) * 0.30 - 2.2, 1.65)
+    stair.location = (-xc, y_f1 - 2.2, 1.65)
     stair.rotation_euler = (Vector((-xc + 1.2, l_front + 1.0, rec["baseY"] + 0.6)) - stair.location
                             ).to_track_quat("-Z", "Y").to_euler()
     _lighting_rig(coll, screen)
     bpy.context.scene.camera = cam
-    return {"seats": len(seats), "objects": len(coll.objects), "stair_steps": stairs,
+    return {"seats": len(seats), "objects": len(coll.objects), "stair_steps": stairs, "rail_pieces": rails,
             "seat_cam": f"{seat_cam[0]}{seat_cam[1]}"}

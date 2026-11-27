@@ -11,18 +11,23 @@ from materials import apply_materials
 
 COLL = "COL_Hall"
 MODULES = ["SM_WallPanel", "SM_CoveStrip", "SM_StepLight", "SM_MaskCurtain", "SM_Speaker", "SM_ExitSign",
-           "SM_HandRail", "SM_StairRail"]
+           "SM_HandRail", "SM_StairRail", "SM_RailLevel", "SM_RailPost", "SM_ProjectionPort", "SM_StageSegment", "SM_BaffleSegment",
+           "SM_MaskTrack", "SM_CeilingCloud", "SM_AirGrille", "SM_RowMarker"]
 # where the modules sit when built (a display line-up; the engine places instances itself)
 SHOWCASE = {"SM_WallPanel": (-3.0, 3.0, 0.0), "SM_CoveStrip": (-0.8, 3.0, 2.6),
             "SM_StepLight": (0.6, 3.0, 0.1), "SM_MaskCurtain": (1.6, 3.0, 7.0),
-            "SM_Speaker": (2.8, 3.0, 2.2), "SM_ExitSign": (2.8, 3.0, 2.9), "SM_HandRail": (4.0, 1.8, 0.0), "SM_StairRail": (5.0, 1.8, 0.0)}
+            "SM_Speaker": (2.8, 3.0, 2.2), "SM_ExitSign": (2.8, 3.0, 2.9), "SM_HandRail": (4.0, 1.8, 0.0), "SM_StairRail": (5.0, 1.8, 0.0), "SM_RailLevel": (5.0, 2.3, 0.0), "SM_RailPost": (5.0, 2.8, 0.0),
+            "SM_ProjectionPort": (6.5, 3.0, 2.5), "SM_StageSegment": (-3.0, -1.0, 0.0), "SM_BaffleSegment": (0.0, -1.0, 2.0),
+            "SM_MaskTrack": (1.6, -1.0, 3.5), "SM_CeilingCloud": (-0.5, 0.5, 4.5), "SM_AirGrille": (4.0, 3.0, 3.5),
+            "SM_RowMarker": (6.5, 3.0, 1.0)}
 
 
 def _mats():
     apply_materials("hall")
     M = bpy.data.materials
-    return [M["M_AcousticFabric"], M["M_MetalDark"], M["M_CoveLight"], M["M_ExitGreen"], M["M_ArmPad"]]
-FAB, METAL, LIGHT, EXIT, MATTE = range(5)
+    return [M["M_AcousticFabric"], M["M_MetalDark"], M["M_CoveLight"], M["M_ExitGreen"], M["M_ArmPad"],
+            M["M_PortGlass"], M["M_RowSign"], M["M_Carpet"], M["M_CloudLight"]]
+FAB, METAL, LIGHT, EXIT, MATTE, GLASS, SIGN, CARPET, CLOUD = range(9)
 
 
 def _mesh_part(name, coll, build, mats, idx):
@@ -144,36 +149,112 @@ def hand_rail(coll, mats):
     return _finish(rail, parts)
 
 
-def stair_rail(coll, mats):
-    """Raked stair rail segment, tiled up a flight by the engine: one vertical post at the lower end
-    (origin = its base, standing on a step nosing) and the rail rising one segment (rail_run along
-    the flight, rail_run * rise / tread up), rail top rail_height above the nosing line, warm LED
-    line under the rail. The level SM_HandRail is the code-required extension at the top landing;
-    its first post closes the flight."""
-    s = DIMS["stair"]
-    run, rise, h = s["rail_run"], s["rail_run"] * s["rise"] / s["tread"], s["rail_height"]
+def _rail_piece(name, coll, mats, run, rise):
+    """One tread of handrail (no post): tube from the nosing line + rail height at y = 0 to the
+    next tread, LED line under it. Sloped when rise > 0, level when rise == 0."""
+    h, r_rail = DIMS["stair"]["rail_height"], 0.022
     slope = math.atan2(rise, run)
     length = math.hypot(run, rise)
-    r_rail = 0.022
-    axis0 = Vector((0, 0, h - r_rail))
-    mid = axis0 + Vector((0, run / 2, rise / 2))
-    rail = _cyl("SM_StairRail", coll, r_rail, length,
-                Matrix.Translation(mid) @ Matrix.Rotation(-(math.pi / 2 - slope), 4, "X"), mats, METAL)
-    parts = [
-        _cyl("SM_tmp_spost", coll, 0.018, h - r_rail - 0.006, Matrix.Translation((0, 0, (h - r_rail + 0.006) / 2)), mats, METAL, 10),
-        _cyl("SM_tmp_splate", coll, 0.05, 0.012, Matrix.Translation((0, 0, 0.006)), mats, METAL, 16),
-    ]
+    mid = Vector((0, run / 2, h - r_rail + rise / 2))
+    rail = _cyl(name, coll, r_rail, length, Matrix.Translation(mid) @ Matrix.Rotation(-(math.pi / 2 - slope), 4, "X"),
+                mats, METAL)
+    for f in rail.data.polygons:
+        f.use_smooth = len(f.vertices) == 4
     down = Vector((0, math.sin(slope), -math.cos(slope)))
-    led = _box("SM_tmp_sled", coll, (0.012, length - 0.1, 0.006), (0, 0, 0), mats, LIGHT)
+    led = _box(f"SM_tmp_{name}_led", coll, (0.012, length - 0.01, 0.006), (0, 0, 0), mats, LIGHT)
     led.data.transform(Matrix.Translation(mid + down * (r_rail - 0.002)) @ Matrix.Rotation(slope, 4, "X"))
-    parts.append(led)
-    for p in parts[:2] + [rail]:
+    return _finish(rail, [led])
+
+
+def stair_rail(coll, mats):
+    """Sloped handrail for one tread (rail top rail_height above the nosing line). Tiled one per
+    tread up a flight; scaled uniformly by the engine when the venue's step differs (keeps the pitch)."""
+    s = DIMS["stair"]
+    return _rail_piece("SM_StairRail", coll, mats, s["tread"], s["rise"])
+
+
+def rail_level(coll, mats):
+    """Level handrail for one tread length: landings and the top extension."""
+    return _rail_piece("SM_RailLevel", coll, mats, DIMS["stair"]["tread"], 0.0)
+
+
+def rail_post(coll, mats):
+    """Handrail post with base plate; origin = base on the nosing / landing. Every post_every treads
+    and at each end of a run."""
+    h = DIMS["stair"]["rail_height"] - 0.022
+    post = _cyl("SM_RailPost", coll, 0.018, h - 0.006, Matrix.Translation((0, 0, (h + 0.006) / 2)), mats, METAL, 10)
+    plate = _cyl("SM_tmp_rpplate", coll, 0.05, 0.012, Matrix.Translation((0, 0, 0.006)), mats, METAL, 16)
+    for p in (post, plate):
         for f in p.data.polygons:
             f.use_smooth = len(f.vertices) == 4
-    return _finish(rail, parts)
+    return _finish(post, [plate])
 
 
-BUILDERS = [wall_panel, cove_strip, step_light, mask_curtain, speaker, exit_sign, hand_rail, stair_rail]
+def projection_port(coll, mats):
+    """Booth port high on the back wall: 1.4 x 0.7 m dark frame, recessed glass, faint lens glow."""
+    frame = _box("SM_ProjectionPort", coll, (1.4, 0.06, 0.7), (0, -0.03, 0), mats, MATTE, bevel=0.006)
+    glass = _box("SM_tmp_pglass", coll, (1.2, 0.01, 0.5), (0, -0.0605, 0), mats, GLASS)
+    lens = _cyl("SM_tmp_plens", coll, 0.06, 0.006, Matrix.Translation((0.25, -0.064, 0)) @ Matrix.Rotation(math.pi / 2, 4, "X"),
+                mats, LIGHT, 16)
+    return _finish(frame, [glass, lens])
+
+
+def stage_segment(coll, mats):
+    """2.0 m stage front: carpeted platform (0.6 m high, 2.4 m deep, runs back along +Y from the
+    front edge), black fascia facing -Y, warm LED under the top lip. Origin: floor, front edge centre."""
+    plat = _box("SM_StageSegment", coll, (2.0, 2.4, 0.6), (0, 1.2 + 0.02, 0.3), mats, CARPET)
+    fascia = _box("SM_tmp_fascia", coll, (2.0, 0.02, 0.56), (0, 0.01, 0.28), mats, FAB)
+    lip = _box("SM_tmp_lip", coll, (2.0, 0.06, 0.04), (0, 0.03, 0.62), mats, METAL)
+    led = _box("SM_tmp_sled", coll, (1.99, 0.012, 0.006), (0, 0.006 - 0.0005, 0.597), mats, LIGHT)
+    return _finish(plat, [fascia, lip, led])
+
+
+def baffle_segment(coll, mats):
+    """1.0 x 0.8 m black velour border tile; framed around the screen (top run + both sides)."""
+    ob = _box("SM_BaffleSegment", coll, (1.0, 0.05, 0.8), (0, -0.025, 0), mats, FAB)
+    box_uv(ob)
+    return ob
+
+
+def mask_track(coll, mats):
+    """2.0 m aluminium track the masking curtains hang from (ceiling/wall bracket at y = 0)."""
+    rail = _box("SM_MaskTrack", coll, (2.0, 0.08, 0.06), (0, -0.04, 0), mats, METAL, bevel=0.004)
+    brackets = [_box(f"SM_tmp_mbr{i}", coll, (0.03, 0.04, 0.12), (x, -0.02, 0.09), mats, METAL) for i, x in enumerate((-0.9, 0.9))]
+    return _finish(rail, brackets)
+
+
+def ceiling_cloud(coll, mats):
+    """2.4 x 2.4 m acoustic cloud hung 0.3 m below the ceiling (origin = ceiling mount, top centre),
+    soft LED edge for indirect light."""
+    panel = _box("SM_CeilingCloud", coll, (2.4, 2.4, 0.08), (0, 0, -0.34), mats, FAB, bevel=0.01)
+    hangers = [_cyl(f"SM_tmp_hang{i}", coll, 0.006, 0.3, Matrix.Translation((sx * 1.0, sy * 1.0, -0.15)), mats, METAL, 6)
+               for i, (sx, sy) in enumerate(((-1, -1), (1, -1), (-1, 1), (1, 1)))]
+    edge = [_box(f"SM_tmp_cedge{i}", coll, sz, c, mats, LIGHT) for i, (sz, c) in enumerate((
+        ((2.38, 0.01, 0.012), (0, -1.2 + 0.0045, -0.304)), ((2.38, 0.01, 0.012), (0, 1.2 - 0.0045, -0.304)),
+        ((0.01, 2.38, 0.012), (-1.2 + 0.0045, 0, -0.304)), ((0.01, 2.38, 0.012), (1.2 - 0.0045, 0, -0.304))))]
+    for e in edge:
+        set_mats(e, mats, CLOUD)
+    return _finish(panel, hangers + edge)
+
+
+def air_grille(coll, mats):
+    """1.2 x 0.15 m linear slot diffuser, low contrast (origin on the mounting surface)."""
+    frame = _box("SM_AirGrille", coll, (1.2, 0.03, 0.15), (0, -0.015, 0), mats, MATTE, bevel=0.003)
+    slots = [_box(f"SM_tmp_slot{i}", coll, (1.12, 0.004, 0.018), (0, -0.031, z), mats, GLASS)
+             for i, z in enumerate((-0.045, -0.015, 0.015, 0.045))]
+    return _finish(frame, slots)
+
+
+def row_marker(coll, mats):
+    """Row plaque for aisle-end seats: 0.12 x 0.08 m soft-glow face in a dark bezel; the engine draws
+    the row letter on it. Origin on the mounting face (seat side / riser)."""
+    bezel = _box("SM_RowMarker", coll, (0.13, 0.012, 0.09), (0, -0.006, 0), mats, METAL, bevel=0.002)
+    face = _box("SM_tmp_rface", coll, (0.112, 0.003, 0.072), (0, -0.0125, 0), mats, SIGN)
+    return _finish(bezel, [face])
+
+
+BUILDERS = [wall_panel, cove_strip, step_light, mask_curtain, speaker, exit_sign, hand_rail, stair_rail, rail_level, rail_post,
+            projection_port, stage_segment, baffle_segment, mask_track, ceiling_cloud, air_grille, row_marker]
 
 
 def build_hall():

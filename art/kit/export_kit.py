@@ -119,11 +119,16 @@ def export_kit(out_dir=OUT_DEFAULT):
                               "ambient occlusion in COLOR_0 (enable vertexColors); LOD1/LOD2: baked atlas"),
         },
         "hall": {"file": "hall_kit.glb", "modules": list(MODULES), "carpetMaterial": "M_Carpet",
-                 "stairRail": {"module": "SM_StairRail", "run": DIMS["stair"]["rail_run"],
+                 "stairRail": {"module": "SM_StairRail", "level": "SM_RailLevel", "post": "SM_RailPost",
+                               "postEvery": DIMS["stair"]["post_every"], "run": DIMS["stair"]["rail_run"],
                                "rise": round(DIMS["stair"]["rail_run"] * DIMS["stair"]["rise"] / DIMS["stair"]["tread"], 4),
                                "railHeight": DIMS["stair"]["rail_height"],
                                "stepRise": DIMS["stair"]["rise"], "stepTread": DIMS["stair"]["tread"],
-                               "note": "tile up a flight climbing away from the screen, i.e. along -Z in glTF: segment j at origin + j*(0, rise, -run) from the lowest nosing; finish with SM_HandRail as the level extension on the top landing"}},
+                               "note": ("one piece per tread. Flight climbing away from the screen (-Z in glTF): SM_StairRail i at "
+                                        "nosing i, i.e. origin + i*(0, rise, -run), scaled uniformly by venueRise/stepRise "
+                                        "(keeps the pitch). Landings and the top extension: SM_RailLevel per tread at landing "
+                                        "height. SM_RailPost at both ends of every run and every postEvery treads (scale its "
+                                        "height only).")}},
     }
     pose_recliner(0)
     with open(os.path.join(out_dir, "manifest.json"), "w", newline="\n") as f:

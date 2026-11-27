@@ -12,7 +12,8 @@ from hall_modules import MODULES, build_hall  # noqa: E402
 R = build_hall()
 O = bpy.data.objects
 NAMES = ["SM_WallPanel", "SM_CoveStrip", "SM_StepLight", "SM_MaskCurtain", "SM_Speaker", "SM_ExitSign",
-         "SM_HandRail", "SM_StairRail"]
+         "SM_HandRail", "SM_StairRail", "SM_RailLevel", "SM_RailPost", "SM_ProjectionPort", "SM_StageSegment", "SM_BaffleSegment",
+         "SM_MaskTrack", "SM_CeilingCloud", "SM_AirGrille", "SM_RowMarker"]
 
 
 def _local_bounds(ob):
@@ -38,7 +39,14 @@ def test_mount_origins():
     assert abs((hi[0] - lo[0]) - 1.2) < 0.01 and abs((hi[2] - lo[2]) - 3.0) < 0.01, (lo, hi)
     lo, hi = _local_bounds(O["SM_StepLight"])
     assert abs(hi[1]) < 1e-4 and abs(lo[0] + hi[0]) < 1e-4, (lo, hi)
-    for n in ("SM_Speaker", "SM_ExitSign", "SM_CoveStrip"):
+    # stage: origin at floor, front edge centre; platform runs back (+Y), fascia faces -Y
+    lo, hi = _local_bounds(O["SM_StageSegment"])
+    assert abs(lo[2]) < 1e-4 and abs(lo[1]) < 0.02 and abs(lo[0] + hi[0]) < 1e-4 and abs((hi[0] - lo[0]) - 2.0) < 0.01, (lo, hi)
+    # ceiling cloud: origin at its ceiling mount (top centre), hangs below
+    lo, hi = _local_bounds(O["SM_CeilingCloud"])
+    assert abs(hi[2]) < 1e-4 and lo[2] < -0.2 and abs(lo[0] + hi[0]) < 1e-4, (lo, hi)
+    for n in ("SM_Speaker", "SM_ExitSign", "SM_CoveStrip", "SM_ProjectionPort", "SM_BaffleSegment", "SM_AirGrille",
+              "SM_RowMarker", "SM_MaskTrack"):
         lo, hi = _local_bounds(O[n])
         assert abs(hi[1]) < 1e-4, (n, lo, hi)   # back face on the wall plane (y = 0)
 
@@ -46,21 +54,19 @@ def test_mount_origins():
 def test_stair_rail_geometry():
     from common import DIMS
     s = DIMS["stair"]
-    rise = s["rail_run"] * s["rise"] / s["tread"]
-    ob = O["SM_StairRail"]
-    lo, hi = _local_bounds(ob)
-    assert abs(lo[2]) < 1e-4 and abs(lo[1] + 0.06) < 0.02, (lo, hi)        # origin = lower post base
-    assert abs((hi[1] - lo[1]) - (s["rail_run"] + 0.06 + 0.024)) < 0.03, (lo, hi)
-    # rail top at the lower post and at the far end sits rail_height above the nosing line
-    vs = [v.co for v in ob.data.vertices]
-    near = max(v.z for v in vs if abs(v.y) < 0.03 and v.z > 0.5)
-    far = max(v.z for v in vs if abs(v.y - s["rail_run"]) < 0.03)
-    assert abs(near - s["rail_height"]) < 0.03, near
-    assert abs(far - (s["rail_height"] + rise)) < 0.03, far
+    for name, rise in (("SM_StairRail", s["rise"]), ("SM_RailLevel", 0.0)):
+        vs = [v.co for v in O[name].data.vertices]
+        near = max(v.z for v in vs if abs(v.y) < 0.02)
+        far = max(v.z for v in vs if abs(v.y - s["tread"]) < 0.02)
+        assert abs(near - s["rail_height"]) < 0.02, (name, near)          # rail top above the nosing line
+        assert abs(far - (s["rail_height"] + rise)) < 0.02, (name, far)   # one tread later, one riser up
+        assert min(v.z for v in vs) > 0.8, name                            # no post in the piece
+    lo, hi = _local_bounds(O["SM_RailPost"])
+    assert abs(lo[2]) < 1e-4 and abs(hi[2] - (s["rail_height"] - 0.022)) < 0.01, (lo, hi)
 
 
 def test_emissive():
-    for n in ("SM_CoveStrip", "SM_StepLight", "SM_ExitSign"):
+    for n in ("SM_CoveStrip", "SM_StepLight", "SM_ExitSign", "SM_RowMarker", "SM_CeilingCloud", "SM_StageSegment"):
         strengths = []
         for s in O[n].material_slots:
             b = next(x for x in s.material.node_tree.nodes if x.type == "BSDF_PRINCIPLED")
