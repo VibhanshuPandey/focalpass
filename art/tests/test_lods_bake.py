@@ -28,6 +28,20 @@ def test_lod_budgets():
             assert 0 < total <= cap, (kind, lvl, total)
 
 
+def test_lods_triangulated():
+    # bake target and export mesh must share one triangulation (tangent-space normal maps)
+    for kind in ("standard", "recliner"):
+        for lvl in (1, 2):
+            for n in lod_parts(kind, lvl):
+                quads = [p.index for p in O[n].data.polygons if len(p.vertices) != 3]
+                assert not quads, (n, len(quads))
+
+
+def test_gold_shares_orm():
+    from materials import SPECS
+    assert SPECS["M_FabricGold"][2] == SPECS["M_FabricSilver"][2]
+
+
 def test_hinges_kept():
     h = hinges()
     for lvl in (1, 2):

@@ -24,6 +24,10 @@ TARGETS = {
                  "SM_Recliner_Glow": (12, 12), "SM_Recliner_Linkage": (24, 12)},
 }
 WEAR, GRIME = 0.15, 0.2   # plan values, now driven by the baked curvature
+# Moving recliner parts are pulled apart (hero and bake target alike) while baking, so closed-pose
+# contact shadows are not painted onto surfaces that open up when the seat reclines.
+EXPLODE = {"recliner": {"SM_Recliner_Back": 2.0, "SM_Recliner_Footrest": 4.0, "SM_Recliner_Linkage": 4.0}}
+EXTRUSION = 0.03          # ray reach covering LOD1's measured drift from the hero
 
 
 def lod_parts(kind, level):
@@ -54,6 +58,11 @@ def _decimated(src, name, target):
         with bpy.context.temp_override(object=ob, active_object=ob, selected_objects=[ob],
                                        selected_editable_objects=[ob]):
             assert bpy.ops.object.modifier_apply(modifier=d.name) == {"FINISHED"}
+    bm = bmesh.new()  # parts already under target skip decimation: triangulate them too, so the
+    bm.from_mesh(ob.data)  # bake target and the exported mesh share one triangulation
+    bmesh.ops.triangulate(bm, faces=bm.faces[:], quad_method="BEAUTY", ngon_method="BEAUTY")
+    bm.to_mesh(ob.data)
+    bm.free()
     return ob
 
 
@@ -109,6 +118,8 @@ def _bake_low(kind):
         c.data = O[n].data.copy()
         c.parent = None
         c.matrix_world = O[n].matrix_world.copy()
+        dx = _explode_dx(kind, n.removesuffix("_LOD1"))
+        c.matrix_world.translation.x += dx
         c.data.materials.clear()
         c.data.materials.append(mat)
         for p in c.data.polygons:
@@ -122,6 +133,19 @@ def _bake_low(kind):
     bpy.context.view_layer.update()
     join_into(low, copies[1:])
     return low
+
+
+def _explode_dx(kind, hero_name):
+    ex = EXPLODE.get(kind, {})
+    if hero_name == "SM_Recliner_Glow":
+        hero_name = "SM_Recliner_Back"      # the glow strip rides on the back
+    return ex.get(hero_name, 0.0)
+
+
+def _explode_hero(kind, sign):
+    for n, dx in EXPLODE.get(kind, {}).items():
+        bpy.data.objects[n].location.x += sign * dx   # children (glow) follow their parent
+    bpy.context.view_layer.update()
 
 
 def _drop_images(prefix):
@@ -190,24 +214,41 @@ def bake_seat(kind, res=1024, samples=32):
     O = bpy.data.objects
     hero = list(TARGETS[kind])
     low = _bake_low(kind)
+    _explode_hero(kind, +1)
+    try:
+        res_main = _bake_all(kind, stem, low, hero, res, samples)
+    finally:
+        _explode_hero(kind, -1)
+    return _post(kind, stem, low, res_main)
+
+
+def _bake_all(kind, stem, low, hero, res, samples):
+    from materials import apply_materials
     glow = bpy.data.materials["M_Glow"]
     gb = next(n for n in glow.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
     bm = vendor("bake_maps")
     _drop_images(f"T_{stem}_")
     res_main = bm.run(low=low.name, high=hero, maps=["normal", "ao", "roughness", "metallic", "basecolor", "curvature"],
-                      res=res, samples=samples, out=TEX_DIR, name=stem, pack_orm=True, device="GPU")
+                      res=res, samples=samples, out=TEX_DIR, name=stem, pack_orm=True, device="GPU",
+                      extrusion=EXTRUSION)
     gb.inputs["Emission Strength"].default_value = 1.0          # glow mask: only the piping emits
     try:
-        bm.run(low=low.name, high=hero, maps=["emit"], res=res, samples=4, out=TEX_DIR, name=stem, device="GPU")
+        bm.run(low=low.name, high=hero, maps=["emit"], res=res, samples=4, out=TEX_DIR, name=stem, device="GPU",
+               extrusion=EXTRUSION)
     finally:
         gb.inputs["Emission Strength"].default_value = 0.0
     if kind == "standard":
         apply_materials("standard", "gold")
         try:
             bm.run(low=low.name, high=hero, maps=["basecolor"], res=res, samples=samples, out=TEX_DIR,
-                   name=f"{stem}_Gold", device="GPU")
+                   name=f"{stem}_Gold", device="GPU", extrusion=EXTRUSION)
         finally:
             apply_materials("standard", "silver")
+    return res_main
+
+
+def _post(kind, stem, low, res_main):
+    O = bpy.data.objects
     edge = _apply_wear(stem, f"{stem}_BC")
     if kind == "standard":
         _apply_wear(stem, f"{stem}_Gold_BC")

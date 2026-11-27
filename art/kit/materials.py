@@ -10,8 +10,8 @@ from common import vendor
 
 # name: (preset, sRGB colour, roughness, metallic, extras)
 SPECS = {
-    "M_FabricSilver": ("fabric", (0.10, 0.12, 0.15), 0.86, 0, {"Sheen Weight": 0.25, "Sheen Roughness": 0.5}),
-    "M_FabricGold": ("fabric", (0.18, 0.07, 0.12), 0.82, 0, {"Sheen Weight": 0.35, "Sheen Roughness": 0.45}),
+    "M_FabricSilver": ("fabric", (0.10, 0.12, 0.15), 0.84, 0, {"Sheen Weight": 0.25, "Sheen Roughness": 0.5}),
+    "M_FabricGold": ("fabric", (0.18, 0.07, 0.12), 0.84, 0, {"Sheen Weight": 0.35, "Sheen Roughness": 0.45}),
     "M_Leather": ("plastic", (0.21, 0.035, 0.04), 0.48, 0, {}),
     "M_Walnut": ("wood", (0.24, 0.12, 0.065), 0.42, 0, {"Coat Weight": 0.4, "Coat Roughness": 0.1}),
     # dark bronze is a powder coat (dielectric): a metallic base colour must be bright (F0), never dark
@@ -34,7 +34,7 @@ WEAR = {
     "M_FabricGold": dict(under_color=(0.36, 0.14, 0.25), under_roughness=0.55, wear=0.04),
     "M_Leather": dict(under_color=(0.28, 0.07, 0.06), under_roughness=0.32, wear=0.0),
 }
-KIND_FABRIC = {"silver": "M_FabricSilver", "gold": "M_FabricGold"}
+KIND_FABRIC = {"silver": "M_FabricSilver", "gold": "M_FabricGold"}  # same roughness: Gold reuses the baked ORM
 OBJECTS = {
     "standard": ["SM_SeatStd_Shell", "SM_SeatStd_Cushion", "SM_SeatStd_ArmL", "SM_SeatStd_ArmEnd",
                  "SM_SeatStd_Plate", "SM_SeatStd_Leg"],
