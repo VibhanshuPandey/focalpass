@@ -16,7 +16,9 @@ Updated 2026-11-27. **Resume here.**
 - Plan 2 note: loader needs MeshoptDecoder; enable vertexColors on hero meshes (COLOR_0 = AO); glow masks are data (NoColorSpace).
 - [x] Task 8: `pnpm art:build` (art/build.py -> headless build_all.py) rebuilds the whole kit from an EMPTY scene: QA pass, all budgets met, 679 KB, review sheets in art/review/. 48/48 tests (`python art/run_tests.py`).
   - Found + fixed: headless tests used to build inside Blender's default 2 m startup Cube, so earlier AO bakes were occluded by it; the runner now starts from an empty scene. Bake samples 96.
-- **Owner look pending:** live Blender scene FP_Kit, COL_Vignette: VG_Cam (overview) and VG_SeatCam (back-row recliner eye, 70 deg FOV, screen centre); recliners 1 and 4 reclined. Record the owner's verdict here.
+- Review hall (owner asked for a real theatre, 2026-11-27): vignette.py now builds the real venue, grand-cinema.json (240 seats: A-D Silver, E-J Gold, K-L recliners; curved stadium steps, cross-aisle rail, 16 m curved screen, Flat masking, panels/coves/speakers/exits/step lights) with the same layout maths as src/venue/layout.ts. Cameras: VG_Cam (overview), VG_SeatCam (Row F seat 9 eye, 70 deg FOV). K3, L6, L7 reclined.
+  - Note for the pitch / plan 3 scores: Row F is 11 m from a 16 m screen -> the screen fills ~72 deg horizontally (spec flags > 60 deg as too close). Front rows of this venue will score "too close".
+- **Owner look pending.** Record the verdict here.
 - **Plan 1 is complete** once the owner signs off. Next: plan 2 (engine foundations) from the spec.
 - Live Blender file: `Documents/Blender/focalpass-sandbox.blend`, scene FP_Kit (Untitled.blend left as it was)
 
