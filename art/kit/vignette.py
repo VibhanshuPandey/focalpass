@@ -60,9 +60,12 @@ def _slab(coll, name, x0, x1, y0, y1, z0, z1, mat):
         @ Matrix.Diagonal((x1 - x0, y1 - y0, z1 - z0, 1))), mat)
 
 
-def _band(coll, name, centre_y, r0, r1, z, mat, segs=40):
-    """Curved step: annular sector (centre on the hall axis) from the floor up to z, wall to wall."""
+def _band(coll, name, centre_y, r0, r1, z, mat, segs=40, half_width=None):
+    """Curved step: annular sector (centre on the hall axis) from the floor up to z. Spans wall to
+    wall, or +-half_width (metres along the arc) when given, leaving side aisles free."""
     th = math.asin(min(1.0, WALL_X / r1))
+    if half_width is not None:
+        th = min(th, half_width / r1)
 
     def build(bm):
         ring = []
@@ -79,6 +82,23 @@ def _band(coll, name, centre_y, r0, r1, z, mat, segs=40):
             j = (i + 1) % len(outline)
             bm.faces.new((bot[i], bot[j], top[j], top[i]))
     return _mesh_obj(coll, name, build, mat)
+
+
+STAIR_RISE = 0.17
+
+
+def _stair(coll, name, x0, x1, y_start, y_top, h0, h1, mat, nose, light_every=2):
+    """Straight flight along +Y from (y_start, h0) up to (y_top, h1): solid carpeted steps, metal
+    nosing on each edge, a step light on every n-th riser."""
+    n = max(1, round((h1 - h0) / STAIR_RISE))
+    rise, tread = (h1 - h0) / n, (y_top - y_start) / n
+    for i in range(n):
+        y0, top = y_start + i * tread, h0 + (i + 1) * rise
+        _slab(coll, f"{name}_{i}", x0, x1, y0, y_top + 0.3, 0.0, top, mat)
+        _slab(coll, f"{name}_n{i}", x0 + 0.002, x1 - 0.002, y0 - 0.004, y0 + 0.03, top - 0.003, top + 0.004, nose)
+        if light_every and i % light_every == 0:
+            _place(coll, "SM_StepLight", f"{name}_L{i}", (x0 + 0.2, y0 - 0.001, top - rise / 2), 0.0)
+    return n
 
 
 def _seat_collection(name, parts, gold=False, recline=0.0):
@@ -173,9 +193,11 @@ def build_vignette(reclined_seats=(("K", 3), ("L", 6), ("L", 7)), seat_cam=("F",
             if last and kind == "std":
                 r1 = rad + 1.2          # cross-aisle in front of the recliner wall
             z = tier["baseY"] + r * tier["rakeStepY"]
+            slots = rows[r]["seats"] + len(rows[r]["aisles"])
+            half = None if kind == "rec" else (slots - 1) / 2 * tier["seatSpacingX"] + 0.45  # stalls stop at the row ends
             if z > 0:
-                _band(coll, f"VG_Step_{tier['id']}_{r}", cy, r0, r1, z, carpet)
-                _band(coll, f"VG_Nose_{tier['id']}_{r}", cy, r0 - 0.004, r0 + 0.03, z + 0.004, riser)
+                _band(coll, f"VG_Step_{tier['id']}_{r}", cy, r0, r1, z, carpet, half_width=half)
+                _band(coll, f"VG_Nose_{tier['id']}_{r}", cy, r0 - 0.004, r0 + 0.03, z + 0.004, riser, half_width=half)
     for side in (-1, 1):
         _slab(coll, f"VG_Wall_{side}", min(side * WALL_X, side * (WALL_X + 0.1)), max(side * WALL_X, side * (WALL_X + 0.1)),
               -2.0, BACK_Y, 0.0, CEIL, shell)
@@ -234,20 +256,47 @@ def build_vignette(reclined_seats=(("K", 3), ("L", 6), ("L", 7)), seat_cam=("F",
             _place(coll, "SM_Speaker", f"VG_Spk_{side}_{j}", (x, y, 7.2), rz)
         _place(coll, "SM_ExitSign", f"VG_ExitFront_{side}", (x, 1.2, 2.6), rz)
         _place(coll, "SM_ExitSign", f"VG_ExitBack_{side}", (x, 18.0, 7.0), rz)
-    for tier in venue["tiers"]:
-        cy = tier["baseZ"] - tier["curveRadius"]
-        kind = "rec" if tier["id"] == "recliners" else "std"
-        for r, row in enumerate(tier["rows"]):
-            z = tier["baseY"] + r * tier["rakeStepY"]
-            if z <= 0:
-                continue
-            rad = tier["curveRadius"] + r * tier["rowSpacingZ"] - SEAT_FRONT[kind]
-            slots = row["seats"] + len(row["aisles"])
-            for k, a in enumerate(row["aisles"]):
-                th = (a + k - (slots - 1) / 2) * tier["seatSpacingX"] / (rad + SEAT_FRONT[kind])
-                X, Y = rad * math.sin(th), cy + rad * math.cos(th)
-                _place(coll, "SM_StepLight", f"VG_StepL_{tier['id']}_{r}_{k}", (X, Y - 0.001, z - 0.1),
-                       math.atan2(-X, Y))
+    # stalls aisles: a half-step in front of every row riser (0.32 m row rise -> two 0.16 m steps)
+    stalls = next(t for t in venue["tiers"] if t["id"] == "stalls")
+    cy_s = stalls["baseZ"] - stalls["curveRadius"]
+    for r, row in enumerate(stalls["rows"]):
+        if r == 0:
+            continue
+        rad_seat = stalls["curveRadius"] + r * stalls["rowSpacingZ"]
+        r0 = rad_seat - SEAT_FRONT["std"]
+        z_prev = stalls["baseY"] + (r - 1) * stalls["rakeStepY"]
+        z = z_prev + stalls["rakeStepY"]
+        slots = row["seats"] + len(row["aisles"])
+        for k, a in enumerate(row["aisles"]):
+            th = (a + k - (slots - 1) / 2) * stalls["seatSpacingX"] / rad_seat
+            X, Y = -r0 * math.sin(th), cy_s + r0 * math.cos(th)
+            yaw = math.atan2(-X, Y)
+            hs = _slab(coll, f"VG_Half_{r}_{k}", -0.25, 0.25, -0.42, 0.0, 0.0, z_prev + stalls["rakeStepY"] / 2, carpet)
+            hs.location, hs.rotation_euler = (X, Y, 0), (0, 0, yaw)
+            hn = _slab(coll, f"VG_HalfN_{r}_{k}", -0.248, 0.248, -0.424, -0.39, z_prev + 0.157, z_prev + 0.164, riser)
+            hn.location, hn.rotation_euler = (X, Y, 0), (0, 0, yaw)
+            _place(coll, "SM_StepLight", f"VG_StepL_{r}_{k}", (X, Y - 0.001, z - 0.08), yaw)
+
+    # side-aisle stairs along both walls: floor -> recliner tier (row K), then K -> L
+    rec = next(t for t in venue["tiers"] if t["id"] == "recliners")
+    cy_r = rec["baseZ"] - rec["curveRadius"]
+    k_front_r = rec["curveRadius"] - SEAT_FRONT["rec"]
+    l_front_r = k_front_r + rec["rowSpacingZ"]
+    sx0, sx1 = 6.95, WALL_X - 0.05
+    xc = (sx0 + sx1) / 2
+    k_front = cy_r + math.sqrt(k_front_r ** 2 - xc ** 2)
+    l_front = cy_r + math.sqrt(l_front_r ** 2 - xc ** 2)
+    stairs = 0
+    for side in (-1, 1):
+        a, b = sorted((side * sx0, side * sx1))
+        n = round(rec["baseY"] / STAIR_RISE)
+        stairs += _stair(coll, f"VG_Side_{side}", a, b, k_front - n * 0.30, k_front, 0.0, rec["baseY"], carpet, riser)
+        stairs += _stair(coll, f"VG_SideKL_{side}", a, b, l_front - 3 * 0.30, l_front, rec["baseY"],
+                         rec["baseY"] + rec["rakeStepY"], carpet, riser, light_every=1)
+    # centre recliner aisle: K -> L
+    k_c, l_c = cy_r + k_front_r, cy_r + l_front_r
+    stairs += _stair(coll, "VG_CentreKL", -0.5, 0.5, l_c - 3 * 0.30, l_c, rec["baseY"],
+                     rec["baseY"] + rec["rakeStepY"], carpet, riser, light_every=1)
     rec = next(t for t in venue["tiers"] if t["id"] == "recliners")
     cy, rad = rec["baseZ"] - rec["curveRadius"], rec["curveRadius"] - SEAT_FRONT["rec"]
     for j in range(-5, 5):
@@ -294,5 +343,13 @@ def build_vignette(reclined_seats=(("K", 3), ("L", 6), ("L", 7)), seat_cam=("F",
     eye = Vector(cam_seat["loc"]) + Vector((0, 0, 1.15))
     seat.location = eye
     seat.rotation_euler = (Vector((0, 0.5, scr["elevation"] + scr["height"] / 2)) - eye).to_track_quat("-Z", "Y").to_euler()
+    stair_d = bpy.data.cameras.get("VG_StairCam") or bpy.data.cameras.new("VG_StairCam")
+    stair_d.lens = 20
+    stair = bpy.data.objects.new("VG_StairCam", stair_d)
+    coll.objects.link(stair)
+    stair.location = (-xc, k_front - round(rec["baseY"] / STAIR_RISE) * 0.30 - 2.2, 1.65)
+    stair.rotation_euler = (Vector((-xc + 1.2, l_front + 1.0, rec["baseY"] + 0.6)) - stair.location
+                            ).to_track_quat("-Z", "Y").to_euler()
     bpy.context.scene.camera = cam
-    return {"seats": len(seats), "objects": len(coll.objects), "seat_cam": f"{seat_cam[0]}{seat_cam[1]}"}
+    return {"seats": len(seats), "objects": len(coll.objects), "stair_steps": stairs,
+            "seat_cam": f"{seat_cam[0]}{seat_cam[1]}"}

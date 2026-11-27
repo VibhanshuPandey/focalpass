@@ -18,6 +18,9 @@ Updated 2026-11-27. **Resume here.**
   - Found + fixed: headless tests used to build inside Blender's default 2 m startup Cube, so earlier AO bakes were occluded by it; the runner now starts from an empty scene. Bake samples 96.
 - Review hall (owner asked for a real theatre, 2026-11-27): vignette.py now builds the real venue, grand-cinema.json (240 seats: A-D Silver, E-J Gold, K-L recliners; curved stadium steps, cross-aisle rail, 16 m curved screen, Flat masking, panels/coves/speakers/exits/step lights) with the same layout maths as src/venue/layout.ts. Cameras: VG_Cam (overview), VG_SeatCam (Row F seat 9 eye, 70 deg FOV). K3, L6, L7 reclined.
   - Note for the pitch / plan 3 scores: Row F is 11 m from a 16 m screen -> the screen fills ~72 deg horizontally (spec flags > 60 deg as too close). Front rows of this venue will score "too close".
+- Stairs added (owner asked 2026-11-27): side-aisle flights along both walls floor -> recliner tier (25 x 0.17 m risers, 0.30 m treads), K -> L flights (side + centre), half-steps at every stalls aisle row (0.32 -> 2 x 0.16 m), metal nosing, step lights. Stalls platforms now stop at the row ends (real side aisles). Camera VG_StairCam.
+  - Open: stairs have no sloped handrail yet (codes require one); our SM_HandRail is a level 1.2 m module. A raked-rail module would be new kit work. Stairs/half-steps are engine geometry in plan 2 (from the venue JSON), not kit modules.
+  - Venue note: stalls aisles in grand-cinema.json are one seat spacing (~0.5 m clear) - narrower than real egress aisles (~1.1 m+). Widen in plan 2 if the venue should read as real.
 - **Owner look pending.** Record the verdict here.
 - **Plan 1 is complete** once the owner signs off. Next: plan 2 (engine foundations) from the spec.
 - Live Blender file: `Documents/Blender/focalpass-sandbox.blend`, scene FP_Kit (Untitled.blend left as it was)
