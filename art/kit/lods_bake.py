@@ -51,6 +51,8 @@ def _decimated(src, name, target):
     ob.name = ob.data.name = name
     for c in src.users_collection:
         c.objects.link(ob)
+    for a in list(ob.data.color_attributes):   # LODs carry AO in the baked ORM, not vertex colours
+        ob.data.color_attributes.remove(a)
     n = _tri_count(ob.data)
     if target < n:
         d = ob.modifiers.new("Decimate", "DECIMATE")

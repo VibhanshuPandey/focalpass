@@ -9,7 +9,9 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bpy  # noqa: E402
 import harness  # noqa: E402
 from common import ART, tris  # noqa: E402
+from detail_tiles import bake_hero_ao  # noqa: E402
 from export_kit import export_kit  # noqa: E402
+from materials import SPECS, _lin  # noqa: E402
 from hall_modules import MODULES, build_hall  # noqa: E402
 from lods_bake import TARGETS, bake_seat, lod_parts, make_seat_lods  # noqa: E402
 from seat_recliner import build_recliner, eye_point, hinges  # noqa: E402
@@ -21,6 +23,7 @@ build_recliner()
 for k in ("standard", "recliner"):
     make_seat_lods(k)
     bake_seat(k)
+    bake_hero_ao(k, samples=16)
 build_hall()
 R = export_kit(OUT)
 MAN = json.load(open(os.path.join(OUT, "manifest.json")))
@@ -101,6 +104,34 @@ def test_pose_signs_in_gltf():
     assert r.z < up.z < 0 and r.y > 0, (tuple(up), tuple(r))
     for f in list(MAN["standard"]["variants"].values()) + [MAN["standard"]["glowMask"], MAN["recliner"]["glowMask"]]:
         assert os.path.isfile(os.path.join(OUT, f)), f
+
+
+def test_exported_materials_match_spec():
+    # glTF defaults are roughness 1 / metallic 1 / white: a dropped value turns fabric into white metal
+    for f in ("seat_standard.glb", "seat_recliner.glb", "hall_kit.glb"):
+        for m in _gltf(f)["materials"]:
+            if m["name"] not in SPECS:
+                continue
+            _, col, rough, metal, _ = SPECS[m["name"]]
+            p = m.get("pbrMetallicRoughness", {})
+            assert abs(p.get("roughnessFactor", 1.0) - rough) < 0.02, (f, m["name"], p)
+            assert abs(p.get("metallicFactor", 1.0) - metal) < 0.02, (f, m["name"], p)
+            if "baseColorTexture" not in p:
+                bc = p.get("baseColorFactor", [1, 1, 1, 1])
+                assert all(abs(a - b) < 0.01 for a, b in zip(bc[:3], _lin(col))), (f, m["name"], bc)
+
+
+def test_hero_detail_and_ao_exported():
+    for f, kind in (("seat_standard.glb", "standard"), ("seat_recliner.glb", "recliner")):
+        g = _gltf(f)
+        assert "KHR_texture_transform" in g.get("extensionsUsed", []), f
+        by_name = {n["name"]: n for n in g["nodes"]}
+        for part in TARGETS[kind]:
+            prims = g["meshes"][by_name[part]["mesh"]]["primitives"]
+            assert all("COLOR_0" in p["attributes"] for p in prims), (f, part)
+        for part in lod_parts(kind, 1) + lod_parts(kind, 2):
+            prims = g["meshes"][by_name[part]["mesh"]]["primitives"]
+            assert not any("COLOR_0" in p["attributes"] for p in prims), (f, part)
 
 
 harness.run(globals())

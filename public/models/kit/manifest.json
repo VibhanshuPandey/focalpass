@@ -41,7 +41,7 @@
       6.0,
       14.0
     ],
-    "heroMaterials": "factors (glTF cannot carry Blender procedurals); LOD1/LOD2 use the baked atlas"
+    "heroMaterials": "hero: glTF factors + seamless detail tiles placed by KHR_texture_transform + ambient occlusion in COLOR_0 (enable vertexColors); LOD1/LOD2: baked atlas"
   },
   "recliner": {
     "file": "seat_recliner.glb",
@@ -119,7 +119,7 @@
       6.0,
       14.0
     ],
-    "heroMaterials": "factors (glTF cannot carry Blender procedurals); LOD1/LOD2 use the baked atlas"
+    "heroMaterials": "hero: glTF factors + seamless detail tiles placed by KHR_texture_transform + ambient occlusion in COLOR_0 (enable vertexColors); LOD1/LOD2: baked atlas"
   },
   "hall": {
     "file": "hall_kit.glb",

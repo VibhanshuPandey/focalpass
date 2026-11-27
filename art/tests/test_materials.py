@@ -52,9 +52,10 @@ def test_variant_switch():
     assert "M_FabricSilver" in [s.material.name for s in shell.material_slots]
 
 
-def test_wear_only_on_fabric_and_leather():
+def test_no_wear_layer_on_hero():
+    # wear moved to the baked LOD textures; the hero stays export-safe
     worn = {m.name for m in bpy.data.materials if any(n.name.startswith("TX_") for n in m.node_tree.nodes)}
-    assert worn and worn <= {"M_FabricSilver", "M_FabricGold", "M_Leather"}, worn
+    assert not worn, worn
 
 
 def test_metals_binary():

@@ -1,9 +1,11 @@
-"""Premium kit materials (Blender 5.3 Principled, metal/rough). Procedural detail (weave, grain,
-walnut figure, roughness breakup) is baked to texture sets in Task 6; the web never sees nodes.
+"""Premium kit materials (Blender 5.3 Principled, metal/rough), export-safe.
 
-apply_materials(kind, variant) builds the materials kind needs (idempotent: each material's nodes
-are rebuilt from scratch) and puts them on that kind's objects. Light wear goes on fabric and
-leather only, via the vendored smart_material layer group."""
+Every production material uses only what glTF carries: base colour / roughness / metallic as plain
+values or image textures, normal from an image through a Normal Map node, sheen / clearcoat /
+emission factors. Fine detail (fabric weave, leather grain, walnut figure) comes from small
+seamless tiles (detail_tiles.py) placed with a Mapping node -> KHR_texture_transform.
+The procedural versions (procedural=True) exist only as the source the tiles are baked from.
+Wear lives in the baked LOD textures (lods_bake.py) and hero AO in vertex colours, not here."""
 import bpy
 
 from common import vendor
@@ -26,13 +28,11 @@ SPECS = {
 # emissive defaults: Glow is a mask the engine drives (0 here); hall lights have a working default
 EMISSION = {"M_Glow": ((1, 1, 1), 0.0), "M_CoveLight": ((1.0, 0.82, 0.62), 4.0),
             "M_ExitGreen": ((0.1, 1.0, 0.35), 8.0)}
-# Light wear: rubbed edges go a touch lighter and shinier. Until Task 6 bakes a curvature map, the
-# layer only has a per-vertex curvature guess from these mid-poly meshes, which smears into blotches
-# on flat faces; so it is installed now at (near) zero and turned up with the baked map in Task 6.
-WEAR = {
-    "M_FabricSilver": dict(under_color=(0.20, 0.22, 0.27), under_roughness=0.7, wear=0.04),
-    "M_FabricGold": dict(under_color=(0.36, 0.14, 0.25), under_roughness=0.55, wear=0.04),
-    "M_Leather": dict(under_color=(0.28, 0.07, 0.06), under_roughness=0.32, wear=0.0),
+# detail tile per material: (tile key, map, tile size in metres, normal strength)
+DETAIL = {
+    "M_FabricSilver": ("Fabric", "normal", 0.10, 0.6), "M_FabricGold": ("Fabric", "normal", 0.10, 0.6),
+    "M_AcousticFabric": ("Fabric", "normal", 0.10, 0.4), "M_Carpet": ("Carpet", "normal", 0.25, 0.7),
+    "M_Leather": ("Leather", "normal", 0.12, 0.7), "M_Walnut": ("Walnut", "basecolor", 0.40, 0.0),
 }
 KIND_FABRIC = {"silver": "M_FabricSilver", "gold": "M_FabricGold"}  # same roughness: Gold reuses the baked ORM
 OBJECTS = {
@@ -87,7 +87,7 @@ def _rough_breakup(nt, bsdf, co, base, amount, scale=18.0):
     nt.links.new(mr.outputs["Result"], bsdf.inputs["Roughness"])
 
 
-def _detail(name, mat):
+def _procedural_detail(name, mat):
     nt = mat.node_tree
     b = _bsdf(mat)
     co = _coords(nt)
@@ -126,10 +126,42 @@ def _detail(name, mat):
         _rough_breakup(nt, b, co, rough, 0.08, scale=30.0)
 
 
-def build(name):
+def _tile_detail(name, mat):
+    if name not in DETAIL:
+        return
+    from detail_tiles import tile_path
+    key, kind, size, strength = DETAIL[name]
+    nt = mat.node_tree
+    b = _bsdf(mat)
+    tc = nt.nodes.new("ShaderNodeTexCoord")
+    tc.location = (-1100, -300)
+    mp = nt.nodes.new("ShaderNodeMapping")
+    mp.location = (-900, -300)
+    mp.vector_type = "POINT"
+    mp.inputs["Scale"].default_value = (1 / size, 1 / size, 1)   # hero UVs are box-projected in metres
+    nt.links.new(tc.outputs["UV"], mp.inputs["Vector"])
+    tex = nt.nodes.new("ShaderNodeTexImage")
+    tex.location = (-650, -300)
+    tex.image = bpy.data.images.load(tile_path(key, kind), check_existing=True)
+    tex.image.colorspace_settings.name = "sRGB" if kind == "basecolor" else "Non-Color"
+    nt.links.new(mp.outputs["Vector"], tex.inputs["Vector"])
+    if kind == "basecolor":
+        nt.links.new(tex.outputs["Color"], b.inputs["Base Color"])
+    else:
+        nm = nt.nodes.new("ShaderNodeNormalMap")
+        nm.location = (-350, -300)
+        nm.inputs["Strength"].default_value = strength
+        nt.links.new(tex.outputs["Color"], nm.inputs["Color"])
+        nt.links.new(nm.outputs["Normal"], b.inputs["Normal"])
+
+
+def build(name, procedural=False, as_name=None):
+    """Build material `name` from SPECS (idempotent). procedural=True: the node-based source used
+    only to bake detail tiles (saved as `as_name`)."""
     preset, col, rough, metal, extras = SPECS[name]
-    vendor("build_pbr_material").run(name=name, preset=preset, color=col)
-    mat = bpy.data.materials[name]
+    target = as_name or name
+    vendor("build_pbr_material").run(name=target, preset=preset, color=col)
+    mat = bpy.data.materials[target]
     b = _bsdf(mat)
     b.inputs["Roughness"].default_value = rough
     b.inputs["Metallic"].default_value = float(metal)
@@ -139,25 +171,13 @@ def build(name):
         c, s = EMISSION[name]
         b.inputs["Emission Color"].default_value = (*c, 1)
         b.inputs["Emission Strength"].default_value = s
-    _detail(name, mat)
+    if procedural:
+        _procedural_detail(name, mat)
+    else:
+        _tile_detail(name, mat)
     mat.diffuse_color = (*_lin(col), 1)
-    mat.use_fake_user = name in KIND_FABRIC.values() or name == "M_Carpet"  # unused variant / material-only
+    mat.use_fake_user = target in KIND_FABRIC.values() or target == "M_Carpet"  # unused variant / material-only
     return mat
-
-
-def _wear(objs, mats):
-    sm = vendor("smart_material")
-    for ob in objs:
-        sm.curvature_attribute(ob, 0.02, 1.0)
-    ng = sm.build_group()
-    for m in mats:
-        w = WEAR[m.name]
-        # plan said wear 0.15 / grime 0.2 / breakup 0.3: see the WEAR note above
-        vals = {"Wear": w["wear"], "Grime": 0.0, "Dust": 0.0, "Rust": 0.0, "Breakup": 0.15, "Scale": 0.1,
-                "Under Color": sm._lin(w["under_color"]), "Under Metallic": 0.0,
-                "Under Roughness": w["under_roughness"], "Grime Color": sm._lin((0.10, 0.08, 0.07)),
-                "Dust Color": sm._lin((0.71, 0.67, 0.6))}
-        sm._apply_mat(m, ng, vals, None, None, None)
 
 
 def apply_materials(kind, variant="silver"):
@@ -171,10 +191,6 @@ def apply_materials(kind, variant="silver"):
                 slot.material = built[KIND_FABRIC[variant]]
             elif cur in built:
                 slot.material = built[cur]
-    worn = [m for n, m in built.items() if n in WEAR and any(
-        s.material == m for o in objs for s in o.material_slots)]
-    if worn:
-        _wear([o for o in objs if any(s.material in worn for s in o.material_slots)], worn)
     for n in ("M_FabricSeat",):  # retired placeholder
         m = bpy.data.materials.get(n)
         if m and m.users == 0:

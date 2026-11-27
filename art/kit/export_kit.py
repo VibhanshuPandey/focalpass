@@ -1,7 +1,7 @@
 """Export the kit for the web: three GLBs (meshopt geometry, WebP textures) + loose WebP variant/glow
 textures + manifest.json (the engine contract, glTF space: Y up, +Z toward the screen).
 
-Hero meshes carry glTF factor materials only (Blender's procedural detail cannot travel in glTF);
+Hero meshes carry export-safe materials (factors + seamless detail tiles) and AO in COLOR_0;
 LOD1/LOD2 carry the baked atlas. Gold base colour and glow masks ship as separate WebP files the
 engine swaps in / multiplies by seat status."""
 import json
@@ -46,13 +46,13 @@ def _show(names):
         ob.hide_render = False
 
 
-def _export(names, path, tangents):
+def _export(names, path, tangents, colors="NONE"):
     _show(names)
     kids = [c.name for n in names for c in bpy.data.objects[n].children_recursive]
     _show(kids)
     res = vendor("export_asset").run(
         preset="web", objects=list(dict.fromkeys(names + kids)), out=path, no_anim=True,
-        set=[f"export_tangents={tangents}"])
+        set=[f"export_tangents={tangents}", f"export_vertex_color={colors}"])
     assert res["ok"], res
     return res["files"][0]
 
@@ -65,7 +65,7 @@ def export_kit(out_dir=OUT_DEFAULT):
     for kind, fname in (("standard", "seat_standard.glb"), ("recliner", "seat_recliner.glb")):
         parts = list(TARGETS[kind]) + lod_parts(kind, 1) + lod_parts(kind, 2)
         roots = [n for n in parts if O[n].parent is None or O[n].parent.name not in parts]
-        files[fname] = _export(roots, os.path.join(out_dir, fname), True)
+        files[fname] = _export(roots, os.path.join(out_dir, fname), True, "ACTIVE")
     # hall modules at their own origins (the build lines them up for display)
     saved = {n: O[n].location.copy() for n in MODULES}
     try:
@@ -95,7 +95,8 @@ def export_kit(out_dir=OUT_DEFAULT):
             "variants": {"silver": loose["Standard_BaseColor"], "gold": loose["Standard_BaseColor_Gold"]},
             "glowMask": loose["Standard_Glow"], "glowMaskColorSpace": "none",
             "lodDistances": LOD_DISTANCES,
-            "heroMaterials": "factors (glTF cannot carry Blender procedurals); LOD1/LOD2 use the baked atlas",
+            "heroMaterials": ("hero: glTF factors + seamless detail tiles placed by KHR_texture_transform + "
+                              "ambient occlusion in COLOR_0 (enable vertexColors); LOD1/LOD2: baked atlas"),
         },
         "recliner": {
             "file": "seat_recliner.glb", "width": DIMS["recliner"]["width"], "parts": list(TARGETS["recliner"]),
@@ -114,7 +115,8 @@ def export_kit(out_dir=OUT_DEFAULT):
             "lods": ["", "_LOD1", "_LOD2"], "tris": tri_lods("recliner"),
             "glowMask": loose["Recliner_Glow"], "glowMaskColorSpace": "none",
             "lodDistances": LOD_DISTANCES,
-            "heroMaterials": "factors (glTF cannot carry Blender procedurals); LOD1/LOD2 use the baked atlas",
+            "heroMaterials": ("hero: glTF factors + seamless detail tiles placed by KHR_texture_transform + "
+                              "ambient occlusion in COLOR_0 (enable vertexColors); LOD1/LOD2: baked atlas"),
         },
         "hall": {"file": "hall_kit.glb", "modules": list(MODULES), "carpetMaterial": "M_Carpet"},
     }
