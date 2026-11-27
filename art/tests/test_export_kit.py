@@ -1,0 +1,106 @@
+import json
+import os
+import struct
+import sys
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "kit"))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+import bpy  # noqa: E402
+import harness  # noqa: E402
+from common import ART, tris  # noqa: E402
+from export_kit import export_kit  # noqa: E402
+from hall_modules import MODULES, build_hall  # noqa: E402
+from lods_bake import TARGETS, bake_seat, lod_parts, make_seat_lods  # noqa: E402
+from seat_recliner import build_recliner, eye_point, hinges  # noqa: E402
+from seat_standard import build_standard  # noqa: E402
+
+OUT = os.path.join(os.path.dirname(ART), "public", "models", "kit")
+build_standard()
+build_recliner()
+for k in ("standard", "recliner"):
+    make_seat_lods(k)
+    bake_seat(k)
+build_hall()
+R = export_kit(OUT)
+MAN = json.load(open(os.path.join(OUT, "manifest.json")))
+
+
+def _gltf(name):
+    with open(os.path.join(OUT, name), "rb") as f:
+        data = f.read()
+    n = struct.unpack_from("<I", data, 12)[0]
+    return json.loads(data[20:20 + n])
+
+
+def _b2g(v):
+    return [v[0], v[2], -v[1]]
+
+
+def test_files_and_sizes():
+    total = 0
+    for f in ("seat_standard.glb", "seat_recliner.glb", "hall_kit.glb"):
+        p = os.path.join(OUT, f)
+        assert os.path.isfile(p), p
+        kb = os.path.getsize(p) / 1024
+        assert kb <= 300, (f, kb)
+    total = sum(os.path.getsize(os.path.join(OUT, f)) for f in os.listdir(OUT)) / 1024
+    assert total <= 2048, total
+
+
+def test_glb_nodes():
+    for f, kind in (("seat_standard.glb", "standard"), ("seat_recliner.glb", "recliner")):
+        names = {n["name"] for n in _gltf(f)["nodes"]}
+        want = set(TARGETS[kind]) | {p for lvl in (1, 2) for p in lod_parts(kind, lvl)}
+        assert want <= names, (f, sorted(want - names))
+    names = {n["name"] for n in _gltf("hall_kit.glb")["nodes"]}
+    assert set(MODULES) <= names, sorted(set(MODULES) - names)
+
+
+def _node_max_z(g, name):
+    node = next(n for n in g["nodes"] if n["name"] == name)
+    acc = g["accessors"][g["meshes"][node["mesh"]]["primitives"][0]["attributes"]["POSITION"]]
+    hi = max(g["accessors"][g["meshes"][node["mesh"]]["primitives"][i]["attributes"]["POSITION"]]["max"][2]
+             for i in range(len(g["meshes"][node["mesh"]]["primitives"])))
+    return node.get("translation", [0, 0, 0])[2] + hi, acc
+
+
+def test_faces_plus_z():
+    g = _gltf("seat_recliner.glb")
+    foot, _ = _node_max_z(g, "SM_Recliner_Footrest")
+    base, _ = _node_max_z(g, "SM_Recliner_Base")
+    assert foot > base, (foot, base)
+
+
+def test_manifest_values():
+    h = hinges()
+    rec = MAN["recliner"]
+    for k in ("back", "footrest"):
+        assert all(abs(a - b) < 0.005 for a, b in zip(rec["hinges"][k], _b2g(h[k]))), (k, rec["hinges"][k])
+    assert all(abs(a - b) < 0.005 for a, b in zip(rec["eye"]["upright"], _b2g(eye_point(0))))
+    assert all(abs(a - b) < 0.005 for a, b in zip(rec["eye"]["reclined"], _b2g(eye_point(1))))
+    O = bpy.data.objects
+    for kind in ("standard", "recliner"):
+        want = [sum(tris(O[n]) for n in TARGETS[kind])] + [sum(tris(O[n]) for n in lod_parts(kind, l)) for l in (1, 2)]
+        assert MAN[kind]["tris"] == want, (kind, MAN[kind]["tris"], want)
+    assert MAN["standard"]["eye"] == [0, 1.15, 0] and MAN["version"] == 1
+    slide = rec["pose"]["footrestSlide"]
+    assert slide[0] == 0 and slide[1] == 0 and slide[2] > 0, slide   # toward the screen (+Z)
+    for kind in ("standard", "recliner"):
+        assert MAN[kind]["lodDistances"][0] == 0 and MAN[kind]["glowMaskColorSpace"] == "none"
+
+
+def test_pose_signs_in_gltf():
+    # rotate the recliner back's up-vector by backRotX[1] about +X in glTF space: it must lean away
+    # from the screen (-Z) and stay above the hinge (+Y)
+    import math
+    from mathutils import Matrix, Vector
+    from seat_recliner import _DIR
+    up = Vector((_DIR.x, _DIR.z, -_DIR.y))
+    r = Matrix.Rotation(math.radians(MAN["recliner"]["pose"]["backRotX"][1]), 3, "X") @ up
+    assert r.z < up.z < 0 and r.y > 0, (tuple(up), tuple(r))
+    for f in list(MAN["standard"]["variants"].values()) + [MAN["standard"]["glowMask"], MAN["recliner"]["glowMask"]]:
+        assert os.path.isfile(os.path.join(OUT, f)), f
+
+
+harness.run(globals())

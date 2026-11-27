@@ -11,7 +11,9 @@ Updated 2026-11-27. **Resume here.**
 - [x] Task 5 hall modules: 7 modules (40-380 tris each), 6/6 tests; Codex review applied (6 taken: indirect uplight cove, ISO-style lit exit face, step-light hood, broader panel facets, matte speaker, handrail posts at both ends; 2 rejected: masking motion is plan 2's engine job, curtain tris already low)
 - Review scene `art/kit/vignette.py` (not exported): two standard rows + recliner row on tiers, panels, coves, speakers, exit, Scope screen with Flat masking, pre-show light. Camera VG_Cam. Use it for Task 8's owner look.
 - [x] Task 6 LODs + bakes: standard LOD1 650 / LOD2 140 tris, recliner LOD1 676 / LOD2 136; one 1024 atlas per seat type (BaseColor, Normal, ORM, Glow mask, Gold BaseColor); GPU bake ~40 s per seat; 7/7 tests. Codex review applied: moving recliner parts pulled apart while baking (no closed-pose shadows on surfaces that open), Gold/Silver share roughness so Gold reuses the ORM, 3 cm ray reach, every LOD mesh triangulated (bake = export triangulation). Wear now driven by baked curvature (plan values 0.15 / 0.2) in the texture, not on the hero.
-- [ ] Task 7 export + manifest, 8 build_all + owner look
+- [x] Task 7 export: public/models/kit/ seat_standard.glb 250 KB, seat_recliner.glb 245 KB, hall_kit.glb 46 KB + 4 WebP (Gold base colour, glow masks) + manifest.json = 613 KB of 2 MB; meshopt + WebP, tangents on seats; round-trip re-import checked; 5/5 tests. Codex: GLBs clean; manifest gained slide vector, LOD distances (0/6/14 m), glow-mask colour space, rotation sign note.
+- Plan 2 note: hero meshes ship factor materials (no procedural detail in glTF); LOD1/LOD2 use the baked atlas. Loader needs MeshoptDecoder.
+- [ ] Task 8 build_all + owner look
 - Live Blender file: `Documents/Blender/focalpass-sandbox.blend`, scene FP_Kit (Untitled.blend left as it was)
 
 Decisions (check these):

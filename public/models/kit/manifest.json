@@ -1,0 +1,137 @@
+{
+  "version": 1,
+  "space": "glTF: metres, Y up, +Z toward the screen; seat origin on the floor under the seat centre",
+  "standard": {
+    "file": "seat_standard.glb",
+    "eye": [
+      0,
+      1.15,
+      0
+    ],
+    "width": 0.55,
+    "parts": [
+      "SM_SeatStd_Shell",
+      "SM_SeatStd_Cushion",
+      "SM_SeatStd_ArmL",
+      "SM_SeatStd_ArmEnd",
+      "SM_SeatStd_Plate",
+      "SM_SeatStd_Leg"
+    ],
+    "rowEndOnly": [
+      "SM_SeatStd_ArmEnd"
+    ],
+    "lods": [
+      "",
+      "_LOD1",
+      "_LOD2"
+    ],
+    "tris": [
+      2264,
+      650,
+      139
+    ],
+    "variants": {
+      "silver": "T_Standard_BaseColor.webp",
+      "gold": "T_Standard_BaseColor_Gold.webp"
+    },
+    "glowMask": "T_Standard_Glow.webp",
+    "glowMaskColorSpace": "none",
+    "lodDistances": [
+      0,
+      6.0,
+      14.0
+    ],
+    "heroMaterials": "factors (glTF cannot carry Blender procedurals); LOD1/LOD2 use the baked atlas"
+  },
+  "recliner": {
+    "file": "seat_recliner.glb",
+    "width": 0.8,
+    "parts": [
+      "SM_Recliner_Base",
+      "SM_Recliner_Back",
+      "SM_Recliner_Footrest",
+      "SM_Recliner_Glow",
+      "SM_Recliner_Linkage"
+    ],
+    "hinges": {
+      "back": [
+        0.0,
+        0.5,
+        -0.2
+      ],
+      "footrest": [
+        0.0,
+        0.4,
+        0.3615
+      ]
+    },
+    "backDeg": [
+      100,
+      150
+    ],
+    "footrestReach": 0.5,
+    "pose": {
+      "backRotX": [
+        0,
+        -50
+      ],
+      "footrestRotX": [
+        0,
+        -82
+      ],
+      "footrestSlide": [
+        0,
+        0,
+        0.1353
+      ],
+      "note": "t in [0, 1]: lerp each pair. Rotations are degrees about the node's own +X axis, right-handed; the Blender->glTF basis change is itself a rotation about X, so the signs are the same in glTF (negative tips the back toward +Y-up/-Z, i.e. away from the screen). footrestSlide is a glTF-space translation at t = 1 added to the footrest node; SM_Recliner_Linkage takes the same translation, no rotation."
+    },
+    "eye": {
+      "upright": [
+        0.0,
+        1.12,
+        -0.096
+      ],
+      "reclined": [
+        0.0,
+        0.95,
+        -0.396
+      ]
+    },
+    "headPitchDeg": [
+      0,
+      17
+    ],
+    "lods": [
+      "",
+      "_LOD1",
+      "_LOD2"
+    ],
+    "tris": [
+      2820,
+      676,
+      135
+    ],
+    "glowMask": "T_Recliner_Glow.webp",
+    "glowMaskColorSpace": "none",
+    "lodDistances": [
+      0,
+      6.0,
+      14.0
+    ],
+    "heroMaterials": "factors (glTF cannot carry Blender procedurals); LOD1/LOD2 use the baked atlas"
+  },
+  "hall": {
+    "file": "hall_kit.glb",
+    "modules": [
+      "SM_WallPanel",
+      "SM_CoveStrip",
+      "SM_StepLight",
+      "SM_MaskCurtain",
+      "SM_Speaker",
+      "SM_ExitSign",
+      "SM_HandRail"
+    ],
+    "carpetMaterial": "M_Carpet"
+  }
+}
