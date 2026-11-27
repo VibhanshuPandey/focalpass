@@ -172,6 +172,34 @@ def loft(name, sections, coll, caps=True):
     return new_object(name, me, coll)
 
 
+def join_into(target, others):
+    """Merge `others` (objects, world transforms honoured) into target's mesh, then delete them.
+    Material slots must already match by index across all parts."""
+    bm = bmesh.new()
+    bm.from_mesh(target.data)
+    inv = target.matrix_world.inverted()
+    for ob in others:
+        tmp = ob.data.copy()
+        tmp.transform(inv @ ob.matrix_world)
+        bm.from_mesh(tmp)
+        bpy.data.meshes.remove(tmp)
+    bm.to_mesh(target.data)
+    bm.free()
+    for ob in others:
+        me = ob.data
+        bpy.data.objects.remove(ob, do_unlink=True)
+        if me.users == 0:
+            bpy.data.meshes.remove(me)
+
+
+def set_mats(ob, mats, index=0):
+    ob.data.materials.clear()
+    for m in mats:
+        ob.data.materials.append(m)
+    for p in ob.data.polygons:
+        p.material_index = index
+
+
 def vendor(module):
     """Import a vendored blender-skills script by name (e.g. vendor("qa_check"))."""
     return importlib.import_module(module)
