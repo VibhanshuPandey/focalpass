@@ -44,3 +44,8 @@ next-env.d.ts
 /.superpowers/
 /test-results/
 /playwright-report/
+
+# art: spike drafts and build intermediates (art/review/ stays tracked)
+/art/spike/
+/art/out/
+__pycache__/

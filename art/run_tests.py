@@ -1,0 +1,34 @@
+"""Host runner: python art/run_tests.py [filter] runs each art/tests/test_*.py inside headless Blender."""
+import glob
+import os
+import subprocess
+import sys
+
+DEFAULT_EXE = r"C:\Program Files\Blender Foundation\Blender 5.3\blender.exe"
+ROOT = os.path.dirname(os.path.abspath(__file__))
+
+
+def main():
+    exe = os.environ.get("BLENDER_EXE", DEFAULT_EXE)
+    flt = sys.argv[1] if len(sys.argv) > 1 else ""
+    files = sorted(f for f in glob.glob(os.path.join(ROOT, "tests", "test_*.py")) if flt in os.path.basename(f))
+    if not files:
+        print(f"no tests match {flt!r}")
+        return 1
+    bad = []
+    for f in files:
+        print(f"== {os.path.basename(f)}", flush=True)
+        r = subprocess.run([exe, "-b", "--factory-startup", "--python-exit-code", "1", "-P", f],
+                           capture_output=True, text=True, encoding="utf-8", errors="replace")
+        lines = [ln for ln in (r.stdout + r.stderr).splitlines()
+                 if ln.startswith(("PASS", "FAIL", "Traceback", "  ", "Error", "ModuleNotFound", "AssertionError"))
+                 or "passed" in ln or "Error" in ln]
+        print("\n".join(lines))
+        if r.returncode != 0:
+            bad.append(os.path.basename(f))
+    print("FAILED: " + ", ".join(bad) if bad else "ALL PASS")
+    return 1 if bad else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
