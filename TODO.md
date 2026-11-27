@@ -8,7 +8,9 @@ Updated 2026-11-27. **Resume here.**
 - [x] Task 2 standard seat: 2264 tris, 6/6 tests; Codex design review applied (thin glow piping, shoulder taper, tip-up pivot axle instead of pedestal, arm top 0.64)
 - [x] Task 3 recliner: 2820 tris, 9/9 tests; Codex review applied (softer arms, shallower channels, rear seams, rounder cushion)
 - [x] Task 4 materials: 11 materials, 6/6 tests; Silver/Gold switch; Codex review applied (5 taken, 2 rejected: dark *metallic* bronze breaks PBR, glow-as-dielectric reason was wrong for glTF)
-- [ ] Task 5 hall modules, 6 LODs + bakes, 7 export + manifest, 8 build_all + owner look
+- [x] Task 5 hall modules: 7 modules (40-380 tris each), 6/6 tests; Codex review applied (6 taken: indirect uplight cove, ISO-style lit exit face, step-light hood, broader panel facets, matte speaker, handrail posts at both ends; 2 rejected: masking motion is plan 2's engine job, curtain tris already low)
+- Review scene `art/kit/vignette.py` (not exported): two standard rows + recliner row on tiers, panels, coves, speakers, exit, Scope screen with Flat masking, pre-show light. Camera VG_Cam. Use it for Task 8's owner look.
+- [ ] Task 6 LODs + bakes (also: curvature bake -> turn wear up), 7 export + manifest, 8 build_all + owner look
 - Live Blender file: `Documents/Blender/focalpass-sandbox.blend`, scene FP_Kit (Untitled.blend left as it was)
 
 Decisions (check these):

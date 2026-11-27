@@ -1,0 +1,158 @@
+"""Premium hall modules. Each origin is its mounting point; wall-mounted modules have their back
+face on the wall plane (local y = 0) and stick out toward -Y. Carpet is a material only."""
+import math
+
+import bmesh
+import bpy
+from mathutils import Matrix
+
+from common import box_uv, join_into, loft, new_object, reset_collection, set_mats, tris, vendor
+from materials import apply_materials
+
+COLL = "COL_Hall"
+MODULES = ["SM_WallPanel", "SM_CoveStrip", "SM_StepLight", "SM_MaskCurtain", "SM_Speaker", "SM_ExitSign",
+           "SM_HandRail"]
+# where the modules sit when built (a display line-up; the engine places instances itself)
+SHOWCASE = {"SM_WallPanel": (-3.0, 3.0, 0.0), "SM_CoveStrip": (-0.8, 3.0, 2.6),
+            "SM_StepLight": (0.6, 3.0, 0.1), "SM_MaskCurtain": (1.6, 3.0, 7.0),
+            "SM_Speaker": (2.8, 3.0, 2.2), "SM_ExitSign": (2.8, 3.0, 2.9), "SM_HandRail": (4.0, 1.8, 0.0)}
+
+
+def _mats():
+    apply_materials("hall")
+    M = bpy.data.materials
+    return [M["M_AcousticFabric"], M["M_MetalDark"], M["M_CoveLight"], M["M_ExitGreen"], M["M_ArmPad"]]
+FAB, METAL, LIGHT, EXIT, MATTE = range(5)
+
+
+def _mesh_part(name, coll, build, mats, idx):
+    me = bpy.data.meshes.new(name)
+    bm = bmesh.new()
+    build(bm)
+    bm.to_mesh(me)
+    bm.free()
+    ob = new_object(name, me, coll)
+    set_mats(ob, mats, idx)
+    return ob
+
+
+def _box(name, coll, size, center, mats, idx, bevel=None):
+    def b(bm):
+        bmesh.ops.create_cube(bm, size=1.0, matrix=Matrix.Translation(center) @ Matrix.Diagonal((*size, 1)))
+    ob = _mesh_part(name, coll, b, mats, idx)
+    if bevel:
+        vendor("apply_stack").run(objects=[ob.name], preset="midpoly", apply=True, width=bevel, segments=1)
+    return ob
+
+
+def _cyl(name, coll, r, depth, matrix, mats, idx, segs=12):
+    return _mesh_part(name, coll, lambda bm: bmesh.ops.create_cone(
+        bm, cap_ends=True, segments=segs, radius1=r, radius2=r, depth=depth, matrix=matrix), mats, idx)
+
+
+def _finish(main, parts):
+    join_into(main, parts)
+    box_uv(main)
+    return main
+
+
+def wall_panel(coll, mats):
+    """1.2 x 3.0 m acoustic panel: dark backing tray + faceted fabric pad, 7.5 mm reveal each side
+    (15 mm shadow line between neighbours)."""
+    back = _box("SM_WallPanel", coll, (1.2, 0.02, 3.0), (0, -0.01, 1.5), mats, METAL)
+    hw, n = 0.5925, 3
+    xs = [-hw + 2 * hw * i / (2 * n) for i in range(2 * n + 1)]
+    front = [(x, -0.032 if i % 2 == 0 else -0.044) for i, x in enumerate(xs)]   # three broad, shallow facets
+    ring = front + [(hw, -0.012), (-hw, -0.012)]
+    pad = loft("SM_tmp_pad", [[(x, y, z) for x, y in ring] for z in (0.0075, 2.9925)], coll)
+    vendor("apply_stack").run(objects=[pad.name], preset="midpoly", apply=True, width=0.004, segments=1)
+    set_mats(pad, mats, FAB)
+    return _finish(back, [pad])
+
+
+def cove_strip(coll, mats):
+    """2.0 m indirect cove: a trough whose fascia hides the LED; the light washes up the wall.
+    Origin on the wall plane at the trough's base."""
+    prof = [(0, 0.0), (0, 0.04), (-0.008, 0.04), (-0.008, 0.008), (-0.112, 0.008), (-0.112, 0.07),
+            (-0.12, 0.07), (-0.12, 0.0)]
+    shelf = loft("SM_CoveStrip", [[(x, y, z) for y, z in prof] for x in (-1.0, 1.0)], coll)
+    set_mats(shelf, mats, METAL)
+    diff = _box("SM_tmp_diff", coll, (1.99, 0.03, 0.006), (0, -0.03, 0.0105), mats, LIGHT)  # LED line, faces up
+    return _finish(shelf, [diff])
+
+
+def step_light(coll, mats):
+    """Riser light: bronze housing with a 0.12 x 0.04 m warm lens."""
+    housing = _box("SM_StepLight", coll, (0.14, 0.03, 0.06), (0, -0.015, 0), mats, METAL, bevel=0.003)
+    lens = _box("SM_tmp_lens", coll, (0.12, 0.004, 0.04), (0, -0.031, -0.004), mats, LIGHT)
+    hood = _box("SM_tmp_hood", coll, (0.136, 0.022, 0.008), (0, -0.04, 0.022), mats, METAL)  # shields eyes, throws light onto the tread
+    return _finish(housing, [lens, hood])
+
+
+def mask_curtain(coll, mats):
+    """Pleated black velour masking panel, 1.0 x 7.0 m, hangs from its track (origin top centre)."""
+    n = 48
+    xs = [-0.5 + i / (n - 1) for i in range(n)]
+    yf = [-0.035 - 0.025 * math.sin(2 * math.pi * 12 * (x + 0.5)) for x in xs]
+    ring = [(x, y) for x, y in zip(xs, yf)] + [(x, y + 0.008) for x, y in reversed(list(zip(xs, yf)))]
+    ob = loft("SM_MaskCurtain", [[(x, y, z) for x, y in ring] for z in (0.0, -7.0)], coll)
+    set_mats(ob, mats, FAB)
+    box_uv(ob)
+    return ob
+
+
+def speaker(coll, mats):
+    """Surround speaker 0.35 x 0.25 x 0.5 m: bronze cabinet, fabric grille."""
+    cab = _box("SM_Speaker", coll, (0.35, 0.25, 0.5), (0, -0.125, 0), mats, MATTE, bevel=0.008)
+    grille = _box("SM_tmp_grille", coll, (0.31, 0.012, 0.46), (0, -0.2535, 0), mats, FAB, bevel=0.003)
+    return _finish(cab, [grille])
+
+
+def exit_sign(coll, mats):
+    """0.35 x 0.15 m sign, ISO 7010 style: lit green face, white EXIT letters (always on)."""
+    housing = _box("SM_ExitSign", coll, (0.35, 0.04, 0.15), (0, -0.02, 0), mats, METAL, bevel=0.004)
+    face = _box("SM_tmp_face", coll, (0.33, 0.004, 0.13), (0, -0.0405, 0), mats, EXIT)
+    cu = bpy.data.curves.new("SM_tmp_text", "FONT")
+    cu.body, cu.size, cu.extrude = "EXIT", 0.09, 0.002
+    cu.align_x, cu.align_y = "CENTER", "CENTER"
+    cu.resolution_u = 2
+    tob = bpy.data.objects.new("SM_tmp_text", cu)
+    coll.objects.link(tob)
+    bpy.context.view_layer.update()
+    me = bpy.data.meshes.new_from_object(tob.evaluated_get(bpy.context.evaluated_depsgraph_get()))
+    bpy.data.objects.remove(tob, do_unlink=True)
+    bpy.data.curves.remove(cu)
+    me.transform(Matrix.Translation((0, -0.0428, 0)) @ Matrix.Rotation(math.radians(90), 4, "X"))
+    me.name = "SM_tmp_letters"
+    letters = new_object("SM_tmp_letters", me, coll)
+    set_mats(letters, mats, LIGHT)
+    return _finish(housing, [face, letters])
+
+
+def hand_rail(coll, mats):
+    """1.2 m aisle rail at 0.9 m on two posts, warm LED line under the rail. Origin: floor at post 1."""
+    rot_y = Matrix.Rotation(math.radians(90), 4, "X")
+    rail = _cyl("SM_HandRail", coll, 0.022, 1.26, Matrix.Translation((0, 0.6, 0.9)) @ rot_y, mats, METAL)
+    parts = []
+    for i, y in enumerate((0.0, 1.2)):
+        parts.append(_cyl(f"SM_tmp_post{i}", coll, 0.018, 0.894, Matrix.Translation((0, y, 0.453)), mats, METAL, 10))
+        parts.append(_cyl(f"SM_tmp_plate{i}", coll, 0.05, 0.012, Matrix.Translation((0, y, 0.006)), mats, METAL, 16))
+    parts.append(_box("SM_tmp_led", coll, (0.012, 1.1, 0.006), (0, 0.6, 0.9 - 0.02), mats, LIGHT))
+    for p in parts[:-1] + [rail]:
+        for f in p.data.polygons:
+            f.use_smooth = len(f.vertices) == 4
+    return _finish(rail, parts)
+
+
+BUILDERS = [wall_panel, cove_strip, step_light, mask_curtain, speaker, exit_sign, hand_rail]
+
+
+def build_hall():
+    coll = reset_collection(COLL)
+    mats = _mats()
+    for fn in BUILDERS:
+        fn(coll, mats)
+    for n, loc in SHOWCASE.items():
+        bpy.data.objects[n].location = loc
+    bpy.context.view_layer.update()
+    return {"objects": list(MODULES), "tris": {n: tris(bpy.data.objects[n]) for n in MODULES}}

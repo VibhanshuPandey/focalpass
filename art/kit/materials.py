@@ -45,7 +45,7 @@ OBJECTS = {
 NEEDS = {
     "standard": ["M_FabricSilver", "M_FabricGold", "M_ArmPad", "M_MetalDark", "M_Glow"],
     "recliner": ["M_Leather", "M_Walnut", "M_MetalDark", "M_Glow"],
-    "hall": ["M_AcousticFabric", "M_Carpet", "M_CoveLight", "M_ExitGreen", "M_MetalDark"],
+    "hall": ["M_AcousticFabric", "M_Carpet", "M_CoveLight", "M_ExitGreen", "M_MetalDark", "M_ArmPad"],
 }
 
 
@@ -141,7 +141,7 @@ def build(name):
         b.inputs["Emission Strength"].default_value = s
     _detail(name, mat)
     mat.diffuse_color = (*_lin(col), 1)
-    mat.use_fake_user = name in KIND_FABRIC.values()  # keep the unused seat variant alive
+    mat.use_fake_user = name in KIND_FABRIC.values() or name == "M_Carpet"  # unused variant / material-only
     return mat
 
 
