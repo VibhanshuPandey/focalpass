@@ -50,11 +50,14 @@ def _back(coll):
         for x in (-w, -w + 0.025, -0.10, -0.09, -0.08, 0.08, 0.09, 0.10, w - 0.025, w):
             u = bulge + (0.035 * k if abs(x) > w - 0.03 else 0.0)  # wings wrap forward
             if abs(abs(x) - 0.09) < 1e-6 and 0.03 < s < 0.6:
-                u -= 0.014                                      # channel stitches
+                u -= 0.007                                      # channel stitches
             if abs(x) == w:
                 u -= 0.012
             front.append(_bp(x, s, u))
-        rear = [_bp(w, s, -BACK_THICK), _bp(-w, s, -BACK_THICK)]
+        T = BACK_THICK  # rear upholstery panel framed by a reveal seam down each side
+        rear = [_bp(x, s, -T + du) for x, du in (
+            (w - 0.01, 0.0), (w - 0.04, 0.0), (w - 0.045, 0.012), (w - 0.05, 0.0),
+            (-w + 0.05, 0.0), (-w + 0.045, 0.012), (-w + 0.04, 0.0), (-w + 0.01, 0.0))]
         rings.append(front + rear)
     ob = loft("SM_Recliner_Back", rings, coll)
     vendor("apply_stack").run(objects=[ob.name], preset="midpoly", apply=True, width=0.01, segments=2)
@@ -106,7 +109,7 @@ def _base(coll, leather, walnut, metal):
              for y, drop in ((FRONT + 0.02, 0.035), (FRONT + 0.05, 0.0), (0.0, 0.0), (0.10, 0.0),
                              (0.15, -0.035), (0.18, -0.05))]
     cushion = loft("SM_Recliner_Base", rings, coll)
-    vendor("apply_stack").run(objects=[cushion.name], preset="midpoly", apply=True, width=0.006, segments=2)
+    vendor("apply_stack").run(objects=[cushion.name], preset="midpoly", apply=True, width=0.012, segments=2)
     set_mats(cushion, mats, 0)
     parts = []
     plinth = box("SM_tmp_plinth", (2 * w - 0.02, 0.52, 0.36), (0, FRONT + 0.26, 0.18), coll)
@@ -116,7 +119,7 @@ def _base(coll, leather, walnut, metal):
     for sgn in (-1, 1):
         cx = sgn * (ARM_IN + HALF) / 2
         side = box(f"SM_tmp_arm{sgn}", (HALF - ARM_IN, 0.58, 0.62), (cx, FRONT + 0.29, 0.31), coll)
-        st.run(objects=[side.name], preset="midpoly", apply=True, width=0.01, segments=2)
+        st.run(objects=[side.name], preset="midpoly", apply=True, width=0.025, segments=3)
         set_mats(side, mats, 0)
         top = box(f"SM_tmp_top{sgn}", (HALF - ARM_IN + 0.004, 0.57, 0.04), (cx, -0.07, 0.635), coll)
         cut = box(f"CUT_cup{sgn}", (0.001, 0.001, 0.001), (0, 0, 0), coll)
@@ -133,6 +136,11 @@ def _base(coll, leather, walnut, metal):
         set_mats(top, mats, 1)
         parts += [side, top]
     join_into(cushion, parts)
+    bm = bmesh.new()  # bevel clamping can collapse a face where grooves sit close: clean them up
+    bm.from_mesh(cushion.data)
+    bmesh.ops.dissolve_degenerate(bm, dist=1e-5, edges=bm.edges[:])
+    bm.to_mesh(cushion.data)
+    bm.free()
     return cushion
 
 
