@@ -29,8 +29,8 @@ Updated 2026-11-27. **Resume here.**
   - Rejected with evidence: "GPU bake fails without a GPU" - bake_maps._set_device falls back to CPU; the reviewer's run failed because its read-only sandbox could not save bake images.
   - Plan 2/3 (engine/inspector/venue): Row F 72 deg (owner kept immersive front rows for now), stalls aisles ~0.5 m (schema needs aisle widths, 1.1 m+), wheelchair + companion spaces, screen picture + Scope/Flat, film-state exposure tuned in the web renderer, per-state egress luminance, C-value + footrest walkway + viewing-angle checks, exit routes in the venue JSON, hall static batching per material + frustum culling, GPU texture memory (~28 MiB decoded; consider KTX2, load only needed variants).
   - Judgment calls left as is: module repetition (real halls are regular), warm house vs cool screen light (it is what real halls look like).
-- **Owner look pending.** Record the verdict here.
-- **Plan 1 is complete** once the owner signs off. Next: plan 2 (engine foundations) from the spec.
+- **Owner approved the kit and review hall on 2026-11-27 ("yup it is good"). Plan 1 is closed.**
+- **Next: plan 2 (engine foundations)** from the spec: write the plan first (load the kit GLBs + manifest, instancing per tier, LOD policy, recline toggle, three lighting states using vignette.LIGHT_LEVELS as the starting point, Scope/Flat masking). Then plan 3 (integration + seat inspector). AGENTS.md "no textures until phase 6" is out of date vs the approved spec; update it in plan 2.
 - Live Blender file: `Documents/Blender/focalpass-sandbox.blend`, scene FP_Kit (Untitled.blend left as it was)
 
 Decisions (check these):
