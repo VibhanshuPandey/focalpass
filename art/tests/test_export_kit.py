@@ -89,6 +89,8 @@ def test_manifest_values():
     assert MAN["standard"]["eye"] == [0, 1.15, 0] and MAN["version"] == 1
     slide = rec["pose"]["footrestSlide"]
     assert slide[0] == 0 and slide[1] == 0 and slide[2] > 0, slide   # toward the screen (+Z)
+    sr = MAN["hall"]["stairRail"]
+    assert sr["module"] in MAN["hall"]["modules"] and abs(sr["rise"] - sr["run"] * sr["stepRise"] / sr["stepTread"]) < 1e-3
     for kind in ("standard", "recliner"):
         assert MAN[kind]["lodDistances"][0] == 0 and MAN[kind]["glowMaskColorSpace"] == "none"
 

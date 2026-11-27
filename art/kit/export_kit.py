@@ -118,7 +118,12 @@ def export_kit(out_dir=OUT_DEFAULT):
             "heroMaterials": ("hero: glTF factors + seamless detail tiles placed by KHR_texture_transform + "
                               "ambient occlusion in COLOR_0 (enable vertexColors); LOD1/LOD2: baked atlas"),
         },
-        "hall": {"file": "hall_kit.glb", "modules": list(MODULES), "carpetMaterial": "M_Carpet"},
+        "hall": {"file": "hall_kit.glb", "modules": list(MODULES), "carpetMaterial": "M_Carpet",
+                 "stairRail": {"module": "SM_StairRail", "run": DIMS["stair"]["rail_run"],
+                               "rise": round(DIMS["stair"]["rail_run"] * DIMS["stair"]["rise"] / DIMS["stair"]["tread"], 4),
+                               "railHeight": DIMS["stair"]["rail_height"],
+                               "stepRise": DIMS["stair"]["rise"], "stepTread": DIMS["stair"]["tread"],
+                               "note": "tile up a flight along +Z (glTF): segment j at origin + j*(0, rise, run) from the lowest nosing; finish with SM_HandRail as the level extension on the top landing"}},
     }
     pose_recliner(0)
     with open(os.path.join(out_dir, "manifest.json"), "w", newline="\n") as f:

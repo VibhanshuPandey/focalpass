@@ -133,6 +133,15 @@
       "SM_HandRail",
       "SM_StairRail"
     ],
-    "carpetMaterial": "M_Carpet"
+    "carpetMaterial": "M_Carpet",
+    "stairRail": {
+      "module": "SM_StairRail",
+      "run": 1.2,
+      "rise": 0.68,
+      "railHeight": 0.9,
+      "stepRise": 0.17,
+      "stepTread": 0.3,
+      "note": "tile up a flight along +Z (glTF): segment j at origin + j*(0, rise, run) from the lowest nosing; finish with SM_HandRail as the level extension on the top landing"
+    }
   }
 }
