@@ -7,13 +7,16 @@ Updated 2026-11-27. **Resume here.**
 - [x] Task 1 scaffold + test runner (`python art/run_tests.py [filter]`)
 - [x] Task 2 standard seat: 2264 tris, 6/6 tests; Codex design review applied (thin glow piping, shoulder taper, tip-up pivot axle instead of pedestal, arm top 0.64)
 - [x] Task 3 recliner: 2820 tris, 9/9 tests; Codex review applied (softer arms, shallower channels, rear seams, rounder cushion)
-- [ ] Task 4 materials, 5 hall modules, 6 LODs + bakes, 7 export + manifest, 8 build_all + owner look
+- [x] Task 4 materials: 11 materials, 6/6 tests; Silver/Gold switch; Codex review applied (5 taken, 2 rejected: dark *metallic* bronze breaks PBR, glow-as-dielectric reason was wrong for glTF)
+- [ ] Task 5 hall modules, 6 LODs + bakes, 7 export + manifest, 8 build_all + owner look
 - Live Blender file: `Documents/Blender/focalpass-sandbox.blend`, scene FP_Kit (Untitled.blend left as it was)
 
 Decisions (check these):
 - Recliner eye is not rigid with the back (EMPTY_Eye follows the spec's eye path; a sitter's head pitches ~17 deg while the back turns 50 deg). Plan said parented to the back.
 - Recliner footrest also slides out on a linkage (travel solved at build) to reach 0.5 m; new part `SM_Recliner_Linkage` (moves with the footrest, no rotation). Plan 2's manifest must include it.
 - Standard seat `SM_SeatStd_Leg` is now the tip-up pivot axle + hubs, not a centre pedestal.
+- Wear is installed but near zero (fabric 0.04, leather 0): the per-vertex curvature guess blotched flat faces. **Task 6 must bake a curvature map and turn wear up via smart_material curvature_map** (plan values wear 0.15 / grime 0.2).
+- `materials.py` calls two private helpers of the vendored smart_material (`curvature_attribute`, `_apply_mat`) so wear lands only on fabric/leather; re-check if the vendor copy is updated.
 - `pnpm art:build` script is Windows/env-var only; replace with a Python wrapper in Task 8.
 
 ## Next session (start here)

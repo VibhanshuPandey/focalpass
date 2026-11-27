@@ -190,6 +190,8 @@ def build_recliner():
     set_mats(link, [metal])
     box_uv(link)
     pose_recliner(0)
+    from materials import apply_materials
+    apply_materials("recliner")
     return {"objects": list(PARTS), "tris": sum(tris(bpy.data.objects[n]) for n in PARTS)}
 
 

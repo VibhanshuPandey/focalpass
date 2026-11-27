@@ -152,4 +152,6 @@ def build_standard():
     _assign(leg, [metal])
     for n in PARTS:
         box_uv(bpy.data.objects[n])
+    from materials import apply_materials
+    apply_materials("standard", "silver")
     return {"objects": list(PARTS), "tris": sum(tris(bpy.data.objects[n]) for n in PARTS)}
