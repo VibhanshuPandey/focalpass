@@ -123,7 +123,7 @@ def export_kit(out_dir=OUT_DEFAULT):
                                "rise": round(DIMS["stair"]["rail_run"] * DIMS["stair"]["rise"] / DIMS["stair"]["tread"], 4),
                                "railHeight": DIMS["stair"]["rail_height"],
                                "stepRise": DIMS["stair"]["rise"], "stepTread": DIMS["stair"]["tread"],
-                               "note": "tile up a flight along +Z (glTF): segment j at origin + j*(0, rise, run) from the lowest nosing; finish with SM_HandRail as the level extension on the top landing"}},
+                               "note": "tile up a flight climbing away from the screen, i.e. along -Z in glTF: segment j at origin + j*(0, rise, -run) from the lowest nosing; finish with SM_HandRail as the level extension on the top landing"}},
     }
     pose_recliner(0)
     with open(os.path.join(out_dir, "manifest.json"), "w", newline="\n") as f:
