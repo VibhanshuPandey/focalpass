@@ -147,6 +147,63 @@ def _place(coll, src, name, loc, yaw=0.0):
     return ob
 
 
+# Real-cinema lighting states (spec item 3). Step lights, aisle/rail LEDs and exit signs stay on
+# in every state (egress lighting); house lights and coves dim; the screen takes over.
+LIGHT_STATES = ("pre-show", "trailers", "film")
+LIGHT_LEVELS = {             # value per state: pre-show, trailers, film
+    "down": (900.0, 110.0, 0.0),      # warm house downlights (W)
+    "cove": (160.0, 55.0, 6.0),       # wall-wash coves (W)
+    "spill": (1800.0, 6000.0, 6000.0),  # light thrown back from the screen (W)
+    "screen": (0.45, 1.4, 1.4),       # screen emission (pre-show: ad slide, then picture)
+}
+
+
+def _drive(id_block, path, values, ctrl):
+    """Driver: path follows ctrl["lighting"] (0, 1, 2) through the three values. Plain arithmetic
+    (a quadratic through the three points), so it runs without Python auto-exec."""
+    id_block.driver_remove(path)
+    fc = id_block.driver_add(path)
+    d = fc.driver
+    d.type = "SCRIPTED"
+    v = d.variables.new()
+    v.name, v.type = "s", "SINGLE_PROP"
+    v.targets[0].id = ctrl
+    v.targets[0].data_path = '["lighting"]'
+    a, b, c = values
+    d.expression = f"{a}*(s-1)*(s-2)/2 - {b}*s*(s-2) + {c}*s*(s-1)/2"
+    return fc
+
+
+def set_lighting(state):
+    """0 / 'pre-show', 1 / 'trailers', 2 / 'film'."""
+    i = LIGHT_STATES.index(state) if isinstance(state, str) else int(state)
+    bpy.data.objects["VG_Lighting"]["lighting"] = i
+    bpy.context.view_layer.update()
+    return LIGHT_STATES[i]
+
+
+def _lighting_rig(coll, screen_mat):
+    ctrl = bpy.data.objects.new("VG_Lighting", None)
+    ctrl.empty_display_type, ctrl.empty_display_size = "SPHERE", 0.4
+    coll.objects.link(ctrl)
+    ctrl.location = (0, BACK_Y - 1.0, CEIL - 1.0)
+    ctrl["lighting"] = 0
+    ui = ctrl.id_properties_ui("lighting")
+    ui.update(min=0, max=2, soft_min=0, soft_max=2, default=0,
+              description="Hall lighting: 0 pre-show (house up), 1 trailers (dimmed), 2 film (dark)")
+    for ob in coll.objects:
+        if ob.type != "LIGHT":
+            continue
+        key = "down" if ob.name.startswith("VG_Down") else "cove" if ob.name.startswith("VG_CoveLight") \
+            else "spill" if ob.name == "VG_ScreenSpill" else None
+        if key:
+            _drive(ob.data, "energy", LIGHT_LEVELS[key], ctrl)
+    b = next(n for n in screen_mat.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
+    _drive(screen_mat.node_tree, b.inputs["Emission Strength"].path_from_id("default_value"),
+           LIGHT_LEVELS["screen"], ctrl)
+    return ctrl
+
+
 def build_vignette(reclined_seats=(("K", 3), ("L", 6), ("L", 7)), seat_cam=("F", 9)):
     from materials import apply_materials
     import seat_recliner as sr
@@ -362,6 +419,7 @@ def build_vignette(reclined_seats=(("K", 3), ("L", 6), ("L", 7)), seat_cam=("F",
     stair.location = (-xc, k_front - round(rec["baseY"] / STAIR_RISE) * 0.30 - 2.2, 1.65)
     stair.rotation_euler = (Vector((-xc + 1.2, l_front + 1.0, rec["baseY"] + 0.6)) - stair.location
                             ).to_track_quat("-Z", "Y").to_euler()
+    _lighting_rig(coll, screen)
     bpy.context.scene.camera = cam
     return {"seats": len(seats), "objects": len(coll.objects), "stair_steps": stairs,
             "seat_cam": f"{seat_cam[0]}{seat_cam[1]}"}
