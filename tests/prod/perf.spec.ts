@@ -10,6 +10,8 @@ import { cameraSettled } from "../e2e/helpers";
 const TRI_CAP = 150_000;
 const CALL_CAP = 60;
 const KIT_BYTES = 2 * 1024 * 1024;
+/** kit cap + the screen picture's 300 KB */
+const ASSET_BYTES = KIT_BYTES + 300 * 1024;
 
 const { seats } = layoutVenue(parseVenue(cinema));
 /** The seat whose own view draws the most seat triangles under the manifest LOD policy (computed, not hard-coded). */
@@ -25,6 +27,12 @@ async function openReady(page: Page) {
   await page.waitForFunction(() => window.__focalpass?.ready === true, null, { timeout: 30_000 });
   await expect.poll(() => page.evaluate(() => window.__focalpass!.hallInstances()), { timeout: 30_000 }).not.toBeNull();
   await expect.poll(() => page.evaluate(() => window.__focalpass!.instancesTotal()), { timeout: 30_000 }).toBe(seats.filter((s) => s.access !== "wheelchair").length);
+  // heaviest visitor settings: audience shown, Flat (curtains in)
+  await page.evaluate(() => {
+    window.__focalpass!.setAudience(true);
+    window.__focalpass!.setFormat("flat");
+  });
+  await expect.poll(() => page.evaluate(() => window.__focalpass!.audienceInstances()?.placed ?? 0)).toBeGreaterThan(0);
 }
 
 /** Render info of a frame drawn after the scene has settled. */
@@ -76,16 +84,16 @@ test.describe("look-around", () => {
   });
 });
 
-test("the kit downloads in at most 2 MB", async ({ page }) => {
+test("the kit and the screen picture download in at most 2.3 MB", async ({ page }) => {
   await openReady(page);
   const bytes = await page.evaluate(() =>
     (performance.getEntriesByType("resource") as PerformanceResourceTiming[])
-      .filter((e) => e.name.includes("/models/kit/"))
+      .filter((e) => e.name.includes("/models/kit/") || e.name.includes("/pictures/"))
       .reduce((n, e) => n + (e.encodedBodySize || e.transferSize), 0),
   );
   console.log("kit bytes", bytes);
   expect(bytes).toBeGreaterThan(0);
-  expect(bytes).toBeLessThanOrEqual(KIT_BYTES);
+  expect(bytes).toBeLessThanOrEqual(ASSET_BYTES);
 });
 
 test("a lost WebGL context falls back to the seat grid", async ({ page }) => {

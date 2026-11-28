@@ -2,6 +2,21 @@
 
 Updated 2026-11-28. **Resume here.**
 
+## Plan 3: seat view controls, picture, audience (2026-11-28) - DONE
+
+Plan: `docs/superpowers/plans/2026-11-28-seat-view-controls.md`. Ledger: `.superpowers/sdd/2026-11-28-seat-view-controls/progress.md` (git-ignored).
+
+- [x] Task 1 picture formats (Scope 16 x 6.69 m, Flat 12.95 x 7 m), audience switch, accessibility data (wheelchair A1/A22, companions A2/A21, aisle seats)
+- [x] Task 2 our own screen picture: `pnpm art:picture` (Blender, ~50 s on the GPU) -> public/pictures/screen.webp (21 KB)
+- [x] Task 3 picture on the screen with masking; side curtains slide in for Flat
+- [x] Task 4 moviegoers: 80-tri silhouettes in sold seats, never in your own seat
+- [x] Task 5 wheelchair spaces (no seat, floor marker), companion and aisle seats in 3D, grid, view bar and legend
+- [x] Task 6 seat view dock: Recline (recliners), Lights, Picture, Audience
+- [x] Task 7 budgets with audience + Flat: overview 77k tris / 42 calls; K4 140k / 57 desktop, 128k / 50 at 390; look-around max 135k / 56; kit + picture 542 KB. Draw calls are close to the 60 cap: the next feature that adds meshes must merge something.
+
+**Next:** owner looks at it (`pnpm dev` -> http://localhost:3100/cinema, open a seat, try the dock). Plan 4 (fly-in path, Blender seat inspector, seat scores) is written but NOT to be executed until the owner says so.
+
+
 ## Plan 2: engine foundations (2026-11-28, native run) - DONE, waiting for review
 
 Plan: `docs/superpowers/plans/2026-11-27-engine-foundations.md`. Ledger with every ruling: `.superpowers/sdd/2026-11-27-engine-foundations/progress.md` (git-ignored).
