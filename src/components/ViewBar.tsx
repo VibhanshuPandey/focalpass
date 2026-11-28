@@ -48,8 +48,9 @@ export function ViewBar({ venue, layout, store, in3d }: Props) {
         Back
       </button>
       <div className="min-w-0 flex-1 text-white" aria-live="polite">
-        <p className="truncate text-base font-semibold">{title}</p>
-        <p className="truncate text-xs text-white/70">{hint}</p>
+        <p className="truncate text-base font-semibold [text-shadow:0_1px_3px_rgba(0,0,0,0.9)]">{title}</p>
+        {/* sits over a bright ceiling in seat view: near-white plus a soft shadow keeps it readable */}
+        <p className="truncate text-xs text-white/90 [text-shadow:0_1px_3px_rgba(0,0,0,0.95)]">{hint}</p>
       </div>
     </div>
   );
