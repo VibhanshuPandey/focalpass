@@ -12,7 +12,8 @@
     "e2e": "playwright test",
     "e2e:prod": "playwright test -c playwright.prod.config.ts",
     "art:test": "python art/run_tests.py",
-    "art:build": "python art/build.py"
+    "art:build": "python art/build.py",
+    "export:layout": "tsx scripts/export-layout.ts"
   },
   "dependencies": {
     "@react-three/drei": "^10.7.9",
@@ -35,6 +36,7 @@
     "eslint-config-next": "16.4.6",
     "leva": "^0.10.1",
     "tailwindcss": "4.3.3",
+    "tsx": "^4.23.15",
     "typescript": "^5",
     "vitest": "^5.1.2"
   },

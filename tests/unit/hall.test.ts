@@ -1,0 +1,117 @@
+import { describe, expect, test } from "vitest";
+import cinema from "@/venue/venues/grand-cinema.json";
+import { parseVenue } from "@/venue/schema";
+import { layoutVenue } from "@/venue/layout";
+import { layoutHall, blenderToEngine } from "@/venue/hall";
+import { kit } from "@/venue/kitManifest";
+
+const venue = parseVenue(cinema);
+const layout = layoutVenue(venue);
+const hall = layoutHall(venue, layout);
+const count = (m: string) => hall.placements.filter((p) => p.module === m).length;
+
+describe("blenderToEngine", () => {
+  test("a yaw-only Blender placement maps to rotationY = yaw + pi and x = -X, y = Z, z = Y", () => {
+    const p = blenderToEngine("SM_Speaker", [2, 5, 7], [0, 0, 0.3]);
+    expect(p.position[0]).toBeCloseTo(-2, 9);
+    expect(p.position[1]).toBeCloseTo(7, 9);
+    expect(p.position[2]).toBeCloseTo(5, 9);
+    expect(Math.cos(p.rotationY)).toBeCloseTo(Math.cos(0.3 + Math.PI), 9);
+    expect(Math.sin(p.rotationY)).toBeCloseTo(Math.sin(0.3 + Math.PI), 9);
+    expect(p.rotationX).toBeCloseTo(0, 9);
+    expect(p.rotationZ).toBeCloseTo(0, 9);
+  });
+
+  test("a ceiling grille tipped 90 deg about Blender X faces down in the engine", () => {
+    const p = blenderToEngine("SM_AirGrille", [0, 0, 11], [Math.PI / 2, 0, 0]);
+    // three Euler YXZ: front (+Z local) -> R_y(ry) R_x(rx) (0,0,1)
+    const fy = -Math.sin(p.rotationX);
+    expect(fy).toBeCloseTo(-1, 6);
+  });
+
+  test("Blender scale (sx, sy, sz) becomes glTF-local (sx, sz, sy)", () => {
+    const p = blenderToEngine("SM_RailPost", [0, 0, 0], [0, 0, 0], [1, 1, 0.9]);
+    expect(p.scale).toEqual([1, 0.9, 1]);
+  });
+});
+
+describe("layoutHall on grand-cinema", () => {
+  test("every placement uses a kit hall module", () => {
+    const known = new Set(kit.hall.modules);
+    for (const p of hall.placements) expect(known.has(p.module), p.module).toBe(true);
+  });
+
+  test("every flight has a comfortable riser and tread", () => {
+    expect(hall.flights.length).toBeGreaterThan(0);
+    for (const f of hall.flights) {
+      const rise = (f.y1 - f.y0) / f.risers;
+      const tread = (f.z1 - f.z0) / f.risers;
+      expect(rise, f.id).toBeGreaterThanOrEqual(0.15);
+      expect(rise, f.id).toBeLessThanOrEqual(0.178);
+      expect(tread, f.id).toBeGreaterThanOrEqual(0.28);
+      expect(f.risers, f.id).toBeLessThanOrEqual(16);
+    }
+  });
+
+  test("side stairs reach the recliner tier through a landing", () => {
+    const rec = venue.tiers.find((t) => t.seatType === "recliner")!;
+    for (const side of ["L", "R"]) {
+      const a = hall.flights.find((f) => f.id === `side-${side}-1`)!;
+      const b = hall.flights.find((f) => f.id === `side-${side}-2`)!;
+      expect(a.y0).toBeCloseTo(0, 6);
+      expect(a.landing).toBeGreaterThan(1.0);
+      expect(b.y0).toBeCloseTo(a.y1, 6);
+      expect(b.y1).toBeCloseTo(rec.baseY, 6);
+    }
+  });
+
+  test("each side flight has rail pieces on both edges", () => {
+    const rails = hall.placements.filter((p) => p.module === "SM_StairRail" || p.module === "SM_RailLevel");
+    for (const side of ["L", "R"]) {
+      const a = hall.flights.find((f) => f.id === `side-${side}-1`)!;
+      const b = hall.flights.find((f) => f.id === `side-${side}-2`)!;
+      const tread = (a.z1 - a.z0) / a.risers;
+      const want = a.risers + b.risers - 1 + Math.round(a.landing / tread) + 4;
+      const xs = [a.x0, a.x1];
+      const near = rails.filter((p) => p.position[0] >= a.x0 - 0.01 && p.position[0] <= a.x1 + 0.01 && p.position[2] >= a.z0 - 0.5);
+      for (const edge of xs) {
+        const onEdge = near.filter((p) => Math.abs(p.position[0] - edge) < 0.15);
+        expect(onEdge.length, `${side} edge ${edge}`).toBe(want);
+      }
+    }
+  });
+
+  test("one row marker per block start and block end seat", () => {
+    const ends = layout.seats.reduce((n, s) => n + (s.blockStart ? 1 : 0) + (s.blockEnd ? 1 : 0), 0);
+    expect(count("SM_RowMarker")).toBe(ends);
+  });
+
+  test("stalls bands stop short of the side stairs", () => {
+    const stairX = Math.min(...hall.flights.filter((f) => f.id.startsWith("side-")).map((f) => Math.min(Math.abs(f.x0), Math.abs(f.x1))));
+    for (const b of hall.bands.filter((b) => b.tierId === "stalls")) {
+      expect(b.outer * Math.sin(b.halfAngle)).toBeLessThan(stairX);
+    }
+  });
+
+  test("nothing is placed outside the hall", () => {
+    for (const p of hall.placements) {
+      expect(Math.abs(p.position[0]), p.module).toBeLessThanOrEqual(venue.hall.width / 2 + 0.2);
+      expect(p.position[2], p.module).toBeLessThanOrEqual(venue.hall.backZ + 0.2);
+      expect(p.position[1], p.module).toBeLessThanOrEqual(venue.hall.height);
+    }
+  });
+
+  test("the hall is dressed: exits, doors, speakers, clouds, stage, ports", () => {
+    expect(count("SM_ExitSign")).toBe(4);
+    expect(count("SM_ExitDoor")).toBe(4);
+    expect(count("SM_Speaker")).toBe(10);
+    expect(count("SM_CeilingCloud")).toBe(15);
+    expect(count("SM_StageSegment")).toBeGreaterThan(0);
+    expect(count("SM_ProjectionPort")).toBe(2);
+    expect(count("SM_StepLight")).toBeGreaterThan(0);
+  });
+
+  test("layoutHall is deterministic", () => {
+    expect(layoutHall(venue, layout)).toEqual(hall);
+  });
+});

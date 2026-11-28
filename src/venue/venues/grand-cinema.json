@@ -133,7 +133,7 @@
       "name": "Recliners",
       "baseY": 4.2,
       "baseZ": 16.6,
-      "rakeStepY": 0.55,
+      "rakeStepY": 0.51,
       "rowSpacingZ": 1.4,
       "curveRadius": 30,
       "seatSpacingX": 0.95,
@@ -160,7 +160,7 @@
     }
   ],
   "hall": {
-    "width": 17.6,
+    "width": 19.2,
     "backZ": 20.5,
     "height": 11
   }
