@@ -1,4 +1,4 @@
-import type { Venue } from "./schema";
+import type { SeatType, Variant, Venue } from "./schema";
 
 export type Vec3 = [number, number, number];
 
@@ -8,6 +8,11 @@ export type Seat = {
   row: string;
   number: number;
   category: string;
+  seatType: SeatType;
+  variant: Variant;
+  /** First / last seat of its block (next to an aisle or the row end). */
+  blockStart: boolean;
+  blockEnd: boolean;
   /** Floor point under the seat, metres. Screen centre is on the x = 0, z = 0 line. */
   position: Vec3;
   /** Yaw so that local +z points at the screen centre. */
@@ -39,7 +44,7 @@ function blockName(index: number, count: number): string {
  * Builds every seat from the venue data. Row r of a tier lies on an arc of radius
  * curveRadius + r * rowSpacingZ whose apex is baseZ + r * rowSpacingZ from the screen,
  * so the row's ends bend toward the screen. Seats are spaced seatSpacingX along the arc,
- * and each aisle adds one extra spacing.
+ * and each aisle adds the tier's aisleWidth of arc.
  */
 export function layoutVenue(venue: Venue): Layout {
   const seats: Seat[] = [];
@@ -63,12 +68,13 @@ export function layoutVenue(venue: Venue): Layout {
       const apexZ = tier.baseZ + r * tier.rowSpacingZ;
       const centreZ = apexZ - radius;
       const y = tier.baseY + r * tier.rakeStepY;
-      const slots = row.seats + row.aisles.length;
+      const span = (row.seats - 1) * tier.seatSpacingX + row.aisles.length * tier.aisleWidth;
+      const variant = venue.categories[row.category].variant;
 
       for (let n = 1; n <= row.seats; n++) {
         const block = row.aisles.filter((a) => a < n).length;
-        const slot = n - 1 + block;
-        const theta = ((slot - (slots - 1) / 2) * tier.seatSpacingX) / radius;
+        const arc = (n - 1) * tier.seatSpacingX + block * tier.aisleWidth;
+        const theta = (arc - span / 2) / radius;
         const x = radius * Math.sin(theta);
         const z = centreZ + radius * Math.cos(theta);
         const section = tierSections[block];
@@ -78,6 +84,10 @@ export function layoutVenue(venue: Venue): Layout {
           row: row.label,
           number: n,
           category: row.category,
+          seatType: tier.seatType,
+          variant,
+          blockStart: n === 1 || row.aisles.includes(n - 1),
+          blockEnd: n === row.seats || row.aisles.includes(n),
           position: [x, y, z],
           rotationY: Math.atan2(-x, -z),
           sectionId: section.id,

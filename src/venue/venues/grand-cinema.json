@@ -11,11 +11,13 @@
   "categories": {
     "silver": {
       "color": "#9aa4b2",
-      "price": 250
+      "price": 250,
+      "variant": "silver"
     },
     "gold": {
       "color": "#d4a72c",
-      "price": 380
+      "price": 380,
+      "variant": "gold"
     },
     "recliner": {
       "color": "#b4473f",
@@ -32,6 +34,7 @@
       "rowSpacingZ": 1,
       "curveRadius": 20,
       "seatSpacingX": 0.55,
+      "aisleWidth": 1.2,
       "rows": [
         {
           "label": "A",
@@ -134,6 +137,8 @@
       "rowSpacingZ": 1.4,
       "curveRadius": 30,
       "seatSpacingX": 0.95,
+      "seatType": "recliner",
+      "aisleWidth": 1.2,
       "rows": [
         {
           "label": "K",
@@ -153,5 +158,10 @@
         }
       ]
     }
-  ]
+  ],
+  "hall": {
+    "width": 17.6,
+    "backZ": 20.5,
+    "height": 11
+  }
 }

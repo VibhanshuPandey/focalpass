@@ -59,6 +59,33 @@ describe("layoutVenue", () => {
     expect(dist(get("stalls-A-6"), get("stalls-A-7"))).toBeLessThan(1.1 * spacing);
   });
 
+  test("a 1.2 m aisle adds 1.2 m of arc between blocks", () => {
+    const tier = venue.tiers[0];
+    expect(tier.aisleWidth).toBe(1.2);
+    const a5 = get("stalls-A-5");
+    const a6 = get("stalls-A-6");
+    const radius = tier.curveRadius;
+    const chord = dist(a5, a6);
+    const arc = 2 * radius * Math.asin(chord / (2 * radius));
+    expect(arc).toBeCloseTo(1.2 + tier.seatSpacingX, 2);
+  });
+
+  test("seats know where their block starts and ends", () => {
+    expect(get("stalls-A-1").blockStart).toBe(true);
+    expect(get("stalls-A-6").blockStart).toBe(true);
+    expect(get("stalls-A-5").blockEnd).toBe(true);
+    expect(get("stalls-A-22").blockEnd).toBe(true);
+    expect(get("stalls-A-7").blockStart).toBe(false);
+    expect(get("stalls-A-7").blockEnd).toBe(false);
+  });
+
+  test("seats carry their seat type and variant", () => {
+    expect(get("recliners-K-1").seatType).toBe("recliner");
+    expect(get("stalls-A-1").seatType).toBe("standard");
+    expect(get("stalls-E-3").variant).toBe("gold");
+    expect(get("stalls-A-3").variant).toBe("silver");
+  });
+
   test("every seat is in exactly one section", () => {
     const counts = new Map<string, number>();
     for (const sec of sections) for (const id of sec.seatIds) counts.set(id, (counts.get(id) ?? 0) + 1);
