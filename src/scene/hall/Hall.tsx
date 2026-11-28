@@ -1,7 +1,7 @@
 /* eslint-disable react-hooks/immutability -- R3F instancing: instance buffers are rewritten in useFrame by design */
 import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
-import { Euler, FrontSide, InstancedMesh, Matrix4, Quaternion, Vector3, type BufferGeometry, type Material } from "three";
+import { Euler, FrontSide, InstancedMesh, type MeshStandardMaterial, Matrix4, Quaternion, Vector3, type BufferGeometry, type Material } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { Layout } from "@/venue/layout";
 import type { Venue } from "@/venue/schema";
@@ -11,6 +11,14 @@ import type { Kit } from "../kit/useKit";
 import { bandGeometry, flightParts, shellGeometry } from "./bandGeometry";
 
 /** instances(): placements per module (all of them, even those hidden by the cutaway). */
+const HOUSE_LIGHTS: Record<string, "cove" | "cloud"> = {
+  "SM_CoveStrip/M_CoveLight": "cove",
+  "SM_CeilingCloud/M_CloudLight": "cloud",
+};
+
+/** Emissive strength caps: the glTF exit green (strength 8) tone-maps to white; exits must read green. */
+const EMISSIVE_CAP: Record<string, number> = { M_ExitGreen: 0.7 };
+
 export type HallApi = { instances(): Record<string, number> };
 
 type Props = { kit: Kit; venue: Venue; layout: Layout; apiRef: { current: HallApi | null } };
@@ -56,7 +64,14 @@ export function Hall({ kit, venue, layout, apiRef }: Props) {
     const q = new Quaternion();
     for (const [module, list] of byModule) {
       for (const [k, part] of (kit.hall[module] ?? []).entries()) {
-        const mesh = new InstancedMesh(part.geometry, part.material, list.length);
+        // house lights dim with the lighting state; the same emissive on step lights, rails and exits is egress and stays on
+        const house = HOUSE_LIGHTS[`${module}/${part.material.name}`];
+        const cap = EMISSIVE_CAP[part.material.name];
+        const material = house || cap !== undefined ? part.material.clone() : part.material;
+        if (house) material.userData.lighting = house;
+        if (cap !== undefined && "emissiveIntensity" in material)
+          (material as MeshStandardMaterial).emissiveIntensity = Math.min((material as MeshStandardMaterial).emissiveIntensity, cap);
+        const mesh = new InstancedMesh(part.geometry, material, list.length);
         const items = list.map((p: Placement) => {
           q.setFromEuler(new Euler(p.rotationX, p.rotationY, p.rotationZ, "YXZ"));
           const matrix = new Matrix4().compose(new Vector3(...p.position), q, new Vector3(...p.scale)).multiply(part.local);

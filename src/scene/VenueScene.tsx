@@ -18,6 +18,7 @@ import { SeatInstances } from "./SeatInstances";
 import { useKit, type Kit } from "./kit/useKit";
 import { SeatField, type SeatFieldApi } from "./seats/SeatField";
 import { Hall, type HallApi } from "./hall/Hall";
+import { HallLights, type LightingApi } from "./HallLights";
 
 type Props = {
   venue: Venue;
@@ -28,7 +29,12 @@ type Props = {
   onFail?: () => void;
 };
 type SceneProps = Omit<Props, "className" | "onFail">;
-type Refs = { kitRef: { current: Kit | null }; seatApi: { current: SeatFieldApi | null }; hallApi: { current: HallApi | null } };
+type Refs = {
+  kitRef: { current: Kit | null };
+  seatApi: { current: SeatFieldApi | null };
+  hallApi: { current: HallApi | null };
+  lightApi: { current: LightingApi | null };
+};
 
 /** Kit failed to load (404, decoder error): show the phase-1 seats and room instead. */
 class KitBoundary extends Component<{ fallback: ReactNode; children: ReactNode }, { failed: boolean }> {
@@ -73,8 +79,6 @@ function VenueCanvas({ venue, layout, store, occupancy, className }: Props) {
     <div className={className} data-testid="venue-canvas" data-touch={mode === "seat" ? "look" : "scroll"}>
       <Canvas dpr={[1, 2]} camera={{ fov: 50, near: 0.05, far: 400 }} gl={{ antialias: true }}>
         <color attach="background" args={["#0b0d12"]} />
-        <ambientLight intensity={0.55} />
-        <directionalLight position={[6, 18, 22]} intensity={1.3} />
         <Scene venue={venue} layout={layout} store={store} occupancy={occupancy} />
         <DevTools />
       </Canvas>
@@ -120,6 +124,7 @@ function Scene({ venue, layout, store, occupancy }: SceneProps) {
   const kitRef = useRef<Kit | null>(null);
   const seatApi = useRef<SeatFieldApi | null>(null);
   const hallApi = useRef<HallApi | null>(null);
+  const lightApi = useRef<LightingApi | null>(null);
   const simple = (
     <>
       <Room venue={venue} />
@@ -141,6 +146,7 @@ function Scene({ venue, layout, store, occupancy }: SceneProps) {
   return (
     <>
       <Screen venue={venue} />
+      <HallLights venue={venue} store={store} apiRef={lightApi} />
       <KitBoundary fallback={simple}>
         <Suspense fallback={simple}>
           <KitVenue kitRef={kitRef}>
@@ -154,7 +160,7 @@ function Scene({ venue, layout, store, occupancy }: SceneProps) {
         </Suspense>
       </KitBoundary>
       <CameraRig pose={pose} lookAround={mode === "seat"} />
-      <TestHooks venue={venue} layout={layout} store={store} occupancy={occupancy} kitRef={kitRef} seatApi={seatApi} hallApi={hallApi} />
+      <TestHooks venue={venue} layout={layout} store={store} occupancy={occupancy} kitRef={kitRef} seatApi={seatApi} hallApi={hallApi} lightApi={lightApi} />
     </>
   );
 }
@@ -183,7 +189,7 @@ function useStableAspect(aspect: number): number {
 
 const hooksOn = process.env.NEXT_PUBLIC_TEST_HOOKS === "1" || process.env.NODE_ENV === "development";
 
-function TestHooks({ venue, layout, store, kitRef, seatApi, hallApi }: SceneProps & Refs) {
+function TestHooks({ venue, layout, store, kitRef, seatApi, hallApi, lightApi }: SceneProps & Refs) {
   const camera = useThree((s) => s.camera) as PerspectiveCamera;
   const controls = useThree((s) => s.controls) as unknown as CameraControls | null;
   const scene = useThree((s) => s.scene);
@@ -243,6 +249,13 @@ function TestHooks({ venue, layout, store, kitRef, seatApi, hallApi }: SceneProp
           hallModules: Object.keys(k.hall).length,
         };
       },
+      setLighting: (s: "preshow" | "trailers" | "film") => store.getState().setLighting(s),
+      lighting: () => lightApi.current?.state() ?? null,
+      worldScreen: (w: [number, number, number]) => {
+        const p = new Vector3(...w).project(camera);
+        const rect = gl.domElement.getBoundingClientRect();
+        return { x: rect.left + ((p.x + 1) / 2) * rect.width, y: rect.top + ((1 - p.y) / 2) * rect.height };
+      },
       renderInfo: () => ({ calls: gl.info.render.calls, triangles: gl.info.render.triangles }),
       hallInstances: () => hallApi.current?.instances() ?? null,
       instancesTotal: () => seatApi.current?.instancesTotal() ?? null,
@@ -277,6 +290,6 @@ function TestHooks({ venue, layout, store, kitRef, seatApi, hallApi }: SceneProp
     return () => {
       delete w.__focalpass;
     };
-  }, [camera, controls, scene, gl, size, store, layout, venue, kitRef, seatApi, hallApi]);
+  }, [camera, controls, scene, gl, size, store, layout, venue, kitRef, seatApi, hallApi, lightApi]);
   return null;
 }

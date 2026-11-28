@@ -24,6 +24,9 @@ export type Hooks = {
   cameraRest(): boolean;
   hallInstances(): Record<string, number> | null;
   renderInfo(): { calls: number; triangles: number };
+  setLighting(state: "preshow" | "trailers" | "film"): void;
+  lighting(): { state: string; settled: boolean };
+  worldScreen(p: Vec): { x: number; y: number };
 };
 
 declare global {

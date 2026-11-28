@@ -1,5 +1,6 @@
 import { createStore, type StoreApi } from "zustand/vanilla";
 import type { Layout } from "@/venue/layout";
+import type { LightingState } from "@/venue/lighting";
 
 export type ViewMode = "overview" | "section" | "seat";
 
@@ -9,10 +10,12 @@ export type ViewState = {
   seatId?: string;
   /** Recline of the selected seat, 0 upright .. 1 fully reclined (recliners only). */
   recline: number;
+  lighting: LightingState;
   selectSection(id: string): void;
   selectSeat(id: string): void;
   back(): void;
   setRecline(t: number): void;
+  setLighting(state: LightingState): void;
 };
 
 export type ViewStore = StoreApi<ViewState>;
@@ -23,6 +26,7 @@ export function createViewStore(layout: Layout): ViewStore {
   return createStore<ViewState>()((set, get) => ({
     mode: "overview",
     recline: 0,
+    lighting: "preshow",
     selectSection(id) {
       if (!sections.has(id)) return;
       set({ mode: "section", sectionId: id, seatId: undefined, recline: 0 });
@@ -36,6 +40,9 @@ export function createViewStore(layout: Layout): ViewStore {
       const { mode } = get();
       if (mode === "seat") set({ mode: "section", seatId: undefined, recline: 0 });
       else if (mode === "section") set({ mode: "overview", sectionId: undefined, recline: 0 });
+    },
+    setLighting(lighting) {
+      set({ lighting });
     },
     setRecline(t) {
       set({ recline: Math.min(1, Math.max(0, t)) });
