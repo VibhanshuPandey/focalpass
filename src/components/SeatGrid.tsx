@@ -5,16 +5,26 @@ import { useStore } from "zustand";
 import type { Layout, Seat } from "@/venue/layout";
 import type { Venue } from "@/venue/schema";
 import type { ViewStore } from "@/state/view";
+import type { Occupancy } from "@/state/occupancy";
 
 const titleCase = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
-type Props = { venue: Venue; layout: Layout; store: ViewStore; onPick(seat: Seat): void; className?: string };
+type Props = {
+  venue: Venue;
+  layout: Layout;
+  store: ViewStore;
+  occupancy: Occupancy;
+  onPick(seat: Seat): void;
+  className?: string;
+};
+
+const SOLD = "#16181d";
 
 /**
  * 2D seat map, one section at a time (Hick's law), laid out like the flat grids people already know
  * from ticket apps (Jakob's law). Every seat is a 44 px button (Fitts's law).
  */
-export function SeatGrid({ venue, layout, store, onPick, className }: Props) {
+export function SeatGrid({ venue, layout, store, occupancy, onPick, className }: Props) {
   const selectedSection = useStore(store, (s) => s.sectionId);
   const seatId = useStore(store, (s) => s.seatId);
   const [tab, setTab] = useState(selectedSection ?? layout.sections[0]?.id);
@@ -58,15 +68,21 @@ export function SeatGrid({ venue, layout, store, onPick, className }: Props) {
               {seats.map((s) => {
                 const cat = venue.categories[s.category];
                 const selected = s.id === seatId;
+                const status = occupancy.seats[s.id] ?? "available";
+                const sold = status === "sold";
+                // Sold seats stay tappable: opening one previews its view, it does not book it.
                 return (
                   <button
                     key={s.id}
                     type="button"
-                    aria-label={`${titleCase(s.category)} Row ${s.row} Seat ${s.number}`}
+                    data-status={status}
+                    aria-label={`${titleCase(s.category)} Row ${s.row} Seat ${s.number}${sold ? ", sold" : ""}`}
                     aria-pressed={selected}
                     onClick={() => onPick(s)}
-                    style={{ backgroundColor: selected ? "#ffffff" : cat?.color }}
-                    className="flex size-11 items-center justify-center rounded-md text-xs font-semibold text-[#0b0d12] shadow-sm ring-white transition hover:ring-2 focus-visible:ring-2 focus-visible:outline-none"
+                    style={{ backgroundColor: selected ? "#ffffff" : sold ? SOLD : cat?.color }}
+                    className={`flex size-11 items-center justify-center rounded-md text-xs font-semibold shadow-sm ring-white transition hover:ring-2 focus-visible:ring-2 focus-visible:outline-none ${
+                      sold && !selected ? "text-white/35 ring-1 ring-white/10" : "text-[#0b0d12]"
+                    }`}
                   >
                     {s.number}
                   </button>

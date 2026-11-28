@@ -2,20 +2,32 @@
 
 import { Component, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Canvas, useThree } from "@react-three/fiber";
-import { InstancedMesh, PerspectiveCamera, Vector3 } from "three";
+import { InstancedMesh, Matrix4, PerspectiveCamera, Quaternion, Vector3 } from "three";
+import type { CameraControls } from "@react-three/drei";
 import { useStore } from "zustand";
 import type { Layout, Seat } from "@/venue/layout";
 import type { Venue } from "@/venue/schema";
 import { overviewPose, seatPose, sectionPose, type CameraPose } from "@/venue/camera";
 import type { ViewStore } from "@/state/view";
+import type { Occupancy } from "@/state/occupancy";
 import { CameraRig } from "./CameraRig";
 import { DevTools } from "./DevTools";
 import { Room } from "./Room";
 import { Screen } from "./Screen";
 import { SeatInstances } from "./SeatInstances";
 import { useKit, type Kit } from "./kit/useKit";
+import { SeatField, type SeatFieldApi } from "./seats/SeatField";
 
-type Props = { venue: Venue; layout: Layout; store: ViewStore; className?: string; onFail?: () => void };
+type Props = {
+  venue: Venue;
+  layout: Layout;
+  store: ViewStore;
+  occupancy: Occupancy;
+  className?: string;
+  onFail?: () => void;
+};
+type SceneProps = Omit<Props, "className" | "onFail">;
+type Refs = { kitRef: { current: Kit | null }; seatApi: { current: SeatFieldApi | null } };
 
 /** Kit failed to load (404, decoder error): show the phase-1 seats and room instead. */
 class KitBoundary extends Component<{ fallback: ReactNode; children: ReactNode }, { failed: boolean }> {
@@ -53,7 +65,7 @@ export function VenueScene(props: Props) {
   );
 }
 
-function VenueCanvas({ venue, layout, store, className }: Props) {
+function VenueCanvas({ venue, layout, store, occupancy, className }: Props) {
   const mode = useStore(store, (s) => s.mode);
   return (
     // data-touch drives touch-action in globals.css: one-finger swipes scroll the page except in seat view.
@@ -62,15 +74,16 @@ function VenueCanvas({ venue, layout, store, className }: Props) {
         <color attach="background" args={["#0b0d12"]} />
         <ambientLight intensity={0.55} />
         <directionalLight position={[6, 18, 22]} intensity={1.3} />
-        <Scene venue={venue} layout={layout} store={store} />
+        <Scene venue={venue} layout={layout} store={store} occupancy={occupancy} />
         <DevTools />
       </Canvas>
     </div>
   );
 }
 
-function Scene({ venue, layout, store }: Omit<Props, "className" | "onFail">) {
+function Scene({ venue, layout, store, occupancy }: SceneProps) {
   const mode = useStore(store, (s) => s.mode);
+  const recline = useStore(store, (s) => s.recline);
   const sectionId = useStore(store, (s) => s.sectionId);
   const seatId = useStore(store, (s) => s.seatId);
   const size = useThree((s) => s.size);
@@ -85,8 +98,8 @@ function Scene({ venue, layout, store }: Omit<Props, "className" | "onFail">) {
   // Seat view does not depend on the screen shape, so a resize never turns your head back.
   const seatView = useMemo(() => {
     const seat = mode === "seat" && seatId ? layout.seats.find((s) => s.id === seatId) : undefined;
-    return seat ? seatPose(seat, venue) : undefined;
-  }, [mode, seatId, layout, venue]);
+    return seat ? seatPose(seat, venue, recline) : undefined;
+  }, [mode, seatId, layout, venue, recline]);
 
   const framed: CameraPose = useMemo(() => {
     if (mode !== "overview" && sectionId) {
@@ -104,6 +117,7 @@ function Scene({ venue, layout, store }: Omit<Props, "className" | "onFail">) {
   };
 
   const kitRef = useRef<Kit | null>(null);
+  const seatApi = useRef<SeatFieldApi | null>(null);
   const simple = (
     <>
       <Room venue={venue} />
@@ -127,17 +141,24 @@ function Scene({ venue, layout, store }: Omit<Props, "className" | "onFail">) {
       <Screen venue={venue} />
       <KitBoundary fallback={simple}>
         <Suspense fallback={simple}>
-          <KitVenue kitRef={kitRef}>{simple}</KitVenue>
+          <KitVenue kitRef={kitRef}>
+            {(kit) => (
+              <>
+                <Room venue={venue} />
+                <SeatField kit={kit} layout={layout} store={store} occupancy={occupancy} onPick={onPick} apiRef={seatApi} />
+              </>
+            )}
+          </KitVenue>
         </Suspense>
       </KitBoundary>
       <CameraRig pose={pose} lookAround={mode === "seat"} />
-      <TestHooks venue={venue} layout={layout} store={store} kitRef={kitRef} />
+      <TestHooks venue={venue} layout={layout} store={store} occupancy={occupancy} kitRef={kitRef} seatApi={seatApi} />
     </>
   );
 }
 
 /** Renders once the kit has loaded (suspends until then). */
-function KitVenue({ kitRef, children }: { kitRef: { current: Kit | null }; children: ReactNode }) {
+function KitVenue({ kitRef, children }: { kitRef: { current: Kit | null }; children: (kit: Kit) => ReactNode }) {
   const kit = useKit();
   useEffect(() => {
     kitRef.current = kit;
@@ -145,7 +166,7 @@ function KitVenue({ kitRef, children }: { kitRef: { current: Kit | null }; child
       kitRef.current = null;
     };
   }, [kit, kitRef]);
-  return <>{children}</>;
+  return <>{children(kit)}</>;
 }
 
 /**
@@ -160,8 +181,9 @@ function useStableAspect(aspect: number): number {
 
 const hooksOn = process.env.NEXT_PUBLIC_TEST_HOOKS === "1" || process.env.NODE_ENV === "development";
 
-function TestHooks({ venue, layout, store, kitRef }: Omit<Props, "className" | "onFail"> & { kitRef: { current: Kit | null } }) {
+function TestHooks({ venue, layout, store, kitRef, seatApi }: SceneProps & Refs) {
   const camera = useThree((s) => s.camera) as PerspectiveCamera;
+  const controls = useThree((s) => s.controls) as unknown as CameraControls | null;
   const scene = useThree((s) => s.scene);
   const gl = useThree((s) => s.gl);
   const size = useThree((s) => s.size);
@@ -188,13 +210,19 @@ function TestHooks({ venue, layout, store, kitRef }: Omit<Props, "className" | "
       seatPose: (id: string) => {
         const seat = layout.seats.find((s) => s.id === id);
         if (!seat) throw new Error("unknown seat " + id);
-        const p = seatPose(seat, venue);
+        const st = store.getState();
+        const p = seatPose(seat, venue, st.mode === "seat" && st.seatId === id ? st.recline : 0);
         return { position: p.position, direction: dirOf(p), fov: p.fov };
       },
-      seatScreen: (id: string) => {
+      seatScreen: (id: string, local: [number, number, number] = [0, 0.45, 0]) => {
         const seat = layout.seats.find((s) => s.id === id);
         if (!seat) throw new Error("unknown seat " + id);
-        const p = new Vector3(seat.position[0], seat.position[1] + 0.45, seat.position[2]).project(camera);
+        const m = new Matrix4().compose(
+          new Vector3(...seat.position),
+          new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), seat.rotationY),
+          new Vector3(1, 1, 1),
+        );
+        const p = new Vector3(...local).applyMatrix4(m).project(camera);
         const rect = gl.domElement.getBoundingClientRect();
         return { x: rect.left + ((p.x + 1) / 2) * rect.width, y: rect.top + ((1 - p.y) / 2) * rect.height };
       },
@@ -213,6 +241,27 @@ function TestHooks({ venue, layout, store, kitRef }: Omit<Props, "className" | "
           hallModules: Object.keys(k.hall).length,
         };
       },
+      instancesTotal: () => seatApi.current?.instancesTotal() ?? null,
+      heroInstances: () => seatApi.current?.heroInstances() ?? null,
+      seatStatus: (id: string) => seatApi.current?.statusOf(id) ?? null,
+      backDeg: (id: string) => seatApi.current?.backDeg(id) ?? null,
+      hitAt: (x: number, y: number) => seatApi.current?.hitAt(x, y) ?? null,
+      partScreen: (id: string, part: string) => seatApi.current?.partScreen(id, new RegExp(part)) ?? null,
+      setRecline: (t: number) => store.getState().setRecline(t),
+      /** true when the camera has reached camera-controls' end pose (a stalled frame is not "at rest") */
+      cameraRest: () => {
+        if (!controls) return true;
+        const end = controls.getPosition(new Vector3(), true);
+        return end.distanceTo(camera.position) < 1e-3;
+      },
+      lookAtSeatFront: (id: string) => {
+        const seat = layout.seats.find((s) => s.id === id);
+        if (!seat || !controls) throw new Error("unknown seat or no controls " + id);
+        const [x, y, z] = seat.position;
+        const fx = Math.sin(seat.rotationY);
+        const fz = Math.cos(seat.rotationY);
+        void controls.setLookAt(x + fx * 2.2, y + 0.9, z + fz * 2.2, x + fx * 0.4, y + 0.3, z + fz * 0.4, false);
+      },
       seatMeshes: () => {
         let n = 0;
         scene.traverse((o) => {
@@ -224,6 +273,6 @@ function TestHooks({ venue, layout, store, kitRef }: Omit<Props, "className" | "
     return () => {
       delete w.__focalpass;
     };
-  }, [camera, scene, gl, size, store, layout, venue, kitRef]);
+  }, [camera, controls, scene, gl, size, store, layout, venue, kitRef, seatApi]);
   return null;
 }

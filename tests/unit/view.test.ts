@@ -57,6 +57,27 @@ describe("view store", () => {
     expect(s().mode).toBe("overview");
   });
 
+  test("recline starts upright and is clamped to 0..1", () => {
+    expect(s().recline).toBe(0);
+    s().selectSeat("recliners-K-4");
+    s().setRecline(1);
+    expect(s().recline).toBe(1);
+    s().setRecline(3);
+    expect(s().recline).toBe(1);
+    s().setRecline(-1);
+    expect(s().recline).toBe(0);
+  });
+
+  test("changing or leaving the seat puts the recline back upright", () => {
+    s().selectSeat("recliners-K-4");
+    s().setRecline(1);
+    s().selectSeat("recliners-K-5");
+    expect(s().recline).toBe(0);
+    s().setRecline(1);
+    s().back();
+    expect(s().recline).toBe(0);
+  });
+
   test("unknown ids are ignored", () => {
     s().selectSeat("nope-Z-99");
     s().selectSection("nope");

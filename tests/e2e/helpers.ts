@@ -10,9 +10,18 @@ export type Hooks = {
   camera(): { position: Vec; direction: Vec; fov: number };
   seatPose(id: string): { position: Vec; direction: Vec; fov: number };
   seatMeshes(): number;
-  seatScreen(id: string): { x: number; y: number };
+  seatScreen(id: string, local?: Vec): { x: number; y: number };
   sectionPose(id: string): { position: Vec; direction: Vec; fov: number };
   kit(): { standard: number; recliner: number; hallModules: number } | null;
+  instancesTotal(): number | null;
+  heroInstances(): number | null;
+  seatStatus(id: string): "available" | "sold" | null;
+  setRecline(t: number): void;
+  backDeg(id: string): number | null;
+  hitAt(x: number, y: number): { seatId: string; part: string } | null;
+  lookAtSeatFront(id: string): void;
+  partScreen(id: string, part: string): { x: number; y: number } | null;
+  cameraRest(): boolean;
 };
 
 declare global {
@@ -42,8 +51,12 @@ export async function cameraGap(page: Page, seatId: string): Promise<{ pos: numb
   }, seatId);
 }
 
-/** Waits until the camera has stopped moving (two reads 250 ms apart within 1 mm). */
+/**
+ * Waits until the camera has reached camera-controls' end pose and stopped moving (two reads 250 ms
+ * apart within 1 mm). The end-pose check stops one long frame from looking like "settled".
+ */
 export async function cameraSettled(page: Page): Promise<void> {
+  await expect.poll(() => page.evaluate(() => window.__focalpass!.cameraRest()), { timeout: 40_000, intervals: [200] }).toBe(true);
   const read = () => page.evaluate(() => window.__focalpass!.camera().position);
   await expect
     .poll(

@@ -28,6 +28,20 @@ describe("camera poses", () => {
     expect(pose.fov).toBe(70);
   });
 
+  test("a recliner's eye is 1.12 m up upright, and 0.95 m up and 0.30 m back when reclined", () => {
+    const seat = layout.seats.find((s) => s.id === "recliners-K-4")!;
+    const up = seatPose(seat, venue);
+    expect(up.position[1]).toBeCloseTo(seat.position[1] + 1.12, 6);
+    expect(up.position[0]).toBeCloseTo(seat.position[0], 6);
+    const lay = seatPose(seat, venue, 1);
+    expect(lay.position[1]).toBeCloseTo(seat.position[1] + 0.95, 6);
+    // 0.30 m further from the screen, along the seat's facing
+    const back = Math.hypot(lay.position[0] - seat.position[0], lay.position[2] - seat.position[2]);
+    expect(back).toBeCloseTo(0.3, 6);
+    expect(Math.hypot(lay.position[0], lay.position[2])).toBeGreaterThan(Math.hypot(seat.position[0], seat.position[2]));
+    expect(lay.target).toEqual(screenCenter(venue));
+  });
+
   for (const aspect of [16 / 9, 390 / 664, 360 / 640]) {
     test(`overviewPose shows every seat and the screen at aspect ${aspect.toFixed(2)}`, () => {
       const f = frustumOf(overviewPose(venue, layout, aspect), aspect);

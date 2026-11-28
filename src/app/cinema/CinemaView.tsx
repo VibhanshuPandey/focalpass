@@ -5,6 +5,7 @@ import cinemaData from "@/venue/venues/grand-cinema.json";
 import { parseVenue } from "@/venue/schema";
 import { layoutVenue, type Seat } from "@/venue/layout";
 import { createViewStore } from "@/state/view";
+import { demoOccupancy } from "@/state/occupancy";
 import { hasWebGL } from "@/lib/webgl";
 import { VenueScene } from "@/scene/VenueScene";
 import { ViewBar } from "@/components/ViewBar";
@@ -14,6 +15,7 @@ import { PriceLegend } from "@/components/PriceLegend";
 
 const venue = parseVenue(cinemaData);
 const layout = layoutVenue(venue);
+const occupancy = demoOccupancy(layout);
 const noop = () => () => {};
 
 export function CinemaView() {
@@ -38,6 +40,7 @@ export function CinemaView() {
             venue={venue}
             layout={layout}
             store={store}
+            occupancy={occupancy}
             className={display === "3d" ? "absolute inset-0" : "hidden"}
             onFail={() => setSceneFailed(true)}
           />
@@ -47,6 +50,7 @@ export function CinemaView() {
             venue={venue}
             layout={layout}
             store={store}
+            occupancy={occupancy}
             onPick={pickFromGrid}
             className="absolute inset-0 overflow-y-auto pt-20"
           />

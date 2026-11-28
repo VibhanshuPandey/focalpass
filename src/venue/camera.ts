@@ -1,9 +1,11 @@
 import type { Venue } from "./schema";
 import type { Layout, Seat, Section, Vec3 } from "./layout";
+import { eyeOffset } from "./seatTypes";
 
 export type CameraPose = { position: Vec3; target: Vec3; fov: number };
 
-export const EYE_HEIGHT = 1.15;
+/** Standard seat eye height, from the kit manifest. */
+export const EYE_HEIGHT = eyeOffset("standard", 0).up;
 export const SEAT_FOV = 70;
 export const OVERVIEW_FOV = 50;
 
@@ -11,9 +13,16 @@ export function screenCenter(venue: Venue): Vec3 {
   return [0, venue.screen.elevation + venue.screen.height / 2, 0];
 }
 
-export function seatPose(seat: Seat, venue: Venue): CameraPose {
+/** Eye point of a seat at recline t: up from the floor point, and "back" away from the screen along the seat's facing. */
+export function eyePoint(seat: Seat, recline = 0): Vec3 {
+  const e = eyeOffset(seat.seatType, recline);
   const [x, y, z] = seat.position;
-  return { position: [x, y + EYE_HEIGHT, z], target: screenCenter(venue), fov: SEAT_FOV };
+  return [x - e.back * Math.sin(seat.rotationY), y + e.up, z - e.back * Math.cos(seat.rotationY)];
+}
+
+/** Seat view: eye point (recline-aware), looking at the screen centre. */
+export function seatPose(seat: Seat, venue: Venue, recline = 0): CameraPose {
+  return { position: eyePoint(seat, recline), target: screenCenter(venue), fov: SEAT_FOV };
 }
 
 type Sphere = { center: Vec3; radius: number };

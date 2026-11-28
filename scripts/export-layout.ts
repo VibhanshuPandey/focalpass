@@ -9,15 +9,9 @@ import cinema from "../src/venue/venues/grand-cinema.json";
 import { parseVenue } from "../src/venue/schema";
 import { layoutVenue, type Seat, type Vec3 } from "../src/venue/layout";
 import { layoutHall } from "../src/venue/hall";
-import { eyeOffset } from "../src/venue/seatTypes";
+import { eyePoint } from "../src/venue/camera";
 
-function eyeAt(seat: Seat, recline: number): Vec3 {
-  const e = eyeOffset(seat.seatType, recline);
-  // seat local +z faces the screen, so "back" is local -z
-  const sx = Math.sin(seat.rotationY);
-  const cz = Math.cos(seat.rotationY);
-  return [seat.position[0] - e.back * sx, seat.position[1] + e.up, seat.position[2] - e.back * cz];
-}
+const eyeAt = (seat: Seat, recline: number): Vec3 => eyePoint(seat, recline);
 
 const venue = parseVenue(cinema);
 const layout = layoutVenue(venue);
