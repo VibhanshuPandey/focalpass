@@ -11,10 +11,12 @@ test.beforeEach(({}, info) => {
 
 const layout = layoutVenue(parseVenue(cinema));
 const occupancy = demoOccupancy(layout);
+/** seats drawn from the kit: wheelchair spaces have no seat */
+const DRAWN = layout.seats.filter((s) => s.access !== "wheelchair").length;
 
 async function openKit(page: Page) {
   await openCinema(page);
-  await expect.poll(() => page.evaluate(() => window.__focalpass!.instancesTotal()), { timeout: 30_000 }).toBe(240);
+  await expect.poll(() => page.evaluate(() => window.__focalpass!.instancesTotal()), { timeout: 30_000 }).toBe(DRAWN);
 }
 
 test("overview draws every seat once from the kit, with no hero seats", async ({ page }) => {
@@ -32,14 +34,14 @@ test("rapid seat changes never drop or double a seat", async ({ page }) => {
   await openKit(page);
   await page.evaluate(() => {
     const h = window.__focalpass!;
-    for (const id of ["stalls-A-1", "recliners-K-4", "stalls-F-9", "stalls-A-1"]) h.selectSeat(id);
+    for (const id of ["stalls-A-3", "recliners-K-4", "stalls-F-9", "stalls-A-3"]) h.selectSeat(id);
   });
   for (let i = 0; i < 12; i++) {
-    expect(await page.evaluate(() => window.__focalpass!.instancesTotal())).toBe(240);
+    expect(await page.evaluate(() => window.__focalpass!.instancesTotal())).toBe(DRAWN);
     await page.waitForTimeout(120);
   }
   await cameraSettled(page);
-  expect(await page.evaluate(() => window.__focalpass!.instancesTotal())).toBe(240);
+  expect(await page.evaluate(() => window.__focalpass!.instancesTotal())).toBe(DRAWN);
   expect(await page.evaluate(() => window.__focalpass!.heroInstances())).toBe(4);
 });
 
@@ -81,7 +83,7 @@ test("a sold seat can be previewed and shows as sold in 3D and in the grid", asy
 });
 
 test("an available seat in seat view glows the selected accent", async ({ page }) => {
-  const free = layout.seats.find((s) => s.tierId === "stalls" && occupancy.seats[s.id] === "available")!;
+  const free = layout.seats.find((s) => s.tierId === "stalls" && s.access !== "wheelchair" && occupancy.seats[s.id] === "available")!;
   await openKit(page);
   await page.evaluate((id) => window.__focalpass!.selectSeat(id), free.id);
   await expect.poll(() => page.evaluate((id) => window.__focalpass!.seatStatus(id), free.id)).toBe("selected");

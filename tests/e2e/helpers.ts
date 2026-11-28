@@ -34,6 +34,7 @@ export type Hooks = {
   setAudience(on: boolean): void;
   audienceInstances(): { placed: number; drawn: number } | null;
   nearestSilhouette(): number | null;
+  markers(): { wheelchair: number; companion: number } | null;
 };
 
 declare global {

@@ -4,6 +4,7 @@ import { useStore } from "zustand";
 import type { Layout } from "@/venue/layout";
 import type { Venue } from "@/venue/schema";
 import type { ViewStore } from "@/state/view";
+import { accessNotes } from "./seatLabel";
 
 const titleCase = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
@@ -29,7 +30,8 @@ export function ViewBar({ venue, layout, store, in3d }: Props) {
     const cat = venue.categories[seat.category];
     title = `${titleCase(seat.category)} · Row ${seat.row} · Seat ${seat.number}`;
     const price = cat ? `₹${cat.price}` : "";
-    hint = in3d ? [price, "drag to look around"].filter(Boolean).join(" · ") : price;
+    const notes = accessNotes(seat);
+    hint = (in3d ? [price, ...notes, "drag to look around"] : [price, ...notes]).filter(Boolean).join(" · ");
   }
 
   return (

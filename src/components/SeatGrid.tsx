@@ -6,6 +6,8 @@ import type { Layout, Seat } from "@/venue/layout";
 import type { Venue } from "@/venue/schema";
 import type { ViewStore } from "@/state/view";
 import type { Occupancy } from "@/state/occupancy";
+import { ACCESS_BLUE } from "@/scene/AccessMarkers";
+import { accessNotes } from "./seatLabel";
 
 const titleCase = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
@@ -70,21 +72,32 @@ export function SeatGrid({ venue, layout, store, occupancy, onPick, className }:
                 const selected = s.id === seatId;
                 const status = occupancy.seats[s.id] ?? "available";
                 const sold = status === "sold";
+                const notes = accessNotes(s).map((n) => n.toLowerCase());
+                const wheelchair = s.access === "wheelchair";
+                // aisle side shown as an inner edge; access seats get the access blue outline
+                const edges = [
+                  s.blockStart && s.aisle ? "inset 3px 0 0 rgba(255,255,255,0.55)" : "",
+                  s.blockEnd && s.aisle ? "inset -3px 0 0 rgba(255,255,255,0.55)" : "",
+                  s.access ? `0 0 0 2px ${ACCESS_BLUE}` : "",
+                ].filter(Boolean);
                 // Sold seats stay tappable: opening one previews its view, it does not book it.
                 return (
                   <button
                     key={s.id}
                     type="button"
                     data-status={status}
-                    aria-label={`${titleCase(s.category)} Row ${s.row} Seat ${s.number}${sold ? ", sold" : ""}`}
+                    aria-label={`${titleCase(s.category)} Row ${s.row} Seat ${s.number}${notes.length ? ", " + notes.join(", ") : ""}${sold ? ", sold" : ""}`}
                     aria-pressed={selected}
                     onClick={() => onPick(s)}
-                    style={{ backgroundColor: selected ? "#ffffff" : sold ? SOLD : cat?.color }}
+                    style={{
+                      backgroundColor: selected ? "#ffffff" : wheelchair ? ACCESS_BLUE : sold ? SOLD : cat?.color,
+                      boxShadow: edges.join(", ") || undefined,
+                    }}
                     className={`flex size-11 items-center justify-center rounded-md text-xs font-semibold shadow-sm ring-white transition hover:ring-2 focus-visible:ring-2 focus-visible:outline-none ${
                       sold && !selected ? "text-white/35 ring-1 ring-white/10" : "text-[#0b0d12]"
                     }`}
                   >
-                    {s.number}
+                    {wheelchair ? <span aria-hidden className="text-base text-white">♿</span> : s.number}
                   </button>
                 );
               })}

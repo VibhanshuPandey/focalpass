@@ -24,7 +24,7 @@ async function openReady(page: Page) {
   await page.goto("/cinema");
   await page.waitForFunction(() => window.__focalpass?.ready === true, null, { timeout: 30_000 });
   await expect.poll(() => page.evaluate(() => window.__focalpass!.hallInstances()), { timeout: 30_000 }).not.toBeNull();
-  await expect.poll(() => page.evaluate(() => window.__focalpass!.instancesTotal()), { timeout: 30_000 }).toBe(seats.length);
+  await expect.poll(() => page.evaluate(() => window.__focalpass!.instancesTotal()), { timeout: 30_000 }).toBe(seats.filter((s) => s.access !== "wheelchair").length);
 }
 
 /** Render info of a frame drawn after the scene has settled. */

@@ -21,6 +21,7 @@ import { Hall, type HallApi } from "./hall/Hall";
 import { HallLights, type LightingApi } from "./HallLights";
 import type { ScreenApi } from "./Screen";
 import { Audience, type AudienceApi } from "./audience/Audience";
+import { AccessMarkers, type MarkersApi } from "./AccessMarkers";
 
 type Props = {
   venue: Venue;
@@ -38,6 +39,7 @@ type Refs = {
   lightApi: { current: LightingApi | null };
   screenApi: { current: ScreenApi | null };
   audienceApi: { current: AudienceApi | null };
+  markersApi: { current: MarkersApi | null };
 };
 
 /** Kit failed to load (404, decoder error): show the phase-1 seats and room instead. */
@@ -146,6 +148,7 @@ function Scene({ venue, layout, store, occupancy }: SceneProps) {
   const lightApi = useRef<LightingApi | null>(null);
   const screenApi = useRef<ScreenApi | null>(null);
   const audienceApi = useRef<AudienceApi | null>(null);
+  const markersApi = useRef<MarkersApi | null>(null);
   const simple = (
     <>
       <Room venue={venue} />
@@ -174,6 +177,7 @@ function Scene({ venue, layout, store, occupancy }: SceneProps) {
             {(kit) => (
               <>
                 <Hall kit={kit} venue={venue} layout={layout} store={store} apiRef={hallApi} />
+                <AccessMarkers layout={layout} onPick={onPick} apiRef={markersApi} />
                 <Audience layout={layout} occupancy={occupancy} store={store} apiRef={audienceApi} />
                 <SeatField kit={kit} layout={layout} store={store} occupancy={occupancy} onPick={onPick} apiRef={seatApi} />
               </>
@@ -182,7 +186,7 @@ function Scene({ venue, layout, store, occupancy }: SceneProps) {
         </Suspense>
       </KitBoundary>
       <CameraRig pose={pose} lookAround={mode === "seat"} />
-      <TestHooks venue={venue} layout={layout} store={store} occupancy={occupancy} kitRef={kitRef} seatApi={seatApi} hallApi={hallApi} lightApi={lightApi} screenApi={screenApi} audienceApi={audienceApi} />
+      <TestHooks venue={venue} layout={layout} store={store} occupancy={occupancy} kitRef={kitRef} seatApi={seatApi} hallApi={hallApi} lightApi={lightApi} screenApi={screenApi} audienceApi={audienceApi} markersApi={markersApi} />
     </>
   );
 }
@@ -211,7 +215,7 @@ function useStableAspect(aspect: number): number {
 
 const hooksOn = process.env.NEXT_PUBLIC_TEST_HOOKS === "1" || process.env.NODE_ENV === "development";
 
-function TestHooks({ venue, layout, store, kitRef, seatApi, hallApi, lightApi, screenApi, audienceApi }: SceneProps & Refs) {
+function TestHooks({ venue, layout, store, kitRef, seatApi, hallApi, lightApi, screenApi, audienceApi, markersApi }: SceneProps & Refs) {
   const camera = useThree((s) => s.camera) as PerspectiveCamera;
   const controls = useThree((s) => s.controls) as unknown as CameraControls | null;
   const scene = useThree((s) => s.scene);
@@ -275,6 +279,7 @@ function TestHooks({ venue, layout, store, kitRef, seatApi, hallApi, lightApi, s
       setFormat: (f: "scope" | "flat") => store.getState().setFormat(f),
       format: () => screenApi.current?.format() ?? null,
       curtainTravel: () => hallApi.current?.curtainTravel() ?? null,
+      markers: () => markersApi.current?.counts() ?? null,
       setAudience: (on: boolean) => store.getState().setAudience(on),
       audienceInstances: () => audienceApi.current?.instances() ?? null,
       nearestSilhouette: () => audienceApi.current?.nearest(camera.position) ?? null,
@@ -327,6 +332,6 @@ function TestHooks({ venue, layout, store, kitRef, seatApi, hallApi, lightApi, s
     return () => {
       delete w.__focalpass;
     };
-  }, [camera, controls, scene, gl, size, store, layout, venue, kitRef, seatApi, hallApi, lightApi, screenApi, audienceApi]);
+  }, [camera, controls, scene, gl, size, store, layout, venue, kitRef, seatApi, hallApi, lightApi, screenApi, audienceApi, markersApi]);
   return null;
 }

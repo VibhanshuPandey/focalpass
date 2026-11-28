@@ -225,6 +225,7 @@ export function SeatField({ kit, layout, store, occupancy, onPick, apiRef }: Pro
       seats.forEach((s, gi) => {
         if (s.tierId !== r.tierId || st.lods[gi] !== r.level) return;
         if (r.rowEndOnly && !s.blockEnd) return;
+        if (s.access === "wheelchair") return; // a wheelchair space has no seat
         const slot = n++;
         r.seatOf[slot] = gi;
         r.slotOf[gi] = slot;
