@@ -12,6 +12,8 @@ import { ViewBar } from "@/components/ViewBar";
 import { SeatGrid } from "@/components/SeatGrid";
 import { ModeToggle, type Display } from "@/components/ModeToggle";
 import { PriceLegend } from "@/components/PriceLegend";
+import { SeatDock } from "@/components/SeatDock";
+import { useStore } from "zustand";
 
 const venue = parseVenue(cinemaData);
 const layout = layoutVenue(venue);
@@ -25,6 +27,8 @@ export function CinemaView() {
   const [sceneFailed, setSceneFailed] = useState(false);
   const webgl = canWebGL && !sceneFailed;
   const showGrid = !webgl || display === "grid";
+  const mode = useStore(store, (s) => s.mode);
+  const showDock = webgl && display === "3d" && mode === "seat";
 
   const pickFromGrid = (seat: Seat) => {
     store.getState().selectSeat(seat.id);
@@ -57,7 +61,8 @@ export function CinemaView() {
         )}
         <ViewBar venue={venue} layout={layout} store={store} in3d={webgl && display === "3d"} />
         {webgl ? (
-          <div className="pointer-events-none absolute inset-x-0 bottom-4 z-10 flex justify-center">
+          <div className="pointer-events-none absolute inset-x-0 bottom-4 z-10 flex flex-col items-center gap-2">
+            {showDock && <SeatDock layout={layout} store={store} />}
             <ModeToggle value={display} onChange={setDisplay} />
           </div>
         ) : (
