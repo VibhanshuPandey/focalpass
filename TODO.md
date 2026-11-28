@@ -19,7 +19,9 @@ Venue changes (spec line 105 allows them): hall width 17.6 -> 19.2 m (wider aisl
 Test infra: e2e now uses the GPU by default (`E2E_SWIFTSHADER=1` for the old software path).
 Not done in plan 2 (plan 3): visitor buttons for recline / lighting / Scope-Flat, picture on the screen, moviegoers, seat inspector + scores, accessibility markings. `art/kit/vignette.py` still has the old aisles/rake (Blender review hall only).
 
-**Next:** owner looks at it (`pnpm dev` -> http://localhost:3100/cinema), Codex review, then plan 3.
+Final review 2026-11-28: fresh Opus reviewer + agy (Codex hit its usage limit until 2026-12-03). Fixed: sold-seat preview keeps its dark glow, look-around budget sweep (max 130k tris / 53 calls), step lights and cross-aisle rail now follow their row arcs. 7 minors deferred (listed in the ledger).
+
+**Next:** owner looks at it (`pnpm dev` -> http://localhost:3100/cinema), then plan 3. Branch `phase1-cinema`, not pushed.
 
 
 ## Plan 1 progress (2026-11-27, native run)
