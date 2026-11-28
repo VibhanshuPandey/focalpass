@@ -1,6 +1,6 @@
 "use client";
 
-import { Component, useEffect, useMemo, useState, type ReactNode } from "react";
+import { Component, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Canvas, useThree } from "@react-three/fiber";
 import { InstancedMesh, PerspectiveCamera, Vector3 } from "three";
 import { useStore } from "zustand";
@@ -13,8 +13,23 @@ import { DevTools } from "./DevTools";
 import { Room } from "./Room";
 import { Screen } from "./Screen";
 import { SeatInstances } from "./SeatInstances";
+import { useKit, type Kit } from "./kit/useKit";
 
 type Props = { venue: Venue; layout: Layout; store: ViewStore; className?: string; onFail?: () => void };
+
+/** Kit failed to load (404, decoder error): show the phase-1 seats and room instead. */
+class KitBoundary extends Component<{ fallback: ReactNode; children: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  componentDidCatch(e: unknown) {
+    console.warn("FocalPass: kit failed to load, using the simple seats", e);
+  }
+  render() {
+    return this.state.failed ? this.props.fallback : this.props.children;
+  }
+}
 
 /** Catches renderer failures (no context, lost driver) so the page can fall back to the 2D grid. */
 class SceneBoundary extends Component<{ onFail?: () => void; children: ReactNode }, { failed: boolean }> {
@@ -88,9 +103,9 @@ function Scene({ venue, layout, store }: Omit<Props, "className" | "onFail">) {
     else st.selectSeat(seat.id);
   };
 
-  return (
+  const kitRef = useRef<Kit | null>(null);
+  const simple = (
     <>
-      <Screen venue={venue} />
       <Room venue={venue} />
       {venue.tiers.map((tier) => (
         <SeatInstances
@@ -104,10 +119,33 @@ function Scene({ venue, layout, store }: Omit<Props, "className" | "onFail">) {
           onPick={onPick}
         />
       ))}
-      <CameraRig pose={pose} lookAround={mode === "seat"} />
-      <TestHooks venue={venue} layout={layout} store={store} />
     </>
   );
+
+  return (
+    <>
+      <Screen venue={venue} />
+      <KitBoundary fallback={simple}>
+        <Suspense fallback={simple}>
+          <KitVenue kitRef={kitRef}>{simple}</KitVenue>
+        </Suspense>
+      </KitBoundary>
+      <CameraRig pose={pose} lookAround={mode === "seat"} />
+      <TestHooks venue={venue} layout={layout} store={store} kitRef={kitRef} />
+    </>
+  );
+}
+
+/** Renders once the kit has loaded (suspends until then). */
+function KitVenue({ kitRef, children }: { kitRef: { current: Kit | null }; children: ReactNode }) {
+  const kit = useKit();
+  useEffect(() => {
+    kitRef.current = kit;
+    return () => {
+      kitRef.current = null;
+    };
+  }, [kit, kitRef]);
+  return <>{children}</>;
 }
 
 /**
@@ -122,7 +160,7 @@ function useStableAspect(aspect: number): number {
 
 const hooksOn = process.env.NEXT_PUBLIC_TEST_HOOKS === "1" || process.env.NODE_ENV === "development";
 
-function TestHooks({ venue, layout, store }: Omit<Props, "className" | "onFail">) {
+function TestHooks({ venue, layout, store, kitRef }: Omit<Props, "className" | "onFail"> & { kitRef: { current: Kit | null } }) {
   const camera = useThree((s) => s.camera) as PerspectiveCamera;
   const scene = useThree((s) => s.scene);
   const gl = useThree((s) => s.gl);
@@ -166,6 +204,15 @@ function TestHooks({ venue, layout, store }: Omit<Props, "className" | "onFail">
         const p = sectionPose(sec, layout, size.width / Math.max(1, size.height));
         return { position: p.position, direction: dirOf(p), fov: p.fov };
       },
+      kit: () => {
+        const k = kitRef.current;
+        if (!k) return null;
+        return {
+          standard: Object.keys(k.standard.lod).length,
+          recliner: Object.keys(k.recliner.lod).length,
+          hallModules: Object.keys(k.hall).length,
+        };
+      },
       seatMeshes: () => {
         let n = 0;
         scene.traverse((o) => {
@@ -177,6 +224,6 @@ function TestHooks({ venue, layout, store }: Omit<Props, "className" | "onFail">
     return () => {
       delete w.__focalpass;
     };
-  }, [camera, scene, gl, size, store, layout, venue]);
+  }, [camera, scene, gl, size, store, layout, venue, kitRef]);
   return null;
 }

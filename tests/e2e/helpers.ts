@@ -12,6 +12,7 @@ export type Hooks = {
   seatMeshes(): number;
   seatScreen(id: string): { x: number; y: number };
   sectionPose(id: string): { position: Vec; direction: Vec; fov: number };
+  kit(): { standard: number; recliner: number; hallModules: number } | null;
 };
 
 declare global {
