@@ -13,7 +13,8 @@
     "e2e:prod": "playwright test -c playwright.prod.config.ts",
     "art:test": "python art/run_tests.py",
     "art:build": "python art/build.py",
-    "export:layout": "tsx scripts/export-layout.ts"
+    "export:layout": "tsx scripts/export-layout.ts",
+    "art:picture": "python art/build.py --picture"
   },
   "dependencies": {
     "@react-three/drei": "^10.7.9",

@@ -11,7 +11,8 @@ ROOT = os.path.dirname(os.path.abspath(__file__))
 
 def main():
     exe = os.environ.get("BLENDER_EXE", DEFAULT_EXE)
-    script = os.path.join(ROOT, "kit", "build_all.py")
+    picture = "--picture" in sys.argv
+    script = os.path.join(ROOT, "screen", "build_picture.py") if picture else os.path.join(ROOT, "kit", "build_all.py")
     r = subprocess.run([exe, "-b", "--factory-startup", "--python-exit-code", "1", "-P", script],
                        capture_output=True, text=True, encoding="utf-8", errors="replace")
     line = next((ln for ln in r.stdout.splitlines() if ln.startswith("@@SUMMARY ")), None)
