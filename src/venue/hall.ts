@@ -83,6 +83,30 @@ export function blenderToEngine(module: string, loc: Vec3, euler: Vec3 = [0, 0, 
   };
 }
 
+export type Surface = "ceiling" | "back" | "left" | "right" | "interior";
+type HallBox = { width: number; backZ: number; height: number };
+const ON = 0.05;
+
+/** Which room surface a module is mounted on (wall/ceiling modules sit on the plane). */
+export function mountSurface(p: Placement, hall: HallBox): Surface {
+  const [x, y, z] = p.position;
+  if (y >= hall.height - ON) return "ceiling";
+  if (z >= hall.backZ - ON) return "back";
+  if (x <= -hall.width / 2 + ON) return "left";
+  if (x >= hall.width / 2 - ON) return "right";
+  return "interior";
+}
+
+/** Surfaces the camera is outside of: their modules are hidden so the cutaway view sees in. */
+export function hiddenSurfaces(eye: Vec3, hall: HallBox): Surface[] {
+  const out: Surface[] = [];
+  if (eye[1] > hall.height) out.push("ceiling");
+  if (eye[2] > hall.backZ) out.push("back");
+  if (eye[0] < -hall.width / 2) out.push("left");
+  if (eye[0] > hall.width / 2) out.push("right");
+  return out;
+}
+
 /** Depth of the band in front of the seat origin (seat + legroom), metres. */
 const SEAT_FRONT = { standard: 0.55, recliner: 0.95 } as const;
 const STAIR_WIDTH = 1.8;

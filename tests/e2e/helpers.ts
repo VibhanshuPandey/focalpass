@@ -22,6 +22,8 @@ export type Hooks = {
   lookAtSeatFront(id: string): void;
   partScreen(id: string, part: string): { x: number; y: number } | null;
   cameraRest(): boolean;
+  hallInstances(): Record<string, number> | null;
+  renderInfo(): { calls: number; triangles: number };
 };
 
 declare global {
@@ -39,6 +41,25 @@ export async function openCinema(page: Page): Promise<string[]> {
   await page.goto("/cinema");
   await page.waitForFunction(() => window.__focalpass?.ready === true, null, { timeout: 30_000 });
   return errors;
+}
+
+/** Mean luminance (0..1, Rec. 709 on sRGB values) of a screenshot region; region in CSS px. */
+export async function meanLuminance(page: Page, clip?: { x: number; y: number; width: number; height: number }): Promise<number> {
+  const png = await page.screenshot({ clip });
+  return page.evaluate(async (b64) => {
+    const img = new Image();
+    img.src = "data:image/png;base64," + b64;
+    await img.decode();
+    const c = document.createElement("canvas");
+    c.width = img.width;
+    c.height = img.height;
+    const ctx = c.getContext("2d")!;
+    ctx.drawImage(img, 0, 0);
+    const d = ctx.getImageData(0, 0, c.width, c.height).data;
+    let sum = 0;
+    for (let i = 0; i < d.length; i += 4) sum += 0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2];
+    return sum / (d.length / 4) / 255;
+  }, png.toString("base64"));
 }
 
 export async function cameraGap(page: Page, seatId: string): Promise<{ pos: number; dir: number }> {

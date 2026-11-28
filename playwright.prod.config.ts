@@ -1,3 +1,4 @@
+import { browserArgs } from "./tests/browserArgs";
 import { defineConfig } from "@playwright/test";
 
 /** Runs against a production build (next build + next start). */
@@ -9,7 +10,7 @@ export default defineConfig({
   use: {
     baseURL: "http://localhost:3101",
     viewport: { width: 1440, height: 900 },
-    launchOptions: { args: ["--enable-unsafe-swiftshader", "--use-angle=swiftshader", "--enable-webgl", "--ignore-gpu-blocklist"] },
+    launchOptions: { args: browserArgs },
   },
   webServer: {
     command: "pnpm build && pnpm exec next start --port 3101",

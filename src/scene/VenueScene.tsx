@@ -17,6 +17,7 @@ import { Screen } from "./Screen";
 import { SeatInstances } from "./SeatInstances";
 import { useKit, type Kit } from "./kit/useKit";
 import { SeatField, type SeatFieldApi } from "./seats/SeatField";
+import { Hall, type HallApi } from "./hall/Hall";
 
 type Props = {
   venue: Venue;
@@ -27,7 +28,7 @@ type Props = {
   onFail?: () => void;
 };
 type SceneProps = Omit<Props, "className" | "onFail">;
-type Refs = { kitRef: { current: Kit | null }; seatApi: { current: SeatFieldApi | null } };
+type Refs = { kitRef: { current: Kit | null }; seatApi: { current: SeatFieldApi | null }; hallApi: { current: HallApi | null } };
 
 /** Kit failed to load (404, decoder error): show the phase-1 seats and room instead. */
 class KitBoundary extends Component<{ fallback: ReactNode; children: ReactNode }, { failed: boolean }> {
@@ -118,6 +119,7 @@ function Scene({ venue, layout, store, occupancy }: SceneProps) {
 
   const kitRef = useRef<Kit | null>(null);
   const seatApi = useRef<SeatFieldApi | null>(null);
+  const hallApi = useRef<HallApi | null>(null);
   const simple = (
     <>
       <Room venue={venue} />
@@ -144,7 +146,7 @@ function Scene({ venue, layout, store, occupancy }: SceneProps) {
           <KitVenue kitRef={kitRef}>
             {(kit) => (
               <>
-                <Room venue={venue} />
+                <Hall kit={kit} venue={venue} layout={layout} apiRef={hallApi} />
                 <SeatField kit={kit} layout={layout} store={store} occupancy={occupancy} onPick={onPick} apiRef={seatApi} />
               </>
             )}
@@ -152,7 +154,7 @@ function Scene({ venue, layout, store, occupancy }: SceneProps) {
         </Suspense>
       </KitBoundary>
       <CameraRig pose={pose} lookAround={mode === "seat"} />
-      <TestHooks venue={venue} layout={layout} store={store} occupancy={occupancy} kitRef={kitRef} seatApi={seatApi} />
+      <TestHooks venue={venue} layout={layout} store={store} occupancy={occupancy} kitRef={kitRef} seatApi={seatApi} hallApi={hallApi} />
     </>
   );
 }
@@ -181,7 +183,7 @@ function useStableAspect(aspect: number): number {
 
 const hooksOn = process.env.NEXT_PUBLIC_TEST_HOOKS === "1" || process.env.NODE_ENV === "development";
 
-function TestHooks({ venue, layout, store, kitRef, seatApi }: SceneProps & Refs) {
+function TestHooks({ venue, layout, store, kitRef, seatApi, hallApi }: SceneProps & Refs) {
   const camera = useThree((s) => s.camera) as PerspectiveCamera;
   const controls = useThree((s) => s.controls) as unknown as CameraControls | null;
   const scene = useThree((s) => s.scene);
@@ -241,6 +243,8 @@ function TestHooks({ venue, layout, store, kitRef, seatApi }: SceneProps & Refs)
           hallModules: Object.keys(k.hall).length,
         };
       },
+      renderInfo: () => ({ calls: gl.info.render.calls, triangles: gl.info.render.triangles }),
+      hallInstances: () => hallApi.current?.instances() ?? null,
       instancesTotal: () => seatApi.current?.instancesTotal() ?? null,
       heroInstances: () => seatApi.current?.heroInstances() ?? null,
       seatStatus: (id: string) => seatApi.current?.statusOf(id) ?? null,
@@ -273,6 +277,6 @@ function TestHooks({ venue, layout, store, kitRef, seatApi }: SceneProps & Refs)
     return () => {
       delete w.__focalpass;
     };
-  }, [camera, controls, scene, gl, size, store, layout, venue, kitRef, seatApi]);
+  }, [camera, controls, scene, gl, size, store, layout, venue, kitRef, seatApi, hallApi]);
   return null;
 }

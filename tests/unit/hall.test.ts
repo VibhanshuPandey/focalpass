@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import cinema from "@/venue/venues/grand-cinema.json";
 import { parseVenue } from "@/venue/schema";
 import { layoutVenue } from "@/venue/layout";
-import { layoutHall, blenderToEngine } from "@/venue/hall";
+import { layoutHall, blenderToEngine, mountSurface, hiddenSurfaces } from "@/venue/hall";
 import { kit } from "@/venue/kitManifest";
 
 const venue = parseVenue(cinema);
@@ -32,6 +32,23 @@ describe("blenderToEngine", () => {
   test("Blender scale (sx, sy, sz) becomes glTF-local (sx, sz, sy)", () => {
     const p = blenderToEngine("SM_RailPost", [0, 0, 0], [0, 0, 0], [1, 1, 0.9]);
     expect(p.scale).toEqual([1, 0.9, 1]);
+  });
+});
+
+describe("cutaway", () => {
+  const box = venue.hall;
+  test("modules are tagged by the surface they hang on", () => {
+    const of = (m: string) => hall.placements.filter((p) => p.module === m).map((p) => mountSurface(p, box));
+    expect(new Set(of("SM_CeilingCloud"))).toEqual(new Set(["ceiling"]));
+    expect(new Set(of("SM_ProjectionPort"))).toEqual(new Set(["back"]));
+    expect(new Set(of("SM_Speaker"))).toEqual(new Set(["left", "right"]));
+    expect(new Set(of("SM_RowMarker"))).toEqual(new Set(["interior"]));
+  });
+
+  test("a camera inside hides nothing; above and behind hides the ceiling and the back wall", () => {
+    expect(hiddenSurfaces([0, 2, 10], box)).toEqual([]);
+    expect(hiddenSurfaces([0, 30, 40], box).sort()).toEqual(["back", "ceiling"]);
+    expect(hiddenSurfaces([-20, 5, 10], box)).toEqual(["left"]);
   });
 });
 

@@ -1,3 +1,4 @@
+import { browserArgs } from "./tests/browserArgs";
 import { defineConfig, devices } from "@playwright/test";
 
 export default defineConfig({
@@ -8,7 +9,7 @@ export default defineConfig({
   reporter: "line",
   use: {
     baseURL: "http://localhost:3100",
-    launchOptions: { args: ["--enable-unsafe-swiftshader", "--use-angle=swiftshader", "--enable-webgl", "--ignore-gpu-blocklist"] },
+    launchOptions: { args: browserArgs },
   },
   projects: [
     { name: "desktop", use: { viewport: { width: 1440, height: 900 } } },
