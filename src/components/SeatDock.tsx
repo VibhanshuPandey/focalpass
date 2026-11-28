@@ -66,7 +66,7 @@ export function SeatDock({ layout, store }: { layout: Layout; store: ViewStore }
     <div
       role="toolbar"
       aria-label="Seat view controls"
-      className="pointer-events-auto flex max-w-full gap-2 overflow-x-auto px-3 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      className="pointer-events-auto flex max-w-full gap-2 overflow-x-auto px-3 pb-1 select-none [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
     >
       {seat?.seatType === "recliner" && (
         <Segmented label="Recline" value={recline > 0.5 ? "down" : "up"} options={RECLINE} accent onChange={(v) => st.setRecline(v === "down" ? 1 : 0)} />

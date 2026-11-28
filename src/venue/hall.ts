@@ -273,14 +273,8 @@ export function layoutHall(venue: Venue, layout: Layout): HallLayout {
     place(sr.post, [0.45, lC - klRisers * klTread, rec.baseY + klRise], 0, [1, 1, klScale]);
     place(sr.post, [0.45, lC - klTread, rec.baseY + klRisers * klRise], 0, [1, 1, klScale]);
 
-    // cross-aisle rail along the recliner tier's front edge
-    for (let j = -5; j < 5; j++) {
-      const t = ((j + 0.5) * 1.25) / kFrontR;
-      const X = kFrontR * Math.sin(t);
-      const Y = cyR + kFrontR * Math.cos(t);
-      // tangent to the tier's front arc (about its centre, not the screen)
-      place("SM_HandRail", [X + 0.6 * Math.cos(t), Y - 0.6 * Math.sin(t) + 0.05, rec.baseY], Math.atan2(-X, Y - cyR) + Math.PI / 2);
-    }
+    // no rail along the recliner tier's front edge: at 0.9 m it crossed row K's sightline to the
+    // screen (owner, 2026-11-28); the side stairs keep their rails
   }
 
   // front of house: masking curtains, stage, velour frame round the screen, masking tracks

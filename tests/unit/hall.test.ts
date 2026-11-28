@@ -49,16 +49,8 @@ function axis(p: { rotationX: number; rotationY: number; rotationZ: number }, lo
 const deg = (r: number) => (r * 180) / Math.PI;
 
 describe("module orientation follows the row arcs", () => {
-  test("the cross-aisle handrail runs along the recliner front arc", () => {
-    const rec = venue.tiers.find((t) => t.seatType === "recliner")!;
-    const cy = rec.baseZ - rec.curveRadius;
-    for (const p of hall.placements.filter((q) => q.module === "SM_HandRail")) {
-      const run = axis(p, [0, 0, -1]);
-      const radial = [p.position[0], 0, p.position[2] - cy];
-      const len = Math.hypot(radial[0], radial[2]);
-      const cos = Math.abs((run[0] * radial[0] + run[2] * radial[2]) / len);
-      expect(deg(Math.asin(Math.min(1, cos))), JSON.stringify(p.position)).toBeLessThan(2);
-    }
+  test("no handrail across the recliner front: it blocked row K's view of the screen", () => {
+    expect(hall.placements.filter((q) => q.module === "SM_HandRail")).toHaveLength(0);
   });
 
   test("aisle step lights face straight down their aisle", () => {
