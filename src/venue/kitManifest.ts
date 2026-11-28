@@ -40,6 +40,9 @@ const kitManifestSchema = z.object({
   recliner: z.object({
     ...seatCommon,
     hinges: z.object({ back: vec3, footrest: vec3 }),
+    /** Back angle from the seat pan, upright and reclined, degrees. */
+    backDeg: pair,
+    footrestReach: num.positive(),
     pose: z.object({ backRotX: pair, footrestRotX: pair, footrestSlide: vec3 }),
     eye: z.object({ upright: vec3, reclined: vec3 }),
     headPitchDeg: pair,
