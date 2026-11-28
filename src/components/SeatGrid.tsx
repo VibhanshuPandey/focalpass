@@ -90,14 +90,25 @@ export function SeatGrid({ venue, layout, store, occupancy, onPick, className }:
                     aria-pressed={selected}
                     onClick={() => onPick(s)}
                     style={{
-                      backgroundColor: selected ? "#ffffff" : wheelchair ? ACCESS_BLUE : sold ? SOLD : cat?.color,
+                      // a sold wheelchair space must read as sold; the access blue stays as its outline
+                      backgroundColor: selected ? "#ffffff" : sold ? SOLD : wheelchair ? ACCESS_BLUE : cat?.color,
                       boxShadow: edges.join(", ") || undefined,
                     }}
                     className={`flex size-11 items-center justify-center rounded-md text-xs font-semibold shadow-sm ring-white transition hover:ring-2 focus-visible:ring-2 focus-visible:outline-none ${
                       sold && !selected ? "text-white/35 ring-1 ring-white/10" : "text-[#0b0d12]"
                     }`}
                   >
-                    {wheelchair ? <span aria-hidden className="text-base text-white">♿</span> : s.number}
+                    {wheelchair ? (
+                      <span
+                        aria-hidden
+                        className="text-base"
+                        style={{ color: selected ? ACCESS_BLUE : sold ? "rgba(255,255,255,0.35)" : "#ffffff" }}
+                      >
+                        ♿
+                      </span>
+                    ) : (
+                      s.number
+                    )}
                   </button>
                 );
               })}

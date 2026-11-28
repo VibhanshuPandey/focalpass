@@ -20,6 +20,29 @@ test("the grid marks wheelchair spaces, companion seats and aisle seats", async 
   await expect(grid.getByRole("button", { name: /Row A Seat 3\b/ })).not.toHaveAccessibleName(/aisle|wheelchair|companion/);
 });
 
+test("a sold wheelchair space looks sold, and a selected one keeps its symbol", async ({ page }) => {
+  await openCinema(page);
+  await page.getByRole("group", { name: "View mode" }).getByRole("button", { name: "Seats" }).click();
+  await page.getByRole("tab", { name: "Stalls Right" }).click();
+  const sold = page.getByTestId("seat-grid").getByRole("button", { name: /Row A Seat 22, wheelchair space.*sold/ });
+  await expect(sold).toHaveAttribute("data-status", "sold");
+  await page.getByRole("tab", { name: "Stalls Left" }).click();
+  const free = page.getByTestId("seat-grid").getByRole("button", { name: /Row A Seat 1, wheelchair space/ });
+  const bg = (l: typeof free) => l.evaluate((el) => getComputedStyle(el).backgroundColor);
+  const freeBg = await bg(free);
+  await page.getByRole("tab", { name: "Stalls Right" }).click();
+  expect(await bg(sold)).not.toBe(freeBg);
+
+  await page.getByRole("tab", { name: "Stalls Left" }).click();
+  await free.click();
+  await page.getByRole("button", { name: "Seats" }).click();
+  await page.getByRole("tab", { name: "Stalls Left" }).click();
+  const selected = page.getByTestId("seat-grid").getByRole("button", { name: /Row A Seat 1, wheelchair space/ });
+  await expect(selected).toHaveAttribute("aria-pressed", "true");
+  const colours = await selected.evaluate((el) => ({ bg: getComputedStyle(el).backgroundColor, sym: getComputedStyle(el.querySelector("span")!).color }));
+  expect(colours.sym).not.toBe(colours.bg);
+});
+
 test("a wheelchair space opens a normal seat view and has no seat mesh in it", async ({ page }) => {
   await openCinema(page);
   await kitReady(page);
