@@ -200,7 +200,8 @@ export function layoutHall(venue: Venue, layout: Layout): HallLayout {
         });
         const X = -ex;
         const Y = ez;
-        place("SM_StepLight", [X, Y - 0.001, y - 0.08], Math.atan2(-X, Y));
+        // face straight down the aisle: the radial direction about the row arcs' centre, not the screen
+        place("SM_StepLight", [X, Y - 0.001, y - 0.08], Math.atan2(-X, Y - cy));
       });
     });
   }
@@ -277,7 +278,8 @@ export function layoutHall(venue: Venue, layout: Layout): HallLayout {
       const t = ((j + 0.5) * 1.25) / kFrontR;
       const X = kFrontR * Math.sin(t);
       const Y = cyR + kFrontR * Math.cos(t);
-      place("SM_HandRail", [X + 0.6 * Math.cos(t), Y - 0.6 * Math.sin(t) + 0.05, rec.baseY], Math.atan2(-X, Y) + Math.PI / 2);
+      // tangent to the tier's front arc (about its centre, not the screen)
+      place("SM_HandRail", [X + 0.6 * Math.cos(t), Y - 0.6 * Math.sin(t) + 0.05, rec.baseY], Math.atan2(-X, Y - cyR) + Math.PI / 2);
     }
   }
 

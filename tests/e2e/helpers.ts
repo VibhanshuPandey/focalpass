@@ -15,11 +15,12 @@ export type Hooks = {
   kit(): { standard: number; recliner: number; hallModules: number } | null;
   instancesTotal(): number | null;
   heroInstances(): number | null;
-  seatStatus(id: string): "available" | "sold" | null;
+  seatStatus(id: string): "available" | "sold" | "selected" | null;
   setRecline(t: number): void;
   backDeg(id: string): number | null;
   hitAt(x: number, y: number): { seatId: string; part: string } | null;
   lookAtSeatFront(id: string): void;
+  lookDir(yawDeg: number, pitchDeg: number): void;
   partScreen(id: string, part: string): { x: number; y: number } | null;
   cameraRest(): boolean;
   hallInstances(): Record<string, number> | null;

@@ -286,6 +286,15 @@ function TestHooks({ venue, layout, store, kitRef, seatApi, hallApi, lightApi }:
         const end = controls.getPosition(new Vector3(), true);
         return end.distanceTo(camera.position) < 1e-3;
       },
+      /** seat view look-around for tests: yaw 0 faces the screen (-z), pitch up is positive */
+      lookDir: (yawDeg: number, pitchDeg: number) => {
+        if (!controls) throw new Error("no controls");
+        const y = (yawDeg * Math.PI) / 180;
+        const p = (pitchDeg * Math.PI) / 180;
+        const e = camera.position.clone();
+        const d = new Vector3(Math.sin(y) * Math.cos(p), Math.sin(p), -Math.cos(y) * Math.cos(p)).multiplyScalar(0.1);
+        void controls.setLookAt(e.x, e.y, e.z, e.x + d.x, e.y + d.y, e.z + d.z, false);
+      },
       lookAtSeatFront: (id: string) => {
         const seat = layout.seats.find((s) => s.id === id);
         if (!seat || !controls) throw new Error("unknown seat or no controls " + id);

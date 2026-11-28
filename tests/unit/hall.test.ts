@@ -35,6 +35,47 @@ describe("blenderToEngine", () => {
   });
 });
 
+/** a placement's local axis in engine space (three Euler YXZ) */
+function axis(p: { rotationX: number; rotationY: number; rotationZ: number }, local: [number, number, number]) {
+  const [x, y, z] = local;
+  // R = Ry * Rx * Rz applied to the vector
+  const cz = Math.cos(p.rotationZ), sz = Math.sin(p.rotationZ);
+  const v1 = [x * cz - y * sz, x * sz + y * cz, z];
+  const cx = Math.cos(p.rotationX), sx = Math.sin(p.rotationX);
+  const v2 = [v1[0], v1[1] * cx - v1[2] * sx, v1[1] * sx + v1[2] * cx];
+  const cy = Math.cos(p.rotationY), sy = Math.sin(p.rotationY);
+  return [v2[0] * cy + v2[2] * sy, v2[1], -v2[0] * sy + v2[2] * cy];
+}
+const deg = (r: number) => (r * 180) / Math.PI;
+
+describe("module orientation follows the row arcs", () => {
+  test("the cross-aisle handrail runs along the recliner front arc", () => {
+    const rec = venue.tiers.find((t) => t.seatType === "recliner")!;
+    const cy = rec.baseZ - rec.curveRadius;
+    for (const p of hall.placements.filter((q) => q.module === "SM_HandRail")) {
+      const run = axis(p, [0, 0, -1]);
+      const radial = [p.position[0], 0, p.position[2] - cy];
+      const len = Math.hypot(radial[0], radial[2]);
+      const cos = Math.abs((run[0] * radial[0] + run[2] * radial[2]) / len);
+      expect(deg(Math.asin(Math.min(1, cos))), JSON.stringify(p.position)).toBeLessThan(2);
+    }
+  });
+
+  test("aisle step lights face straight down their aisle", () => {
+    const stalls = venue.tiers[0];
+    const cy = stalls.baseZ - stalls.curveRadius;
+    const lights = hall.placements.filter((q) => q.module === "SM_StepLight" && q.position[1] < 3.5 && Math.abs(q.position[0]) < 6);
+    expect(lights.length).toBeGreaterThan(0);
+    for (const p of lights) {
+      const front = axis(p, [0, 0, 1]);
+      const toCentre = [-p.position[0], 0, cy - p.position[2]];
+      const len = Math.hypot(toCentre[0], toCentre[2]);
+      const c = (front[0] * toCentre[0] + front[2] * toCentre[2]) / len;
+      expect(deg(Math.acos(Math.min(1, c))), JSON.stringify(p.position)).toBeLessThan(2);
+    }
+  });
+});
+
 describe("cutaway", () => {
   const box = venue.hall;
   test("modules are tagged by the surface they hang on", () => {

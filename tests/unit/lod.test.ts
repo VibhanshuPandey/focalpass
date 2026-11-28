@@ -4,11 +4,12 @@ import { parseVenue } from "@/venue/schema";
 import { layoutVenue, type Seat, type Vec3 } from "@/venue/layout";
 import { assignLods, venueTriangles } from "@/venue/lod";
 import { kit } from "@/venue/kitManifest";
+import { eyePoint } from "@/venue/camera";
 
 const { seats } = layoutVenue(parseVenue(cinema));
 const policy = kit.standard.lodPolicy;
 const byId = new Map(seats.map((s) => [s.id, s]));
-const eyeOf = (s: Seat): Vec3 => [s.position[0], s.position[1] + 1.15, s.position[2]];
+const eyeOf = (s: Seat): Vec3 => eyePoint(s);
 
 describe("assignLods", () => {
   test("every seat gets exactly one level in 0..2", () => {

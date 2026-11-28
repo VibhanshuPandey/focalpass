@@ -57,7 +57,8 @@ type Rec = {
 export type SeatFieldApi = {
   instancesTotal(): number;
   heroInstances(): number;
-  statusOf(id: string): SeatStatus | null;
+  /** the glow actually written for the seat: available, sold, or the selected accent */
+  statusOf(id: string): SeatStatus | "selected" | null;
   backDeg(id: string): number | null;
   hitAt(x: number, y: number): { seatId: string; part: string } | null;
   /** Screen point on the front face (local +z) of a drawn part of a seat, for picking tests. */
@@ -193,6 +194,7 @@ export function SeatField({ kit, layout, store, occupancy, onPick, apiRef }: Pro
     selected: undefined as string | undefined,
     dirty: true,
     statusNames: [] as SeatStatus[],
+    rendered: [] as (SeatStatus | "selected")[],
     shown: 0,
     from: 0,
     to: 0,
@@ -228,7 +230,9 @@ export function SeatField({ kit, layout, store, occupancy, onPick, apiRef }: Pro
         r.slotOf[gi] = slot;
         writeMatrix(r, gi, slot, gi === selIdx ? poses : null);
         r.variant.setX(slot, s.variant === "gold" ? 1 : 0);
-        const key = gi === selIdx ? "selected" : st.statusNames[gi];
+        // a previewed sold seat keeps its dark glow: seat view is a preview, not a booking
+        const key = gi === selIdx && st.statusNames[gi] !== "sold" ? "selected" : st.statusNames[gi];
+        st.rendered[gi] = key;
         colour.set(STATUS_COLOURS[key]).multiplyScalar(GLOW_STRENGTH[key]);
         r.status.setXYZ(slot, colour.r, colour.g, colour.b);
       });
@@ -310,7 +314,7 @@ export function SeatField({ kit, layout, store, occupancy, onPick, apiRef }: Pro
       heroInstances: () => recs.filter((r) => r.primary && r.level === 0).reduce((n, r) => n + r.mesh.count, 0),
       statusOf: (id) => {
         const gi = seats.findIndex((s) => s.id === id);
-        return gi < 0 ? null : (state.current.statusNames[gi] ?? null);
+        return gi < 0 ? null : (state.current.rendered[gi] ?? null);
       },
       backDeg: (id) => {
         const gi = seats.findIndex((s) => s.id === id);

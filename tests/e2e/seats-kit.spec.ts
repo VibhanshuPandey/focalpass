@@ -73,10 +73,18 @@ test("a sold seat can be previewed and shows as sold in 3D and in the grid", asy
   await openKit(page);
   await page.evaluate((id) => window.__focalpass!.selectSeat(id), sold.id);
   await expect.poll(() => page.evaluate(() => window.__focalpass!.view().mode)).toBe("seat");
-  expect(await page.evaluate((id) => window.__focalpass!.seatStatus(id), sold.id)).toBe("sold");
+  // the rendered glow stays sold-dark even while previewing it (Review Focus 5)
+  await expect.poll(() => page.evaluate((id) => window.__focalpass!.seatStatus(id), sold.id)).toBe("sold");
   await page.getByRole("group", { name: "View mode" }).getByRole("button", { name: "Seats" }).click();
   const btn = page.getByTestId("seat-grid").getByRole("button", { name: new RegExp(`Row ${sold.row} Seat ${sold.number}\\b`) });
   await expect(btn).toHaveAttribute("data-status", "sold");
+});
+
+test("an available seat in seat view glows the selected accent", async ({ page }) => {
+  const free = layout.seats.find((s) => s.tierId === "stalls" && occupancy.seats[s.id] === "available")!;
+  await openKit(page);
+  await page.evaluate((id) => window.__focalpass!.selectSeat(id), free.id);
+  await expect.poll(() => page.evaluate((id) => window.__focalpass!.seatStatus(id), free.id)).toBe("selected");
 });
 
 test("reclining K4 tips its back and lowers the eye within 1.5 s", async ({ page }) => {
