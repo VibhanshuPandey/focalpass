@@ -7,7 +7,8 @@ import { blendLighting, lightingValues, type LightingState, type LightingValues 
 import type { ViewStore } from "@/state/view";
 
 export const SCREEN_MATERIAL = "fp:screen";
-export const SCREEN_BASE = new Color("#e9edf5");
+/** White: the picture keeps its own colours; HallLights scales it per lighting state. */
+export const SCREEN_BASE = new Color("#ffffff");
 const SECONDS = 1.2;
 
 export type LightingApi = { state(): { state: LightingState; settled: boolean } };

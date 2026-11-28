@@ -3,7 +3,7 @@ import cinema from "../../src/venue/venues/grand-cinema.json";
 import { parseVenue } from "../../src/venue/schema";
 import { layoutVenue } from "../../src/venue/layout";
 import { layoutHall } from "../../src/venue/hall";
-import { cameraSettled, meanLuminance, openCinema } from "./helpers";
+import { cameraSettled, meanLuminance, openCinema, regionStats } from "./helpers";
 
 test.beforeEach(({}, info) => {
   test.skip(info.project.name !== "desktop", "lighting is the same on every size");
@@ -53,15 +53,18 @@ test("from F9 the screen reads well in every state, the rows stay visible in fil
   await cameraSettled(page);
   const vp = page.viewportSize()!;
   const seats = { x: vp.width * 0.08, y: vp.height * 0.8, width: vp.width * 0.27, height: vp.height * 0.12 };
-  const lum: Record<string, { screen: number; seats: number }> = {};
+  const lum: Record<string, { screen: number; clipped: number; seats: number }> = {};
   for (const state of ["preshow", "trailers", "film"] as const) {
     await at(page, state);
-    lum[state] = { screen: await meanLuminance(page, await screenRegion(page)), seats: await meanLuminance(page, seats) };
+    const s = await regionStats(page, await screenRegion(page));
+    lum[state] = { screen: s.mean, clipped: s.clipped, seats: await meanLuminance(page, seats) };
   }
   console.log(JSON.stringify(lum));
+  // the screen shows a picture: readable, never near black, never clipped (spec "Lighting" check)
   for (const s of Object.values(lum)) {
-    expect(s.screen).toBeGreaterThan(0.55);
-    expect(s.screen).toBeLessThan(0.97);
+    expect(s.screen).toBeGreaterThan(0.12);
+    expect(s.screen).toBeLessThan(0.9);
+    expect(s.clipped).toBeLessThan(0.02);
   }
   expect(lum.film.seats).toBeGreaterThanOrEqual(0.02);
   expect(lum.preshow.seats).toBeGreaterThan(lum.film.seats);
