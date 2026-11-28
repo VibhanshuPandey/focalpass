@@ -31,6 +31,9 @@ export type Hooks = {
   setFormat(f: "scope" | "flat"): void;
   format(): { format: string; settled: boolean } | null;
   curtainTravel(): number;
+  setAudience(on: boolean): void;
+  audienceInstances(): { placed: number; drawn: number } | null;
+  nearestSilhouette(): number | null;
 };
 
 declare global {
