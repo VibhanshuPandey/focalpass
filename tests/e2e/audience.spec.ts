@@ -13,8 +13,10 @@ const layout = layoutVenue(parseVenue(cinema));
 const occ = demoOccupancy(layout);
 const soldSeats = layout.seats.filter((s) => occ.seats[s.id] === "sold" && s.access !== "wheelchair");
 
-test("every sold seat has a moviegoer, the seat you sit in does not, and the switch hides them", async ({ page }) => {
+test("seats start empty; switched on, every sold seat has a moviegoer except the one you sit in", async ({ page }) => {
   await openCinema(page);
+  await expect.poll(() => page.evaluate(() => window.__focalpass!.audienceInstances()?.drawn), { timeout: 30_000 }).toBe(0);
+  await page.evaluate(() => window.__focalpass!.setAudience(true));
   await expect.poll(() => page.evaluate(() => window.__focalpass!.audienceInstances()), { timeout: 30_000 }).toMatchObject({ placed: soldSeats.length });
 
   const mine = soldSeats.find((s) => s.tierId === "stalls")!;

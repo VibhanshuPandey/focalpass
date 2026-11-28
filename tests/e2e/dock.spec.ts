@@ -54,10 +54,11 @@ test("Lights, Picture and Audience drive the scene", async ({ page }) => {
   await dock(page).getByRole("radio", { name: "Flat" }).click();
   await expect.poll(() => page.evaluate(() => window.__focalpass!.format()?.format)).toBe("flat");
   const audience = dock(page).getByRole("button", { name: "Audience" });
-  await expect(audience).toHaveAttribute("aria-pressed", "true");
-  await audience.click();
   await expect(audience).toHaveAttribute("aria-pressed", "false");
-  await expect.poll(() => page.evaluate(() => window.__focalpass!.audienceInstances()!.drawn)).toBe(0);
+  expect((await page.evaluate(() => window.__focalpass!.audienceInstances()))!.drawn).toBe(0);
+  await audience.click();
+  await expect(audience).toHaveAttribute("aria-pressed", "true");
+  await expect.poll(() => page.evaluate(() => window.__focalpass!.audienceInstances()!.drawn)).toBeGreaterThan(0);
 });
 
 test("every dock control is reachable, 44 px tall and clear of the 3D/Seats toggle", async ({ page }) => {

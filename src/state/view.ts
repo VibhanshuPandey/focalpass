@@ -34,7 +34,7 @@ export function createViewStore(layout: Layout): ViewStore {
     recline: 0,
     lighting: "preshow",
     format: "scope",
-    audience: true,
+    audience: false, // owner 2026-11-28: show empty seats; visitors can switch the audience on
     selectSection(id) {
       if (!sections.has(id)) return;
       set({ mode: "section", sectionId: id, seatId: undefined, recline: 0 });

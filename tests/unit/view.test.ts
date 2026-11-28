@@ -78,24 +78,24 @@ describe("view store", () => {
     expect(s().recline).toBe(0);
   });
 
-  test("picture format and audience default to Scope and shown", () => {
+  test("picture format defaults to Scope and seats start empty (no audience)", () => {
     expect(s().format).toBe("scope");
-    expect(s().audience).toBe(true);
-    s().setFormat("flat");
-    s().setAudience(false);
-    expect(s().format).toBe("flat");
     expect(s().audience).toBe(false);
+    s().setFormat("flat");
+    s().setAudience(true);
+    expect(s().format).toBe("flat");
+    expect(s().audience).toBe(true);
   });
 
   test("format and audience are visitor preferences: they survive seat changes and Back", () => {
     s().setFormat("flat");
-    s().setAudience(false);
+    s().setAudience(true);
     s().selectSeat("stalls-F-7");
     s().selectSeat("recliners-K-4");
     s().back();
     s().back();
     expect(s().format).toBe("flat");
-    expect(s().audience).toBe(false);
+    expect(s().audience).toBe(true);
   });
 
   test("unknown ids are ignored", () => {
