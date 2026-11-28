@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { seatFloors } from "./accessibility";
 
 const num = z.number().finite();
 const pos = num.positive();
@@ -48,6 +49,10 @@ const venueSchema = z
     tiers: z.array(tierSchema).min(1),
     /** The room: width across, back wall distance from the screen, ceiling height (metres). */
     hall: z.object({ width: pos, backZ: pos, height: pos }),
+    /** Seat ids that are wheelchair spaces (no seat, step-free) and companion seats beside them. */
+    accessibility: z
+      .object({ wheelchair: z.array(z.string()).default([]), companion: z.array(z.string()).default([]) })
+      .default({ wheelchair: [], companion: [] }),
   })
   .superRefine((v, ctx) => {
     if (v.hall.width < v.screen.width)
@@ -76,6 +81,18 @@ const venueSchema = z
             ctx.addIssue({ code: "custom", path: [...at, "aisles", ai], message: "aisles must be ascending and unique" });
         });
       });
+    });
+    const floors = seatFloors(v);
+    const wheel = new Set(v.accessibility.wheelchair);
+    v.accessibility.wheelchair.forEach((id, i) => {
+      const at = ["accessibility", "wheelchair", i];
+      if (!floors.has(id)) ctx.addIssue({ code: "custom", path: at, message: `unknown seat "${id}"` });
+      else if (!floors.get(id)) ctx.addIssue({ code: "custom", path: at, message: `"${id}" is not step-free (row above the floor)` });
+    });
+    v.accessibility.companion.forEach((id, i) => {
+      const at = ["accessibility", "companion", i];
+      if (!floors.has(id)) ctx.addIssue({ code: "custom", path: at, message: `unknown seat "${id}"` });
+      else if (wheel.has(id)) ctx.addIssue({ code: "custom", path: at, message: `"${id}" is already a wheelchair space` });
     });
   })
   .transform((v) => ({

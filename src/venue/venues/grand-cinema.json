@@ -163,5 +163,15 @@
     "width": 19.2,
     "backZ": 20.5,
     "height": 11
+  },
+  "accessibility": {
+    "wheelchair": [
+      "stalls-A-1",
+      "stalls-A-22"
+    ],
+    "companion": [
+      "stalls-A-2",
+      "stalls-A-21"
+    ]
   }
 }

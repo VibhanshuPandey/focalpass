@@ -1,6 +1,7 @@
 import { createStore, type StoreApi } from "zustand/vanilla";
 import type { Layout } from "@/venue/layout";
 import type { LightingState } from "@/venue/lighting";
+import type { PictureFormat } from "@/venue/screen";
 
 export type ViewMode = "overview" | "section" | "seat";
 
@@ -11,11 +12,16 @@ export type ViewState = {
   /** Recline of the selected seat, 0 upright .. 1 fully reclined (recliners only). */
   recline: number;
   lighting: LightingState;
+  /** Visitor preferences: kept across seat changes. */
+  format: PictureFormat;
+  audience: boolean;
   selectSection(id: string): void;
   selectSeat(id: string): void;
   back(): void;
   setRecline(t: number): void;
   setLighting(state: LightingState): void;
+  setFormat(format: PictureFormat): void;
+  setAudience(on: boolean): void;
 };
 
 export type ViewStore = StoreApi<ViewState>;
@@ -27,6 +33,8 @@ export function createViewStore(layout: Layout): ViewStore {
     mode: "overview",
     recline: 0,
     lighting: "preshow",
+    format: "scope",
+    audience: true,
     selectSection(id) {
       if (!sections.has(id)) return;
       set({ mode: "section", sectionId: id, seatId: undefined, recline: 0 });
@@ -40,6 +48,12 @@ export function createViewStore(layout: Layout): ViewStore {
       const { mode } = get();
       if (mode === "seat") set({ mode: "section", seatId: undefined, recline: 0 });
       else if (mode === "section") set({ mode: "overview", sectionId: undefined, recline: 0 });
+    },
+    setFormat(format) {
+      set({ format });
+    },
+    setAudience(audience) {
+      set({ audience });
     },
     setLighting(lighting) {
       set({ lighting });

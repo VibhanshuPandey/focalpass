@@ -1,4 +1,5 @@
 import type { SeatType, Variant, Venue } from "./schema";
+import { accessOf, type Access } from "./accessibility";
 
 export type Vec3 = [number, number, number];
 
@@ -13,6 +14,9 @@ export type Seat = {
   /** First / last seat of its block (next to an aisle or the row end). */
   blockStart: boolean;
   blockEnd: boolean;
+  /** Next to an aisle or the row end (first or last of its block). */
+  aisle: boolean;
+  access: Access | null;
   /** Floor point under the seat, metres. Screen centre is on the x = 0, z = 0 line. */
   position: Vec3;
   /** Yaw so that local +z points at the screen centre. */
@@ -49,6 +53,7 @@ function blockName(index: number, count: number): string {
 export function layoutVenue(venue: Venue): Layout {
   const seats: Seat[] = [];
   const sections: Section[] = [];
+  const access = accessOf(venue);
 
   for (const tier of venue.tiers) {
     const blockCount = Math.max(...tier.rows.map((r) => r.aisles.length + 1));
@@ -88,6 +93,8 @@ export function layoutVenue(venue: Venue): Layout {
           variant,
           blockStart: n === 1 || row.aisles.includes(n - 1),
           blockEnd: n === row.seats || row.aisles.includes(n),
+          aisle: n === 1 || row.aisles.includes(n - 1) || n === row.seats || row.aisles.includes(n),
+          access: access.get(`${tier.id}-${row.label}-${n}`) ?? null,
           position: [x, y, z],
           rotationY: Math.atan2(-x, -z),
           sectionId: section.id,
