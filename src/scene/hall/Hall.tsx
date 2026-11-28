@@ -1,7 +1,19 @@
 /* eslint-disable react-hooks/immutability -- R3F instancing: instance buffers are rewritten in useFrame by design */
 import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
-import { Euler, FrontSide, InstancedMesh, type MeshStandardMaterial, Matrix4, Quaternion, Vector3, type BufferGeometry, type Material } from "three";
+import {
+  Euler,
+  FrontSide,
+  Frustum,
+  InstancedMesh,
+  Matrix4,
+  Quaternion,
+  Sphere,
+  Vector3,
+  type BufferGeometry,
+  type Material,
+  type MeshStandardMaterial,
+} from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { Layout } from "@/venue/layout";
 import type { Venue } from "@/venue/schema";
@@ -60,7 +72,7 @@ export function Hall({ kit, venue, layout, apiRef }: Props) {
   const modules = useMemo(() => {
     const byModule = new Map<string, typeof hall.placements>();
     for (const p of hall.placements) byModule.set(p.module, [...(byModule.get(p.module) ?? []), p]);
-    const meshes: { module: string; mesh: InstancedMesh; items: { matrix: Matrix4; surface: Surface }[] }[] = [];
+    const meshes: { module: string; mesh: InstancedMesh; items: { matrix: Matrix4; surface: Surface; sphere: Sphere }[] }[] = [];
     const q = new Quaternion();
     for (const [module, list] of byModule) {
       for (const [k, part] of (kit.hall[module] ?? []).entries()) {
@@ -72,10 +84,14 @@ export function Hall({ kit, venue, layout, apiRef }: Props) {
         if (cap !== undefined && "emissiveIntensity" in material)
           (material as MeshStandardMaterial).emissiveIntensity = Math.min((material as MeshStandardMaterial).emissiveIntensity, cap);
         const mesh = new InstancedMesh(part.geometry, material, list.length);
+        mesh.frustumCulled = false; // culled per placement below
+        if (!part.geometry.boundingSphere) part.geometry.computeBoundingSphere();
+        const local = part.geometry.boundingSphere!;
         const items = list.map((p: Placement) => {
           q.setFromEuler(new Euler(p.rotationX, p.rotationY, p.rotationZ, "YXZ"));
           const matrix = new Matrix4().compose(new Vector3(...p.position), q, new Vector3(...p.scale)).multiply(part.local);
-          return { matrix, surface: mountSurface(p, venue.hall) };
+          const sphere = new Sphere(local.center.clone().applyMatrix4(matrix), local.radius * matrix.getMaxScaleOnAxis());
+          return { matrix, surface: mountSurface(p, venue.hall), sphere };
         });
         mesh.name = `hall:${module}:${k}`;
         mesh.userData.hallModule = module;
@@ -85,25 +101,29 @@ export function Hall({ kit, venue, layout, apiRef }: Props) {
     return meshes;
   }, [kit, hall, venue]);
 
-  // Cutaway: modules on a wall or ceiling the camera is outside of are left out, so overview and
-  // section views look into the room. Rewritten only when the camera crosses a wall plane.
-  const cut = useRef<string | null>(null);
+  // Each frame the camera has moved: drop placements outside the view frustum (phone triangle budget)
+  // and, as a cutaway, those on a wall or ceiling the camera is outside of, so overview and section
+  // views look into the room.
+  const last = useRef<Matrix4 | null>(null);
+  const frustum = useMemo(() => new Frustum(), []);
+  const viewProj = useMemo(() => new Matrix4(), []);
   useFrame(({ camera }) => {
+    camera.updateMatrixWorld();
+    viewProj.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+    if (last.current && last.current.equals(viewProj)) return;
+    last.current = viewProj.clone();
+    frustum.setFromProjectionMatrix(viewProj);
     const hide = hiddenSurfaces([camera.position.x, camera.position.y, camera.position.z], venue.hall);
-    const key = hide.join(",");
-    if (key === cut.current) return;
-    cut.current = key;
     for (const { mesh, items } of modules) {
       let n = 0;
-      for (const it of items) if (!hide.includes(it.surface)) mesh.setMatrixAt(n++, it.matrix);
+      for (const it of items) if (!hide.includes(it.surface) && frustum.intersectsSphere(it.sphere)) mesh.setMatrixAt(n++, it.matrix);
       mesh.count = n;
       mesh.visible = n > 0;
       mesh.instanceMatrix.needsUpdate = true;
-      mesh.computeBoundingSphere();
     }
   });
   useEffect(() => {
-    cut.current = null;
+    last.current = null;
   }, [modules]);
 
   useEffect(() => {

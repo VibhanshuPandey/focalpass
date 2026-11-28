@@ -72,12 +72,27 @@ export function VenueScene(props: Props) {
   );
 }
 
-function VenueCanvas({ venue, layout, store, occupancy, className }: Props) {
+function VenueCanvas({ venue, layout, store, occupancy, className, onFail }: Props) {
   const mode = useStore(store, (s) => s.mode);
   return (
     // data-touch drives touch-action in globals.css: one-finger swipes scroll the page except in seat view.
     <div className={className} data-testid="venue-canvas" data-touch={mode === "seat" ? "look" : "scroll"}>
-      <Canvas dpr={[1, 2]} camera={{ fov: 50, near: 0.05, far: 400 }} gl={{ antialias: true }}>
+      <Canvas
+        dpr={[1, 2]}
+        camera={{ fov: 50, near: 0.05, far: 400 }}
+        gl={{ antialias: true }}
+        onCreated={({ gl }) =>
+          // a lost context (phone GPU reset, memory pressure) falls back to the 2D grid
+          gl.domElement.addEventListener(
+            "webglcontextlost",
+            (e) => {
+              e.preventDefault();
+              onFail?.();
+            },
+            { once: true },
+          )
+        }
+      >
         <color attach="background" args={["#0b0d12"]} />
         <Scene venue={venue} layout={layout} store={store} occupancy={occupancy} />
         <DevTools />

@@ -21,4 +21,5 @@ Design: docs/superpowers/specs/2026-11-25-focalpass-design.md. Plans: docs/super
 - The 3D canvas never traps vertical page scroll on phones.
 - Every UI change: check desktop 1440x900 and phones 360x640, 390x664 before commit; name the UX law behind each UI decision in the commit body.
 - Dev tools (leva, stats) load only in development.
-- Clean look: plain shapes, lighting, colour by price category. No textures, crowds or video until phase 6.
+- Seats and hall come from the Blender kit (`public/models/kit`, rebuilt by `pnpm art:build`); no crowds or video until phase 6.
+- Browser tests render on the machine's GPU; set `E2E_SWIFTSHADER=1` to force software WebGL (about 1 FPS with the kit, so time-bound tests fail there).

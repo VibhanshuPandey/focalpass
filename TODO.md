@@ -1,6 +1,26 @@
 # FocalPass: where we are
 
-Updated 2026-11-27. **Resume here.**
+Updated 2026-11-28. **Resume here.**
+
+## Plan 2: engine foundations (2026-11-28, native run) - DONE, waiting for review
+
+Plan: `docs/superpowers/plans/2026-11-27-engine-foundations.md`. Ledger with every ruling: `.superpowers/sdd/2026-11-27-engine-foundations/progress.md` (git-ignored).
+
+- [x] Task 1 schema v2: seat types, Silver/Gold variants, 1.2 m aisles, hall box
+- [x] Task 2 hall layout from the venue (port of vignette.py) + `pnpm export:layout` -> art/out/layout/grand-cinema.json
+- [x] Task 3 LOD policy (hero = selected + 3 nearest, LOD1 < 13 m) and recliner poses
+- [x] Task 4 kit loader (meshopt GLBs + WebP) with a phase-1 fallback when the kit cannot load
+- [x] Task 5 kit seats: instanced per tier/LOD/primitive, Gold, status glow (available / selected / sold), recline 1.2 s, picking on any part, sold seats shown dark in 3D and grid
+- [x] Task 6 hall: steps, side stairs + landings + rails, stage, frame, panels, coves, clouds, exits; cutaway for overview/section
+- [x] Task 7 lighting states pre-show / trailers / film (store `setLighting`), egress lights always on
+- [x] Task 8 budgets in the production build. Measured: overview 67k tris / 39 calls; worst seat (K4, computed) 132k / 54 desktop, 122k / 47 at 390x664; kit 520 KB of 2 MB; lost WebGL context falls back to the grid.
+
+Venue changes (spec line 105 allows them): hall width 17.6 -> 19.2 m (wider aisles pushed the rows into the side stairs), recliner rake 0.55 -> 0.51 m (3 x 0.17 m risers).
+Test infra: e2e now uses the GPU by default (`E2E_SWIFTSHADER=1` for the old software path).
+Not done in plan 2 (plan 3): visitor buttons for recline / lighting / Scope-Flat, picture on the screen, moviegoers, seat inspector + scores, accessibility markings. `art/kit/vignette.py` still has the old aisles/rake (Blender review hall only).
+
+**Next:** owner looks at it (`pnpm dev` -> http://localhost:3100/cinema), Codex review, then plan 3.
+
 
 ## Plan 1 progress (2026-11-27, native run)
 

@@ -1,13 +1,82 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
+import cinema from "../../src/venue/venues/grand-cinema.json";
+import { parseVenue } from "../../src/venue/schema";
+import { layoutVenue } from "../../src/venue/layout";
+import { assignLods, venueTriangles } from "../../src/venue/lod";
+import { eyePoint } from "../../src/venue/camera";
+import { kit } from "../../src/venue/kitManifest";
+import { cameraSettled } from "../e2e/helpers";
 
-test("production build ships no dev panels and keeps one seat mesh per tier", async ({ page }) => {
+const TRI_CAP = 150_000;
+const CALL_CAP = 60;
+const KIT_BYTES = 2 * 1024 * 1024;
+
+const { seats } = layoutVenue(parseVenue(cinema));
+/** The seat whose own view draws the most seat triangles under the manifest LOD policy (computed, not hard-coded). */
+const worst = seats
+  .map((s) => ({ id: s.id, tris: venueTriangles(seats, assignLods(seats, eyePoint(s), kit.standard.lodPolicy, s.id)) }))
+  .sort((a, b) => b.tris - a.tris)[0];
+
+async function openReady(page: Page) {
   await page.goto("/cinema");
-  await page.waitForFunction(() => (window as unknown as { __focalpass?: { ready: boolean } }).__focalpass?.ready === true);
-  // Only the venue canvas: drei <Stats/> would add its own canvases.
+  await page.waitForFunction(() => window.__focalpass?.ready === true, null, { timeout: 30_000 });
+  await expect.poll(() => page.evaluate(() => window.__focalpass!.hallInstances()), { timeout: 30_000 }).not.toBeNull();
+  await expect.poll(() => page.evaluate(() => window.__focalpass!.instancesTotal()), { timeout: 30_000 }).toBe(seats.length);
+}
+
+/** Render info of a frame drawn after the scene has settled. */
+async function frameInfo(page: Page) {
+  await page.waitForTimeout(400);
+  return page.evaluate(() => window.__focalpass!.renderInfo());
+}
+
+for (const vp of [
+  { name: "desktop", width: 1440, height: 900 },
+  { name: "phone-390", width: 390, height: 664 },
+]) {
+  test.describe(vp.name, () => {
+    test.use({ viewport: { width: vp.width, height: vp.height } });
+
+    test(`overview and the worst seat view (${worst.id}) stay within ${TRI_CAP} tris and ${CALL_CAP} draw calls`, async ({ page }) => {
+      await openReady(page);
+      const over = await frameInfo(page);
+      await page.evaluate((id) => window.__focalpass!.selectSeat(id), worst.id);
+      await cameraSettled(page);
+      const seat = await frameInfo(page);
+      console.log(vp.name, "overview", JSON.stringify(over), "seat", worst.id, JSON.stringify(seat));
+      for (const r of [over, seat]) {
+        expect(r.triangles).toBeLessThanOrEqual(TRI_CAP);
+        expect(r.calls).toBeLessThanOrEqual(CALL_CAP);
+      }
+    });
+  });
+}
+
+test("the kit downloads in at most 2 MB", async ({ page }) => {
+  await openReady(page);
+  const bytes = await page.evaluate(() =>
+    (performance.getEntriesByType("resource") as PerformanceResourceTiming[])
+      .filter((e) => e.name.includes("/models/kit/"))
+      .reduce((n, e) => n + (e.encodedBodySize || e.transferSize), 0),
+  );
+  console.log("kit bytes", bytes);
+  expect(bytes).toBeGreaterThan(0);
+  expect(bytes).toBeLessThanOrEqual(KIT_BYTES);
+});
+
+test("a lost WebGL context falls back to the seat grid", async ({ page }) => {
+  await openReady(page);
+  await page.evaluate(() => {
+    const c = document.querySelector("[data-testid=venue-canvas] canvas") as HTMLCanvasElement;
+    (c.getContext("webgl2") ?? c.getContext("webgl"))!.getExtension("WEBGL_lose_context")!.loseContext();
+  });
+  await expect(page.getByText("3D view is not available on this device")).toBeVisible();
+  await expect(page.getByTestId("seat-grid")).toBeVisible();
+});
+
+test("production build ships no dev panels", async ({ page }) => {
+  await openReady(page);
+  // only the venue canvas: drei <Stats/> would add its own canvases
   expect(await page.locator("canvas").count()).toBe(1);
-  for (const id of ["stalls-0", "stalls-1", "stalls-2", "recliners-0", "recliners-1"]) {
-    await page.evaluate((s) => (window as unknown as { __focalpass: { selectSection(x: string): void } }).__focalpass.selectSection(s), id);
-  }
-  const meshes = await page.evaluate(() => (window as unknown as { __focalpass: { seatMeshes(): number } }).__focalpass.seatMeshes());
-  expect(meshes).toBe(2);
+  expect(await page.evaluate(() => window.__focalpass!.seatMeshes())).toBeGreaterThan(0);
 });
