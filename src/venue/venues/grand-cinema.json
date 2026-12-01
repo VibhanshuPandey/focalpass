@@ -30,7 +30,7 @@
       "name": "Stalls",
       "baseY": 0,
       "baseZ": 6,
-      "rakeStepY": 0.32,
+      "rakeStepY": 0.3,
       "rowSpacingZ": 1,
       "curveRadius": 20,
       "seatSpacingX": 0.55,
@@ -52,7 +52,8 @@
             5,
             17
           ],
-          "category": "silver"
+          "category": "silver",
+          "rise": 0.3
         },
         {
           "label": "C",
@@ -61,7 +62,8 @@
             5,
             17
           ],
-          "category": "silver"
+          "category": "silver",
+          "rise": 0.3
         },
         {
           "label": "D",
@@ -70,7 +72,8 @@
             5,
             17
           ],
-          "category": "silver"
+          "category": "silver",
+          "rise": 0.3
         },
         {
           "label": "E",
@@ -79,7 +82,8 @@
             5,
             17
           ],
-          "category": "gold"
+          "category": "gold",
+          "rise": 0.32
         },
         {
           "label": "F",
@@ -88,7 +92,8 @@
             5,
             17
           ],
-          "category": "gold"
+          "category": "gold",
+          "rise": 0.34
         },
         {
           "label": "G",
@@ -97,7 +102,8 @@
             5,
             17
           ],
-          "category": "gold"
+          "category": "gold",
+          "rise": 0.45
         },
         {
           "label": "H",
@@ -106,7 +112,8 @@
             5,
             17
           ],
-          "category": "gold"
+          "category": "gold",
+          "rise": 0.45
         },
         {
           "label": "I",
@@ -115,7 +122,8 @@
             5,
             17
           ],
-          "category": "gold"
+          "category": "gold",
+          "rise": 0.45
         },
         {
           "label": "J",
@@ -124,17 +132,18 @@
             5,
             17
           ],
-          "category": "gold"
+          "category": "gold",
+          "rise": 0.45
         }
       ]
     },
     {
       "id": "recliners",
       "name": "Recliners",
-      "baseY": 4.2,
-      "baseZ": 16.6,
+      "baseY": 4.45,
+      "baseZ": 17.8,
       "rakeStepY": 0.51,
-      "rowSpacingZ": 1.4,
+      "rowSpacingZ": 2,
       "curveRadius": 30,
       "seatSpacingX": 0.95,
       "seatType": "recliner",
@@ -154,14 +163,15 @@
           "aisles": [
             5
           ],
-          "category": "recliner"
+          "category": "recliner",
+          "rise": 0.92
         }
       ]
     }
   ],
   "hall": {
     "width": 19.2,
-    "backZ": 20.5,
+    "backZ": 21.5,
     "height": 11
   },
   "accessibility": {

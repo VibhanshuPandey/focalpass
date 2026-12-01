@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import type { Venue } from "@/venue/schema";
+import { rowFloorY } from "@/venue/rake";
 import { riserGeometry } from "./geometry";
 
 /** Floor plus a curved step under every row (so raised rows do not float). */
@@ -8,7 +9,7 @@ export function Room({ venue }: { venue: Venue }) {
     const out: { key: string; geometry: ReturnType<typeof riserGeometry> }[] = [];
     for (const tier of venue.tiers) {
       tier.rows.forEach((row, r) => {
-        const y = tier.baseY + r * tier.rakeStepY;
+        const y = rowFloorY(tier, r);
         if (y < 0.02) return;
         const radius = tier.curveRadius + r * tier.rowSpacingZ;
         const centreZ = tier.baseZ + r * tier.rowSpacingZ - radius;

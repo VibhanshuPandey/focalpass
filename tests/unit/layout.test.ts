@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import cinema from "@/venue/venues/grand-cinema.json";
-import { parseVenue } from "@/venue/schema";
+import { rowFloorY, parseVenue } from "@/venue/schema";
 import { layoutVenue, type Seat } from "@/venue/layout";
 
 const venue = parseVenue(cinema);
@@ -25,6 +25,17 @@ describe("layoutVenue", () => {
     expect(byId.has("stalls-A-1")).toBe(true);
     expect(byId.has("stalls-A-22")).toBe(true);
     expect(byId.has("recliners-L-10")).toBe(true);
+  });
+
+  test("a row's own rise overrides the tier rake; rows after it keep the rake", () => {
+    const raw = structuredClone(cinema) as typeof cinema & { tiers: { rows: { rise?: number }[] }[] };
+    raw.tiers[0].rows[3].rise = 0.5;
+    const v = parseVenue(raw);
+    const y = (row: string) => layoutVenue(v).seats.find((s) => s.id === `stalls-${row}-1`)!.position[1];
+    const t = v.tiers[0];
+    expect(y("D") - y("C")).toBeCloseTo(0.5, 9);
+    expect(y("E") - y("D")).toBeCloseTo(t.rows[4].rise ?? t.rakeStepY, 9);
+    expect(rowFloorY(t, 3)).toBeCloseTo(y("D"), 9);
   });
 
   test("each row sits higher and further back than the row in front", () => {

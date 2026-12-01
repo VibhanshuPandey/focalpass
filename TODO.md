@@ -16,12 +16,11 @@ Plan: `docs/superpowers/plans/2026-11-28-inspector-and-scores.md`. Ledger with e
 
 **After any venue change:** run `pnpm inspect` and commit `src/venue/scores/grand-cinema.json` (without it the site shows no scores). `python art/inspect_seats.py --scores-only` rescores the last run without Blender.
 
-**What the inspector says about grand-cinema (owner to decide):**
-- Footrest fails on all 20 recliners: row K has 0.09 m of walkway before the platform edge; in row L the extended footrest reaches over the reclined K seat in front by about 0.27 m ("footrest clash", near the reclined person's head height). Row pitch 1.4 m; kit: footrest tip 0.86 m ahead, reclined back 0.80 m behind. The spec allows the venue to change here: recliner pitch about 2.0 m and a deeper K platform would pass.
-- Score formula choice to confirm: a seat with nobody in front gets full C-value credit (40 points), so front-row A seats score up to 59 although they are flagged steep and too close.
-- Low sightline (C < 60 mm) in 70 seats, rows G-J and L: the stalls rise 0.32 m every row, and a constant rake loses clearance toward the back. A real fix is a rake that grows row by row.
-- Too close (screen fills > 60 deg): 188 of 240 seats; F9 sees 78 deg (the curved screen wraps toward you). Owner kept the immersive front rows; scores reflect it.
-- Steep (top of the picture > 35 deg up): 58 seats, rows A-C. Off centre > 30 deg: 50 seats.
+**Venue fixes from the inspector (owner asked 2026-12-01, done):**
+- Recliners: rows 2.0 m apart (was 1.4), platform 1.2 m in front of each recliner, 1.2 m cross-aisle behind row J, back wall at 21.5 m. Footrest walkway now K 0.34 m, L 0.31 m (pass 0.30); no clash.
+- Rake grows toward the back: per-row `rise` in the venue JSON (stalls 0.30 -> 0.45 m, recliners at 4.45 m, L +0.92 m), designed so every stalls seat has C >= 90 mm (good) and reclined recliners >= 60 mm. Aisle steps split each rise into even 15-17.8 cm risers.
+- Front-row scoring: left as the spec formula; with the rake fixed the stalls score rises front to back (A avg 48, F 70, J 86, recliners 92-95), so row A is clearly last.
+- Still flagged by design (owner kept immersive front rows): too close 188, steep 58 (rows A-C), off centre 50.
 
 **Next:** owner looks at it (`pnpm dev` -> http://localhost:3100/cinema, Seats tab -> Best views; open F9). Then decide on the venue fixes above, the pitch-site opening, or phase 2.
 

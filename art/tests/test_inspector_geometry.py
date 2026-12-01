@@ -73,12 +73,37 @@ def test_wheelchair_space_is_inspected_at_its_eye_point():
 
 
 def test_overlapping_footrest_is_a_clash_not_a_tight_walkway():
+    # hand-built: two recliner rows 1.4 m apart (the old grand-cinema pitch) clash; a short platform edge is tight
+    import copy
+    lay = copy.deepcopy(LAY)
     kit = {"tip_reach": 0.86, "back_reach": 0.7966}
-    l5 = g.seat_report(LAY, next(s["id"] for s in LAY["seats"] if s["row"] == "L" and s["number"] == 5), kit)
-    assert l5["checks"]["footrest_walkway"]["value"] < 0
-    assert "footrest clash" in l5["flags"] and "tight footrest walkway" not in l5["flags"], l5["flags"]
-    k5 = g.seat_report(LAY, next(s["id"] for s in LAY["seats"] if s["row"] == "K" and s["number"] == 5), kit)
-    assert 0 <= k5["checks"]["footrest_walkway"]["value"] < 0.3 and "tight footrest walkway" in k5["flags"]
+    l5 = next(s for s in lay["seats"] if s["row"] == "L" and s["number"] == 5)
+    k5 = next(s for s in lay["seats"] if s["row"] == "K" and s["number"] == 5)
+    assert g.footrest_walkway(l5, {**k5, "position": [k5["position"][0], k5["position"][1], l5["position"][2] - 1.4]}, kit, 1.2) < 0
+    for s in lay["seats"]:
+        if s["row"] == "K":
+            s["position"][2] = l5["position"][2] - 1.4 if s["number"] == 5 else s["position"][2]
+    r = g.seat_report(lay, l5["id"], kit)
+    assert "footrest clash" in r["flags"] and "tight footrest walkway" not in r["flags"], r["flags"]
+    lay2 = copy.deepcopy(LAY)
+    for b in lay2["hall"]["bands"]:
+        if b["row"] == "K":
+            b["inner"] += 0.25          # platform edge 0.95 m ahead instead of 1.2
+    r = g.seat_report(lay2, k5["id"], kit)
+    assert 0 <= r["checks"]["footrest_walkway"]["value"] < 0.3 and "tight footrest walkway" in r["flags"], r
+
+
+def test_grand_cinema_every_seat_sees_over_the_head_in_front_and_footrests_fit():
+    # 2026-12-01 venue fix: per-row rises (0.30 -> 0.45 m stalls, recliners 4.45 / +0.92 m) and 2 m
+    # recliner rows with a 1.2 m platform in front
+    kit = {"tip_reach": 0.86, "back_reach": 0.7966}
+    for s in LAY["seats"]:
+        r = g.seat_report(LAY, s["id"], kit)
+        bad = {"low sightline", "low sightline reclined", "footrest clash", "tight footrest walkway"} & set(r["flags"])
+        assert not bad, (s["id"], bad)
+        c = r["checks"]["c_value"]["value"]
+        if s["tierId"] == "stalls" and c is not None:
+            assert c >= 90, (s["id"], c)
 
 
 def test_every_seat_has_every_check():

@@ -1,5 +1,6 @@
 import type { SeatType, Variant, Venue } from "./schema";
 import { accessOf, type Access } from "./accessibility";
+import { rowFloorY } from "./rake";
 
 export type Vec3 = [number, number, number];
 
@@ -72,7 +73,7 @@ export function layoutVenue(venue: Venue): Layout {
       const radius = tier.curveRadius + r * tier.rowSpacingZ;
       const apexZ = tier.baseZ + r * tier.rowSpacingZ;
       const centreZ = apexZ - radius;
-      const y = tier.baseY + r * tier.rakeStepY;
+      const y = rowFloorY(tier, r);
       const span = (row.seats - 1) * tier.seatSpacingX + row.aisles.length * tier.aisleWidth;
       const variant = venue.categories[row.category].variant;
 

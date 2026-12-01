@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { seatFloors } from "./accessibility";
+export { rowFloorY } from "./rake";
 
 const num = z.number().finite();
 const pos = num.positive();
@@ -10,6 +11,8 @@ const rowSchema = z.object({
   /** Gap after seat n (1-based): [6, 16] puts aisles after seats 6 and 16. */
   aisles: z.array(z.number().int()),
   category: z.string().min(1),
+  /** Floor height above the row in front, metres (default: the tier's rakeStepY). Ignored on a tier's first row. */
+  rise: pos.optional(),
 });
 
 const tierSchema = z.object({

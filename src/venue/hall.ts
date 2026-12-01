@@ -1,6 +1,7 @@
 import { kit } from "./kitManifest";
 import type { Layout, Seat, Vec3 } from "./layout";
 import type { Tier, Venue } from "./schema";
+import { rowFloorY } from "./rake";
 
 /** A kit hall module instance in engine space. Rotation is a three.js Euler in order "YXZ". */
 export type Placement = {
@@ -115,8 +116,15 @@ export function hiddenSurfaces(eye: Vec3, hall: HallBox): Surface[] {
   return out;
 }
 
-/** Depth of the band in front of the seat origin (seat + legroom), metres. */
-const SEAT_FRONT = { standard: 0.55, recliner: 0.95 } as const;
+/**
+ * Depth of the band in front of the seat origin (seat + legroom), metres. Recliners: the extended
+ * footrest reaches 0.86 m, plus a 0.3 m walkway in front of it (seat inspector, 2026-12-01).
+ */
+const SEAT_FRONT = { standard: 0.55, recliner: 1.2 } as const;
+/** Clear cross-aisle behind the last row of a lower tier, metres. */
+const CROSS_AISLE = 1.2;
+/** Largest aisle step riser, metres. */
+const STEP_MAX = 0.178;
 const STAIR_WIDTH = 1.8;
 
 const rowSpan = (tier: Tier, r: number) => {
@@ -139,26 +147,28 @@ export function layoutHall(venue: Venue, layout: Layout): HallLayout {
   const stalls = venue.tiers.find((t) => t.seatType === "standard") ?? venue.tiers[0];
   const rec = venue.tiers.find((t) => t.seatType === "recliner");
   const top = venue.tiers[venue.tiers.length - 1];
-  const topY = top.baseY + (top.rows.length - 1) * top.rakeStepY;
+  const topY = rowFloorY(top, top.rows.length - 1);
 
   // curved stadium steps
-  for (const tier of venue.tiers) {
+  venue.tiers.forEach((tier, ti) => {
     const cy = tier.baseZ - tier.curveRadius;
     const front = SEAT_FRONT[tier.seatType];
     const isTop = tier === top;
+    const next = venue.tiers[ti + 1];
     tier.rows.forEach((row, r) => {
       const rad = tier.curveRadius + r * tier.rowSpacingZ;
       const r0 = rad - front;
       const last = r === tier.rows.length - 1;
       let r1 = r0 + tier.rowSpacingZ;
-      if (last) r1 = isTop ? BACK - cy + 2 : rad + 1.2; // top tier runs to the back wall; else a cross-aisle
-      const y = tier.baseY + r * tier.rakeStepY;
+      // top tier runs to the back wall; a lower tier's last row floors the cross-aisle up to the next riser
+      if (last) r1 = isTop ? BACK - cy + 2 : Math.max(rad + CROSS_AISLE, next.baseZ - SEAT_FRONT[next.seatType] - cy + 0.3);
+      const y = rowFloorY(tier, r);
       if (y <= 0) return;
       let half = Math.asin(Math.min(1, WALL / r1));
       if (tier.seatType === "standard") half = Math.min(half, (rowSpan(tier, r) / 2 + 0.45) / r1);
       bands.push({ tierId: tier.id, row: row.label, centreZ: cy, inner: r0, outer: r1, halfAngle: half, height: y });
     });
-  }
+  });
 
   // wall dressing: panels, coves, speakers, exits (+ doors)
   const backFloor = topY;
@@ -177,15 +187,18 @@ export function layoutHall(venue: Venue, layout: Layout): HallLayout {
     place("SM_ExitDoor", [x, BACK - 1.9, backFloor], yaw);
   }
 
-  // stalls aisles: a half-step and a step light in front of every raised row
+  // stalls aisles: each row's rise is split into even steps of at most STEP_MAX; all but the last step
+  // stand in front of the row's riser (the riser itself is the last), plus a step light
   {
     const cy = stalls.baseZ - stalls.curveRadius;
     stalls.rows.forEach((row, r) => {
       if (r === 0) return;
       const rad = stalls.curveRadius + r * stalls.rowSpacingZ;
       const r0 = rad - SEAT_FRONT.standard;
-      const yPrev = stalls.baseY + (r - 1) * stalls.rakeStepY;
-      const y = yPrev + stalls.rakeStepY;
+      const yPrev = rowFloorY(stalls, r - 1);
+      const y = rowFloorY(stalls, r);
+      const steps = Math.max(2, Math.ceil((y - yPrev) / STEP_MAX - 1e-9));
+      const tread = steps === 2 ? 0.42 : 0.3;
       const span = rowSpan(stalls, r);
       row.aisles.forEach((a, k) => {
         const arcA = (a - 1) * stalls.seatSpacingX + k * stalls.aisleWidth;
@@ -199,11 +212,11 @@ export function layoutHall(venue: Venue, layout: Layout): HallLayout {
           rotationY: th,
           x0: -0.25,
           x1: 0.25,
-          z0: -0.42,
+          z0: -(steps - 1) * tread,
           z1: 0,
           y0: yPrev,
-          y1: yPrev + stalls.rakeStepY / 2,
-          risers: 1,
+          y1: yPrev + ((y - yPrev) * (steps - 1)) / steps,
+          risers: steps - 1,
           landing: 0,
         });
         const X = -ex;
@@ -231,8 +244,9 @@ export function layoutHall(venue: Venue, layout: Layout): HallLayout {
     const yF2 = kFront - nFl * tread;
     const yF1 = yF2 - land - (nFl - 1) * tread;
     const hMid = nFl * rise;
-    const klRisers = Math.max(1, Math.round(rec.rakeStepY / 0.17));
-    const klRise = rec.rakeStepY / klRisers;
+    const recL = rowFloorY(rec, 1);
+    const klRisers = Math.max(1, Math.ceil((recL - rec.baseY) / STEP_MAX - 1e-9));
+    const klRise = (recL - rec.baseY) / klRisers;
     const klTread = sr.stepTread;
 
     const stairLights = (bx0: number, z0: number, y0: number, n: number, r: number, t: number, every: number) => {
@@ -249,7 +263,7 @@ export function layoutHall(venue: Venue, layout: Layout): HallLayout {
       stairLights(a, yF1, 0, nFl, rise, tread, 2);
       flight(`side-${name}-2`, a, b, yF2, kFront, hMid, rec.baseY, nFl);
       stairLights(a, yF2, hMid, nFl, rise, tread, 2);
-      flight(`side-${name}-KL`, a, b, lFront - klRisers * klTread, lFront, rec.baseY, rec.baseY + rec.rakeStepY, klRisers);
+      flight(`side-${name}-KL`, a, b, lFront - klRisers * klTread, lFront, rec.baseY, recL, klRisers);
       stairLights(a, lFront - klRisers * klTread, rec.baseY, klRisers, klRise, klTread, 1);
 
       for (const x of [side * (sx0 + 0.06), side * (sx1 - 0.08)]) {
@@ -273,7 +287,7 @@ export function layoutHall(venue: Venue, layout: Layout): HallLayout {
 
     // centre recliner aisle K -> L, with a rail
     const lC = cyR + lFrontR;
-    flight("centre-KL", -0.5, 0.5, lC - klRisers * klTread, lC, rec.baseY, rec.baseY + rec.rakeStepY, klRisers);
+    flight("centre-KL", -0.5, 0.5, lC - klRisers * klTread, lC, rec.baseY, recL, klRisers);
     stairLights(-0.5, lC - klRisers * klTread, rec.baseY, klRisers, klRise, klTread, 1);
     const klScale = klRise / sr.stepRise;
     for (let i = 0; i < klRisers - 1; i++)

@@ -117,11 +117,34 @@ describe("layoutHall on grand-cinema", () => {
     for (const f of hall.flights) {
       const rise = (f.y1 - f.y0) / f.risers;
       const tread = (f.z1 - f.z0) / f.risers;
-      expect(rise, f.id).toBeGreaterThanOrEqual(0.15);
-      expect(rise, f.id).toBeLessThanOrEqual(0.178);
+      expect(rise, f.id).toBeGreaterThanOrEqual(0.15 - 1e-9); // floor heights are sums of rises: 0.6 - 0.3 = 0.2999...
+      expect(rise, f.id).toBeLessThanOrEqual(0.178 + 1e-9);
       expect(tread, f.id).toBeGreaterThanOrEqual(0.28);
       expect(f.risers, f.id).toBeLessThanOrEqual(16);
     }
+  });
+
+  test("recliner platforms reach 1.2 m in front of each seat: extended footrest (0.86 m) + 0.3 m walkway", () => {
+    for (const b of hall.bands.filter((x) => x.tierId === "recliners")) {
+      const tier = venue.tiers.find((t) => t.id === "recliners")!;
+      const r = tier.rows.findIndex((row) => row.label === b.row);
+      expect(tier.curveRadius + r * tier.rowSpacingZ - b.inner, b.row).toBeCloseTo(1.2, 6);
+    }
+  });
+
+  test("a 1.2 m cross-aisle runs behind the last stalls row, floored up to the recliner riser", () => {
+    const stalls = venue.tiers[0];
+    const rec = venue.tiers.find((t) => t.seatType === "recliner")!;
+    const lastApex = stalls.baseZ + (stalls.rows.length - 1) * stalls.rowSpacingZ;
+    const kFront = rec.baseZ - 1.2;
+    expect(kFront - (lastApex + 0.35)).toBeGreaterThanOrEqual(1.2);
+    const j = hall.bands.find((b) => b.tierId === "stalls" && b.row === stalls.rows.at(-1)!.label)!;
+    expect(j.centreZ + j.outer).toBeGreaterThanOrEqual(kFront);
+  });
+
+  test("recliner rows are 2 m apart so an extended footrest clears the reclined seat in front", () => {
+    const rec = venue.tiers.find((t) => t.seatType === "recliner")!;
+    expect(rec.rowSpacingZ - 0.86 - 0.8).toBeGreaterThanOrEqual(0.3);
   });
 
   test("side stairs reach the recliner tier through a landing", () => {
