@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-> **Status: written 2026-11-28, NOT approved for execution.** The owner asked for this plan to be written only. Do not start it until the owner says so.
+> **Status: written 2026-11-28; executed 2026-12-01 after the owner said go.** Deviations are rulings in the ledger (.superpowers/sdd/2026-11-28-inspector-and-scores/progress.md).
 
 **Goal:** Every seat's view is checked by numbers before a visitor sees it: a Blender inspector (headless, all seats or one) reports sightline, viewing angles, clearance, the fly-in camera's physics and lighting, renders the view upright and reclined, and turns the numbers into 0-100 seat scores that the site shows on the seat map.
 

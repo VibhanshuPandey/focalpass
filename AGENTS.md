@@ -23,3 +23,7 @@ Design: docs/superpowers/specs/2026-11-25-focalpass-design.md. Plans: docs/super
 - Dev tools (leva, stats) load only in development.
 - Seats and hall come from the Blender kit (`public/models/kit`, rebuilt by `pnpm art:build`); no crowds or video until phase 6.
 - Browser tests render on the machine's GPU; set `E2E_SWIFTSHADER=1` to force software WebGL (about 1 FPS with the kit, so time-bound tests fail there).
+
+## Seat scores
+
+Seat scores come from the seat inspector (`pnpm inspect`, headless Blender, art/inspector). After any venue change, run it and commit `src/venue/scores/<venue>.json`; until then the site shows no scores (the file's venueHash no longer matches). Never edit the scores file by hand.

@@ -1,6 +1,27 @@
 # FocalPass: where we are
 
-Updated 2026-11-28. **Resume here.**
+Updated 2026-12-01. **Resume here.**
+
+## Plan 4: fly-in path, seat inspector, seat scores (2026-12-01) - DONE
+
+Plan: `docs/superpowers/plans/2026-11-28-inspector-and-scores.md`. Ledger with every ruling: `.superpowers/sdd/2026-11-28-inspector-and-scores/progress.md` (git-ignored).
+
+- [x] Task 1 fly-in: one shared eased swoop (`src/venue/flyPath.ts`), 1.2-2.5 s, wall clock. Owner chose a fast UI flight over real camera-rig limits (cablecam meant 5-11 s per seat tap). `pnpm export:layout` samples it for desktop and phone.
+- [x] Task 2 review hall (`art/kit/vignette.py`) now built from the layout export (19.2 m room, 1.2 m aisles, every module placement); `art/tools/camera_check.py` copied into the repo.
+- [x] Task 3 seat inspector: `pnpm inspect` (all seats) or `pnpm inspect -- --seat stalls-F-9 --render` (PNG views). Output in `art/out/inspector/grand-cinema/` (per-seat JSON, summary.json, summary.csv). Runtime 5-12 min for 240 seats.
+  - Found and fixed: the fly-in grazed a ceiling cloud; ceiling modules now stay hidden until the camera is 1 m below the ceiling.
+- [x] Task 4 scores 0-100 (C-value 40, vertical 20, horizontal 20, off-centre 20) in `src/venue/scores/grand-cinema.json`, trusted only while its venueHash matches the venue JSON.
+- [x] Task 5 scores on the seat map: view score in every seat label, a star on the best seat(s) per category, a "Best views" chip (top 10% per category), score + plain-words flags in the seat view bar.
+
+**After any venue change:** run `pnpm inspect` and commit `src/venue/scores/grand-cinema.json` (without it the site shows no scores). `python art/inspect_seats.py --scores-only` rescores the last run without Blender.
+
+**What the inspector says about grand-cinema (owner to decide):**
+- Footrest walkway fails on all 20 recliners: row K has 0.09 m before the platform edge, row L's footrest overlaps the reclined K back by about 0.27 m (row pitch 1.4 m; kit: footrest tip 0.86 m ahead, reclined back 0.80 m behind). The spec allows the venue to change here: recliner pitch about 2.0 m and a deeper K platform would pass.
+- Low sightline (C < 60 mm) in 70 seats, rows G-J and L: the stalls rise 0.32 m every row, and a constant rake loses clearance toward the back. A real fix is a rake that grows row by row.
+- Too close (screen fills > 60 deg): 188 of 240 seats; F9 sees 78 deg (the curved screen wraps toward you). Owner kept the immersive front rows; scores reflect it.
+- Steep (top of the picture > 35 deg up): 58 seats, rows A-C. Off centre > 30 deg: 50 seats.
+
+**Next:** owner looks at it (`pnpm dev` -> http://localhost:3100/cinema, Seats tab -> Best views; open F9). Then decide on the venue fixes above, the pitch-site opening, or phase 2.
 
 ## Plan 3: seat view controls, picture, audience (2026-11-28) - DONE
 
