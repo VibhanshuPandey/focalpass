@@ -50,8 +50,9 @@ def test_equal_scores_share_a_rank():
 
 
 def test_write_scores_shape_and_hash():
-    s = sc.write_scores(REPORTS, VENUE, out_path=None)
-    assert s["venue"] == "grand-cinema" and len(s["venueHash"]) == 40 and "40%" in s["formula"]
+    s = sc.write_scores(REPORTS, VENUE, out_path=None, layout=LAY)
+    assert s["venue"] == "grand-cinema" and len(s["venueHash"]) == 40 and len(s["layoutHash"]) == 40 and "40%" in s["formula"]
+    assert sc._r4(0.00005) == 0.0001 and sc._r4(-0.00005) == 0.0 and sc._r4(1.23456) == 1.2346
     assert set(s["seats"]) == {x["id"] for x in LAY["seats"]}
     one = s["seats"]["stalls-F-9"]
     assert set(one) == {"score", "rankInCategory", "rankInVenue", "category", "flags"} and "too close" in one["flags"]

@@ -2,8 +2,9 @@ import { describe, expect, test } from "vitest";
 import cinema from "@/venue/venues/grand-cinema.json";
 import { parseVenue } from "@/venue/schema";
 import { layoutVenue } from "@/venue/layout";
-import { layoutHall, blenderToEngine, mountSurface, hiddenSurfaces, CEILING_ZONE } from "@/venue/hall";
+import { layoutHall, blenderToEngine, mountSurface, hiddenSurfaces, CUTAWAY_ZONE } from "@/venue/hall";
 import { kit } from "@/venue/kitManifest";
+import { eyePoint } from "@/venue/camera";
 
 const venue = parseVenue(cinema);
 const layout = layoutVenue(venue);
@@ -86,8 +87,22 @@ describe("cutaway", () => {
 
   test("ceiling modules stay hidden until the camera is below the cloud layer (fly-in dives through it)", () => {
     expect(hiddenSurfaces([0, box.height - 0.5, 10], box)).toEqual(["ceiling"]);
-    expect(hiddenSurfaces([0, box.height - CEILING_ZONE - 0.01, 10], box)).toEqual([]);
-    expect(CEILING_ZONE).toBe(1);
+    expect(hiddenSurfaces([0, box.height - CUTAWAY_ZONE - 0.01, 10], box)).toEqual([]);
+    expect(CUTAWAY_ZONE).toBe(1);
+  });
+
+  test("walls stay cut away until the camera is 1 m inside (section fly-ins enter through them)", () => {
+    expect(hiddenSurfaces([-box.width / 2 + 0.5, 5, 10], box)).toEqual(["left"]);
+    expect(hiddenSurfaces([box.width / 2 - 0.5, 5, 10], box)).toEqual(["right"]);
+    expect(hiddenSurfaces([0, 5, box.backZ - 0.5], box)).toEqual(["back"]);
+    expect(hiddenSurfaces([-box.width / 2 + 1.01, 5, box.backZ - 1.01], box)).toEqual([]);
+  });
+
+  test("no seat's eye is inside the cutaway zone, so seat views never lose a wall", () => {
+    for (const s of layoutVenue(venue).seats) {
+      const e = eyePoint(s, s.seatType === "recliner" ? 1 : 0);
+      expect(hiddenSurfaces(e, box), s.id).toEqual([]);
+    }
   });
 });
 

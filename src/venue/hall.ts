@@ -98,19 +98,20 @@ export function mountSurface(p: Placement, hall: HallBox): Surface {
 }
 
 /**
- * Depth below the ceiling where ceiling modules (clouds, grilles) stay hidden: the seat fly-in dives in
- * through the ceiling, and without this it grazes a cloud edge just below the ceiling plane (found by
- * the seat inspector, 2026-12-01).
+ * How far inside a surface the camera must be before that surface (and its modules) shows again.
+ * Fly-ins enter the room through the cut-away ceiling (overview) or side and back walls (section
+ * views); without the zone the surface reappears within centimetres of the lens. Found by the seat
+ * inspector, 2026-12-01. No seat eye is within 1 m of a wall or the ceiling, so seat views keep all.
  */
-export const CEILING_ZONE = 1;
+export const CUTAWAY_ZONE = 1;
 
-/** Surfaces the camera is outside of: their modules are hidden so the cutaway view sees in. */
+/** Surfaces the camera is outside of, or just inside: their modules are hidden so the cutaway view sees in. */
 export function hiddenSurfaces(eye: Vec3, hall: HallBox): Surface[] {
   const out: Surface[] = [];
-  if (eye[1] > hall.height - CEILING_ZONE) out.push("ceiling");
-  if (eye[2] > hall.backZ) out.push("back");
-  if (eye[0] < -hall.width / 2) out.push("left");
-  if (eye[0] > hall.width / 2) out.push("right");
+  if (eye[1] > hall.height - CUTAWAY_ZONE) out.push("ceiling");
+  if (eye[2] > hall.backZ - CUTAWAY_ZONE) out.push("back");
+  if (eye[0] < -hall.width / 2 + CUTAWAY_ZONE) out.push("left");
+  if (eye[0] > hall.width / 2 - CUTAWAY_ZONE) out.push("right");
   return out;
 }
 

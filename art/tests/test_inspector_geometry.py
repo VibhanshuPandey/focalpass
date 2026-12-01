@@ -72,6 +72,15 @@ def test_wheelchair_space_is_inspected_at_its_eye_point():
     assert r["checks"]["footrest_walkway"]["value"] is None
 
 
+def test_overlapping_footrest_is_a_clash_not_a_tight_walkway():
+    kit = {"tip_reach": 0.86, "back_reach": 0.7966}
+    l5 = g.seat_report(LAY, next(s["id"] for s in LAY["seats"] if s["row"] == "L" and s["number"] == 5), kit)
+    assert l5["checks"]["footrest_walkway"]["value"] < 0
+    assert "footrest clash" in l5["flags"] and "tight footrest walkway" not in l5["flags"], l5["flags"]
+    k5 = g.seat_report(LAY, next(s["id"] for s in LAY["seats"] if s["row"] == "K" and s["number"] == 5), kit)
+    assert 0 <= k5["checks"]["footrest_walkway"]["value"] < 0.3 and "tight footrest walkway" in k5["flags"]
+
+
 def test_every_seat_has_every_check():
     want = {"c_value", "vertical_angle", "horizontal_angle", "off_centre", "footrest_walkway"}
     for s in LAY["seats"]:

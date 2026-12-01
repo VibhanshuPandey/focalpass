@@ -18,10 +18,12 @@ def scores_only():
     import json
     sys.path.insert(0, os.path.join(ART, "inspector"))
     import scores
+    ensure_layout()
     summ = json.load(open(os.path.join(ART, "out", "inspector", "grand-cinema", "summary.json")))
+    lay = json.load(open(os.path.join(ART, "out", "layout", f"{summ['venue']}.json")))
     repo = os.path.dirname(ART)
     scores.write_scores(summ["reports"], os.path.join(repo, "src", "venue", "venues", f"{summ['venue']}.json"),
-                        os.path.join(repo, "src", "venue", "scores", f"{summ['venue']}.json"))
+                        os.path.join(repo, "src", "venue", "scores", f"{summ['venue']}.json"), layout=lay)
     print(f"wrote scores for {summ['seats']} seats from the last summary")
     return 0
 

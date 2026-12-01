@@ -29,10 +29,11 @@ import scores  # noqa: E402
 REPO = os.path.dirname(ART)
 
 
-def write_scores_file(reports, venue_id):
+def write_scores_file(reports, lay):
     """src/venue/scores/<venue>.json, committed and read by the site."""
-    return scores.write_scores(reports, os.path.join(REPO, "src", "venue", "venues", f"{venue_id}.json"),
-                               os.path.join(REPO, "src", "venue", "scores", f"{venue_id}.json"))
+    vid = lay["venue"]
+    return scores.write_scores(reports, os.path.join(REPO, "src", "venue", "venues", f"{vid}.json"),
+                               os.path.join(REPO, "src", "venue", "scores", f"{vid}.json"), layout=lay)
 
 CLEARANCE = 0.25
 LUM_DARK, CLIP_MAX = 0.12, 0.02
@@ -79,19 +80,19 @@ def _mount_surface(pos, hall, on=0.05):
     return "interior"
 
 
-CEILING_ZONE = 1.0      # src/venue/hall.ts: ceiling modules hidden until the camera is 1 m below the ceiling
+CUTAWAY_ZONE = 1.0      # src/venue/hall.ts: a surface shows again once the camera is 1 m inside it
 
 
 def _hidden_surfaces(eye, hall):
     """Port of hiddenSurfaces(): the surfaces the camera is outside of (engine eye)."""
     out = set()
-    if eye[1] > hall["height"] - CEILING_ZONE:
+    if eye[1] > hall["height"] - CUTAWAY_ZONE:
         out.add("ceiling")
-    if eye[2] > hall["backZ"]:
+    if eye[2] > hall["backZ"] - CUTAWAY_ZONE:
         out.add("back")
-    if eye[0] < -hall["width"] / 2:
+    if eye[0] < -hall["width"] / 2 + CUTAWAY_ZONE:
         out.add("left")
-    if eye[0] > hall["width"] / 2:
+    if eye[0] > hall["width"] / 2 - CUTAWAY_ZONE:
         out.add("right")
     return out
 
@@ -157,17 +158,37 @@ def _with_recline(seat_id, fn):
             bpy.context.view_layer.update()
 
 
-def path_check(samples, step=2):
-    """Clearance along an exported fly-in, cutting away the surfaces the camera is outside of."""
+def _skip(p, hall, surface):
+    hidden = _hidden_surfaces(p, hall)
+    return {n for n, s in surface.items() if s in hidden}
+
+
+def path_check(samples, step=4):
+    """Clearance along an exported fly-in, cutting away the surfaces the camera is outside of.
+    Every segment between consecutive samples is swept by five rays (its centre line and four lines
+    0.25 m off it), so nothing thin slips between samples at speed; every step-th sample also gets a
+    full 26-direction clearance reading (the reported minimum distance)."""
     hall, surface = _STATE["hall"], _STATE["surface"]
     worst = (CLEARANCE * 4, None, None)
+    for k in range(len(samples) - 1):
+        a, b = _blender(samples[k]["position"]), _blender(samples[k + 1]["position"])
+        seg = b - a
+        if seg.length < 1e-6:
+            continue
+        d = seg.normalized()
+        u = d.orthogonal().normalized()
+        v = d.cross(u).normalized()
+        skip = _skip(samples[k]["position"], hall, surface) | _skip(samples[k + 1]["position"], hall, surface)
+        for off in (Vector((0, 0, 0)), u * CLEARANCE, -u * CLEARANCE, v * CLEARANCE, -v * CLEARANCE):
+            h = _cast(a + off, d, seg.length, skip)
+            if h and 0.0 < worst[0]:
+                worst = (0.0, h[1], samples[k]["t"])
+                break
     for k in range(0, len(samples), step):
         p = samples[k]["position"]
-        hidden = _hidden_surfaces(p, hall)
-        skip = {n for n, s in surface.items() if s in hidden}
-        d, name = clearance(_blender(p), CLEARANCE * 4, skip)
-        if d < worst[0]:
-            worst = (d, name, samples[k]["t"])
+        dist, name = clearance(_blender(p), CLEARANCE * 4, _skip(p, hall, surface))
+        if dist < worst[0]:
+            worst = (dist, name, samples[k]["t"])
     motion = geometry.path_motion(samples, 30)
     return {"ok": worst[0] >= CLEARANCE, "min_clearance": worst[0], "nearest": worst[1], "at_t": worst[2],
             "max_speed": round(motion["max_speed"], 2), "max_accel": round(motion["max_accel"], 2),
@@ -283,7 +304,7 @@ def inspect_seat(seat_id, lighting=True, path=True):
         r["flags"].append("camera clearance")
     if path:
         fly = lay["flyIns"][seat_id]
-        cp = {k: path_check(fly[k]) for k in ("desktop", "phone")}
+        cp = {k: path_check(v) for k, v in fly.items()}
         r["checks"]["camera_path"] = {**cp, "pass": all(v["ok"] for v in cp.values())}
         if not r["checks"]["camera_path"]["pass"]:
             r["flags"].append("fly-in clearance")
@@ -338,7 +359,7 @@ def run(seats=None, render=False, lighting=True):
             w.writerow(CSV_COLS)
             for r in reports:
                 w.writerow(_row(r))
-        write_scores_file(reports, lay["venue"])
+        write_scores_file(reports, lay)
         print("@@SUMMARY " + json.dumps({k: v for k, v in summary.items() if k not in ("reports", "flagged")}), flush=True)
     return reports
 

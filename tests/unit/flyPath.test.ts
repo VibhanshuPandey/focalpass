@@ -3,7 +3,7 @@ import cinema from "@/venue/venues/grand-cinema.json";
 import { parseVenue } from "@/venue/schema";
 import { layoutVenue, type Vec3 } from "@/venue/layout";
 import { overviewPose, seatPose, sectionPose, type CameraPose } from "@/venue/camera";
-import { FLY_MAX, FLY_MIN, flyPath, sampleFlyPath } from "@/venue/flyPath";
+import { FLY_ASPECTS, FLY_MAX, FLY_MIN, flyPath, sampleFlyPath, sectionFlyIn } from "@/venue/flyPath";
 
 const venue = parseVenue(cinema);
 const layout = layoutVenue(venue);
@@ -61,6 +61,15 @@ describe.each(Object.entries(ASPECTS))("fly-in from the overview, %s", (_name, a
       }
     }
   });
+});
+
+test.each(Object.entries(FLY_ASPECTS))("section to seat (%s) clears every row by 1 m until the last 0.4 s", (_k, aspect) => {
+  for (const seat of layout.seats) {
+    const p = sectionFlyIn(venue, layout, seat, aspect);
+    for (const s of sampleFlyPath(p, 60)) {
+      if (s.t < p.duration - 0.4) expect(s.position[1] - floorUnder(s.position), `${seat.id} at ${s.t}`).toBeGreaterThanOrEqual(1.0);
+    }
+  }
 });
 
 test("short trips are quicker than long ones", () => {

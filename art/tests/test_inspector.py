@@ -37,8 +37,45 @@ def test_clearance_sees_a_seat_back():
 
 def test_f9_fly_in_has_no_clearance_failure():
     cp = F9["checks"]["camera_path"]
-    assert cp["desktop"]["ok"] and cp["phone"]["ok"], cp
+    assert all(v["ok"] for k, v in cp.items() if isinstance(v, dict)), cp
     assert cp["desktop"]["zoom"]  # the lens widens on purpose; reported, not failed
+
+
+def test_f9_section_fly_ins_are_inspected_too():
+    cp = F9["checks"]["camera_path"]
+    for k in ("section:desktop", "section:phone", "section:phoneTall", "desktop", "phone", "phoneTall"):
+        assert k in cp and cp[k]["ok"], (k, sorted(cp))
+
+
+def test_path_clearance_catches_a_thin_panel_between_samples():
+    # a 2 cm panel crossed between two samples 3 m apart (about 90 m/s at 30 fps) must be caught
+    import bpy
+    import bmesh
+    me = bpy.data.meshes.new("IN_ThinPanel")
+    bm = bmesh.new()
+    bmesh.ops.create_cube(bm, size=1.0)
+    bm.to_mesh(me)
+    bm.free()
+    ob = bpy.data.objects.new("IN_ThinPanel", me)
+    bpy.data.collections["COL_Vignette"].objects.link(ob)
+    ob.location, ob.scale = (0.0, 10.0, 6.0), (2.0, 0.02, 2.0)
+    bpy.context.view_layer.update()
+    try:
+        # engine coords: Blender (X, Y, Z) = (-x, z, y); the panel sits at engine z = 10, y = 6
+        sam = [{"t": i / 30, "position": [0.0, 6.0, 8.5 + 3.0 * i], "fov": 70} for i in range(2)]
+        r = bi.path_check(sam)
+        assert not r["ok"] and r["nearest"] == "IN_ThinPanel", r
+    finally:
+        bpy.data.objects.remove(ob, do_unlink=True)
+        bpy.context.view_layer.update()
+
+
+def test_side_section_fly_in_enters_through_the_cut_away_wall_cleanly():
+    # A1's section views start outside the left wall; the wall must stay cut away until the camera is
+    # 1 m inside (CUTAWAY_ZONE), so the wall never shows within 0.25 m of the lens
+    a1 = bi.inspect_seat("stalls-A-1", lighting=False)
+    bad = {k: v for k, v in a1["checks"]["camera_path"].items() if isinstance(v, dict) and not v["ok"]}
+    assert not bad, bad
 
 
 def test_film_state_screen_is_neither_dark_nor_clipped():

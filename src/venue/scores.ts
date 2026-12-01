@@ -1,13 +1,20 @@
 import grandCinema from "./scores/grand-cinema.json";
+import { eyePoint } from "./camera";
+import type { Layout } from "./layout";
+import type { Venue } from "./schema";
+import { pictureRect } from "./screen";
 
 /**
  * Seat scores written by the seat inspector (`pnpm inspect`, art/inspector/scores.py) and committed.
  * A scores file is only trusted for the venue it was made from: its venueHash must equal the SHA-1 of
  * the venue JSON in canonical form (sorted keys, no spaces). After any venue change, re-run
  * `pnpm inspect` and commit src/venue/scores/<venue>.json; until then the site shows no scores.
+ * layoutHash also covers what the venue JSON alone does not: every seat's eye points (kit manifest),
+ * position and facing (layout code) and the picture rectangles, so a kit or layout change also
+ * makes the file stale.
  */
 export type SeatScore = { score: number; rankInCategory: number; rankInVenue: number; category: string; flags: string[] };
-export type Scores = { venue: string; venueHash: string; formula: string; seats: Record<string, SeatScore> };
+export type Scores = { venue: string; venueHash: string; layoutHash: string; formula: string; seats: Record<string, SeatScore> };
 
 const FILES: Record<string, Scores> = { "grand-cinema": grandCinema as Scores };
 
@@ -46,13 +53,45 @@ export function sha1(text: string): string {
   return [a, b, c, d, e].map((x) => x.toString(16).padStart(8, "0")).join("");
 }
 
+/** Same rounding as art/inspector/scores.py (floor(x * 1e4 + 0.5) / 1e4), so both sides print the same digits. */
+const r4 = (v: number) => Math.round(v * 1e4) / 1e4;
+const r4v = (v: readonly number[]) => v.map(r4);
+
+/** SHA-1 of the seat geometry and picture the scores were measured on (see fingerprint() in scores.py). */
+export function layoutHash(venue: Venue, layout: Layout): string {
+  const seats = layout.seats.map((s) => ({
+    id: s.id,
+    category: s.category,
+    seatType: s.seatType,
+    access: s.access ?? null,
+    position: r4v(s.position),
+    rotationY: r4(s.rotationY),
+    eye: r4v(eyePoint(s, 0)),
+    eyeReclined: s.seatType === "recliner" ? r4v(eyePoint(s, 1)) : null,
+  }));
+  const formats = Object.fromEntries(
+    (["scope", "flat"] as const).map((f) => {
+      const r = pictureRect(f, venue.screen);
+      return [f, { width: r4(r.width), height: r4(r.height), bottom: r4(r.bottom) }];
+    }),
+  );
+  return sha1(canonicalJson({ seats, screen: { curveRadius: r4(venue.screen.curveRadius), formats } }));
+}
+
 /**
  * Scores for a venue, given the venue JSON as authored (before parsing): null when there is no scores
- * file for it or the file was made from a different version of the venue.
+ * file for it or the file was made from a different version of the venue. With `check` (the parsed
+ * venue and its layout) the seat geometry must match too.
  */
-export function loadScores(venueJson: { id: string }, file: Scores | null | undefined = FILES[venueJson.id]): Scores | null {
+export function loadScores(
+  venueJson: { id: string },
+  file: Scores | null | undefined = FILES[venueJson.id],
+  check?: { venue: Venue; layout: Layout },
+): Scores | null {
   if (!file || file.venue !== venueJson.id) return null;
-  return file.venueHash === sha1(canonicalJson(venueJson)) ? file : null;
+  if (file.venueHash !== sha1(canonicalJson(venueJson))) return null;
+  if (check && file.layoutHash !== layoutHash(check.venue, check.layout)) return null;
+  return file;
 }
 
 /** Seats ranked 1 in their category (ties included). */

@@ -20,7 +20,7 @@ const venue = parseVenue(cinemaData);
 const layout = layoutVenue(venue);
 const occupancy = demoOccupancy(layout);
 /** Inspector scores, only while they were made from this exact venue (null otherwise). */
-const venueScores = loadScores(cinemaData);
+const venueScores = loadScores(cinemaData, undefined, { venue, layout });
 const noop = () => () => {};
 
 export function CinemaView() {

@@ -185,7 +185,9 @@ def seat_report(lay, seat_id, kit):
     if seat["seatType"] == "recliner":
         edge = _band_edge(lay, seat)
         walk = round(footrest_walkway(seat, _seat_in_front(lay, seat), kit, edge if edge is not None else 1e9), 3)
-        if walk < WALKWAY_MIN:
+        if walk < 0:
+            flags.append("footrest clash")          # the footrest reaches over the reclined seat in front
+        elif walk < WALKWAY_MIN:
             flags.append("tight footrest walkway")
     return {
         "seat": seat_id,

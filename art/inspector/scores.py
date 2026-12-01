@@ -8,6 +8,7 @@ are piecewise linear (plan 4, Task 4):
 Ranks: equal scores share a rank (1, 1, 3), within the seat's category and across the venue."""
 import hashlib
 import json
+import math
 import os
 
 WEIGHTS = {"c_value": 0.4, "vertical_angle": 0.2, "horizontal_angle": 0.2, "off_centre": 0.2}
@@ -89,10 +90,29 @@ def venue_hash(venue_path):
     return hashlib.sha1(canonical(json.load(open(venue_path, encoding="utf-8"))).encode("utf-8")).hexdigest()
 
 
-def write_scores(reports, venue_path, out_path=None):
+def _r4(v):
+    """JavaScript Math.round(v * 1e4) / 1e4, so both sides print the same digits."""
+    return math.floor(v * 1e4 + 0.5) / 1e4
+
+
+def fingerprint(lay):
+    """SHA-1 of the seat geometry and picture the scores are measured on (layoutHash() in scores.ts)."""
+    seats = [{"id": s["id"], "category": s["category"], "seatType": s["seatType"], "access": s.get("access"),
+              "position": [_r4(v) for v in s["position"]], "rotationY": _r4(s["rotationY"]),
+              "eye": [_r4(v) for v in s["eye"]],
+              "eyeReclined": [_r4(v) for v in s["eyeReclined"]] if s["seatType"] == "recliner" else None}
+             for s in lay["seats"]]
+    scr = lay["screen"]
+    formats = {f: {k: _r4(scr["formats"][f][k]) for k in ("width", "height", "bottom")} for f in ("scope", "flat")}
+    return hashlib.sha1(canonical({"seats": seats, "screen": {"curveRadius": _r4(scr["curveRadius"]), "formats": formats}})
+                        .encode("utf-8")).hexdigest()
+
+
+def write_scores(reports, venue_path, out_path=None, layout=None):
     venue = json.load(open(venue_path, encoding="utf-8"))
     seats = rank(reports)
-    data = {"venue": venue["id"], "venueHash": venue_hash(venue_path), "formula": FORMULA,
+    data = {"venue": venue["id"], "venueHash": venue_hash(venue_path),
+            "layoutHash": fingerprint(layout) if layout else None, "formula": FORMULA,
             "seats": {k: seats[k] for k in sorted(seats)}}
     if out_path:
         os.makedirs(os.path.dirname(out_path), exist_ok=True)

@@ -1,6 +1,7 @@
 {
  "venue": "grand-cinema",
  "venueHash": "d29d77a9d8d65662dff5fab5edd19d91146cc42b",
+ "layoutHash": "0f5b05a579e9b08ef8a75c89be5f177d876d3cd6",
  "formula": "C-value 40% (0 at <= 0 mm, 60 at 60 mm, 100 at >= 120 mm) + vertical angle 20% (100 at <= 25 deg, 0 at >= 45 deg) + horizontal angle 20% (100 at 45 deg, 0 at <= 20 and >= 80 deg) + off-centre 20% (100 at 0 deg, 0 at >= 40 deg); upright, Scope, every seat in front occupied",
  "seats": {
   "recliners-K-1": {
@@ -99,7 +100,7 @@
    "rankInVenue": 9,
    "category": "recliner",
    "flags": [
-    "tight footrest walkway"
+    "footrest clash"
    ]
   },
   "recliners-L-10": {
@@ -108,7 +109,7 @@
    "rankInVenue": 9,
    "category": "recliner",
    "flags": [
-    "tight footrest walkway"
+    "footrest clash"
    ]
   },
   "recliners-L-2": {
@@ -117,7 +118,7 @@
    "rankInVenue": 5,
    "category": "recliner",
    "flags": [
-    "tight footrest walkway"
+    "footrest clash"
    ]
   },
   "recliners-L-3": {
@@ -126,7 +127,7 @@
    "rankInVenue": 1,
    "category": "recliner",
    "flags": [
-    "tight footrest walkway"
+    "footrest clash"
    ]
   },
   "recliners-L-4": {
@@ -137,7 +138,7 @@
    "flags": [
     "low sightline",
     "low sightline reclined",
-    "tight footrest walkway"
+    "footrest clash"
    ]
   },
   "recliners-L-5": {
@@ -148,7 +149,7 @@
    "flags": [
     "low sightline",
     "low sightline reclined",
-    "tight footrest walkway"
+    "footrest clash"
    ]
   },
   "recliners-L-6": {
@@ -159,7 +160,7 @@
    "flags": [
     "low sightline",
     "low sightline reclined",
-    "tight footrest walkway"
+    "footrest clash"
    ]
   },
   "recliners-L-7": {
@@ -170,7 +171,7 @@
    "flags": [
     "low sightline",
     "low sightline reclined",
-    "tight footrest walkway"
+    "footrest clash"
    ]
   },
   "recliners-L-8": {
@@ -179,7 +180,7 @@
    "rankInVenue": 1,
    "category": "recliner",
    "flags": [
-    "tight footrest walkway"
+    "footrest clash"
    ]
   },
   "recliners-L-9": {
@@ -188,7 +189,7 @@
    "rankInVenue": 5,
    "category": "recliner",
    "flags": [
-    "tight footrest walkway"
+    "footrest clash"
    ]
   },
   "stalls-A-1": {

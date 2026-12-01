@@ -1,5 +1,6 @@
-import type { CameraPose } from "./camera";
-import type { Vec3 } from "./layout";
+import { overviewPose, seatPose, sectionPose, type CameraPose } from "./camera";
+import type { Layout, Seat, Vec3 } from "./layout";
+import type { Venue } from "./schema";
 
 /**
  * The seat fly-in: one explicit path shared by the site camera and the Blender inspector (which
@@ -13,6 +14,26 @@ import type { Vec3 } from "./layout";
  */
 export type FlyPath = { duration: number; at(t: number): CameraPose };
 export type FlySample = { t: number; position: Vec3; target: Vec3; fov: number };
+
+/**
+ * Canvas aspects the overview fly-in is exported at for the inspector. The 3D stage is 72svh tall on
+ * phones (CinemaView), so a 390x664 phone renders at 390 / (0.72 * 664) = 0.82, not 9:19.5; phoneTall
+ * keeps 9:19.5 as the narrowest case (the overview pose, and so the path, depends on the aspect when
+ * the width limits the fit). Desktop fits by height from 16:10 to 16:9, so one entry covers both.
+ */
+export const FLY_ASPECTS = { desktop: 16 / 9, phone: 390 / (0.72 * 664), phoneTall: 9 / 19.5 } as const;
+
+/** The fly-in a visitor sees when tapping a seat from the overview at a given canvas aspect. */
+export function overviewFlyIn(venue: Venue, layout: Layout, seat: Seat, aspect: number): FlyPath {
+  return flyPath(overviewPose(venue, layout, aspect), seatPose(seat, venue));
+}
+
+/** The fly-in from the seat's section view (overview -> section -> seat, the usual way in). */
+export function sectionFlyIn(venue: Venue, layout: Layout, seat: Seat, aspect: number): FlyPath {
+  const section = layout.sections.find((s) => s.id === seat.sectionId);
+  if (!section) throw new Error(`no section for ${seat.id}`);
+  return flyPath(sectionPose(section, layout, aspect), seatPose(seat, venue));
+}
 
 export const FLY_MIN = 1.2;
 export const FLY_MAX = 2.5;
