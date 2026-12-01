@@ -101,8 +101,8 @@ def test_venue_triangle_budget():
     # worst viewer in the real 240-seat venue under the manifest's LOD policy, + a hall allowance
     import json as _json
     import math
-    from vignette import VENUE, layout
-    seats = layout(_json.load(open(VENUE)))
+    from vignette import LAYOUT, load_layout, seat_records
+    seats = [s for s in seat_records(load_layout(LAYOUT)) if s["access"] != "wheelchair"]
     pol = MAN["standard"]["lodPolicy"]
     tri = {"standard": MAN["standard"]["tris"], "recliner": MAN["recliner"]["tris"]}
     hall_allowance = 25000
@@ -112,7 +112,7 @@ def test_venue_triangle_budget():
         d = sorted(((math.hypot(s["loc"][0] - ex, s["loc"][1] - ey), s) for s in seats), key=lambda e: e[0])
         t = hall_allowance
         for i, (dist, s) in enumerate(d):
-            k = "recliner" if s["tier"] == "recliners" else "standard"
+            k = s["seat_type"]
             t += tri[k][0] if i < pol["heroInstances"] else tri[k][1] if dist < pol["lod1Within"] else tri[k][2]
         worst = max(worst, (t, v["row"] + str(v["n"])), key=lambda w: w[0])
     print(f"venue worst case: {worst[0]} tris at {worst[1]}")
