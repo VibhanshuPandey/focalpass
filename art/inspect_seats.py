@@ -1,6 +1,7 @@
 """Seat inspector CLI (`pnpm inspect`): every seat, or --seat <id> (repeatable), --render for full-size
 seat-view PNGs, --no-lighting to skip the lighting renders. Writes art/out/inspector/<venue>/<seat>.json,
-summary.json and summary.csv (full runs). Runs headless Blender; the layout export is refreshed first."""
+summary.json and summary.csv (full runs), and src/venue/scores/<venue>.json from the full run.
+--scores-only rewrites the scores file from the last summary without Blender. Runs headless Blender; the layout export is refreshed first."""
 import os
 import subprocess
 import sys
@@ -12,7 +13,22 @@ from layout_export import ensure_layout  # noqa: E402
 DEFAULT_EXE = r"C:\Program Files\Blender Foundation\Blender 5.3\blender.exe"
 
 
+def scores_only():
+    """Rewrite src/venue/scores/<venue>.json from the last full run's summary (no Blender)."""
+    import json
+    sys.path.insert(0, os.path.join(ART, "inspector"))
+    import scores
+    summ = json.load(open(os.path.join(ART, "out", "inspector", "grand-cinema", "summary.json")))
+    repo = os.path.dirname(ART)
+    scores.write_scores(summ["reports"], os.path.join(repo, "src", "venue", "venues", f"{summ['venue']}.json"),
+                        os.path.join(repo, "src", "venue", "scores", f"{summ['venue']}.json"))
+    print(f"wrote scores for {summ['seats']} seats from the last summary")
+    return 0
+
+
 def main(argv):
+    if "--scores-only" in argv:
+        return scores_only()
     ensure_layout()
     exe = os.environ.get("BLENDER_EXE", DEFAULT_EXE)
     script = os.path.join(ART, "inspector", "blender_inspect.py")

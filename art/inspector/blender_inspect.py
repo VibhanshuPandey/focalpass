@@ -24,6 +24,15 @@ from mathutils import Vector  # noqa: E402
 from bpy_extras.object_utils import world_to_camera_view  # noqa: E402
 
 import geometry  # noqa: E402
+import scores  # noqa: E402
+
+REPO = os.path.dirname(ART)
+
+
+def write_scores_file(reports, venue_id):
+    """src/venue/scores/<venue>.json, committed and read by the site."""
+    return scores.write_scores(reports, os.path.join(REPO, "src", "venue", "venues", f"{venue_id}.json"),
+                               os.path.join(REPO, "src", "venue", "scores", f"{venue_id}.json"))
 
 CLEARANCE = 0.25
 LUM_DARK, CLIP_MAX = 0.12, 0.02
@@ -329,6 +338,7 @@ def run(seats=None, render=False, lighting=True):
             w.writerow(CSV_COLS)
             for r in reports:
                 w.writerow(_row(r))
+        write_scores_file(reports, lay["venue"])
         print("@@SUMMARY " + json.dumps({k: v for k, v in summary.items() if k not in ("reports", "flagged")}), flush=True)
     return reports
 
