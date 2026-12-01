@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import cinemaData from "@/venue/venues/grand-cinema.json";
 import { parseVenue } from "@/venue/schema";
 import { layoutVenue, type Seat } from "@/venue/layout";
@@ -14,10 +14,13 @@ import { ModeToggle, type Display } from "@/components/ModeToggle";
 import { PriceLegend } from "@/components/PriceLegend";
 import { SeatDock } from "@/components/SeatDock";
 import { useStore } from "zustand";
+import { loadScores } from "@/venue/scores";
 
 const venue = parseVenue(cinemaData);
 const layout = layoutVenue(venue);
 const occupancy = demoOccupancy(layout);
+/** Inspector scores, only while they were made from this exact venue (null otherwise). */
+const venueScores = loadScores(cinemaData);
 const noop = () => () => {};
 
 export function CinemaView() {
@@ -29,6 +32,16 @@ export function CinemaView() {
   const showGrid = !webgl || display === "grid";
   const mode = useStore(store, (s) => s.mode);
   const showDock = webgl && display === "3d" && mode === "seat";
+  const [scores, setScores] = useState(venueScores);
+
+  useEffect(() => {
+    if (process.env.NEXT_PUBLIC_TEST_HOOKS !== "1") return;
+    const w = window as unknown as { __focalpassScores?: { set(on: boolean): void } };
+    w.__focalpassScores = { set: (on) => setScores(on ? venueScores : null) };
+    return () => {
+      delete w.__focalpassScores;
+    };
+  }, []);
 
   const pickFromGrid = (seat: Seat) => {
     store.getState().selectSeat(seat.id);
@@ -56,10 +69,11 @@ export function CinemaView() {
             store={store}
             occupancy={occupancy}
             onPick={pickFromGrid}
+            scores={scores}
             className="absolute inset-0 overflow-y-auto pt-20"
           />
         )}
-        <ViewBar venue={venue} layout={layout} store={store} in3d={webgl && display === "3d"} />
+        <ViewBar venue={venue} layout={layout} store={store} in3d={webgl && display === "3d"} scores={scores} />
         {webgl ? (
           <div className="pointer-events-none absolute inset-x-0 bottom-4 z-10 flex flex-col items-center gap-2">
             {showDock && <SeatDock layout={layout} store={store} />}

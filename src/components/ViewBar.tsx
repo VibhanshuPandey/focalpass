@@ -5,13 +5,15 @@ import type { Layout } from "@/venue/layout";
 import type { Venue } from "@/venue/schema";
 import type { ViewStore } from "@/state/view";
 import { accessNotes } from "./seatLabel";
+import { flagWords } from "./scoreWords";
+import type { Scores } from "@/venue/scores";
 
 const titleCase = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 /** Top bar: Back on the left (thumb/mouse start point), what you are looking at in the middle. */
-type Props = { venue: Venue; layout: Layout; store: ViewStore; in3d: boolean };
+type Props = { venue: Venue; layout: Layout; store: ViewStore; in3d: boolean; scores?: Scores | null };
 
-export function ViewBar({ venue, layout, store, in3d }: Props) {
+export function ViewBar({ venue, layout, store, in3d, scores }: Props) {
   const mode = useStore(store, (s) => s.mode);
   const sectionId = useStore(store, (s) => s.sectionId);
   const seatId = useStore(store, (s) => s.seatId);
@@ -33,6 +35,8 @@ export function ViewBar({ venue, layout, store, in3d }: Props) {
     const notes = accessNotes(seat);
     hint = (in3d ? [price, ...notes, "drag to look around"] : [price, ...notes]).filter(Boolean).join(" · ");
   }
+  const sc = mode === "seat" && seat ? scores?.seats[seat.id] : undefined;
+  const scoreLine = sc ? [`View score ${sc.score}`, ...flagWords(sc.flags)].join(" · ") : null;
 
   return (
     <div
@@ -51,6 +55,11 @@ export function ViewBar({ venue, layout, store, in3d }: Props) {
         <p className="truncate text-base font-semibold [text-shadow:0_1px_3px_rgba(0,0,0,0.9)]">{title}</p>
         {/* sits over a bright ceiling in seat view: near-white plus a soft shadow keeps it readable */}
         <p className="truncate text-xs text-white/90 [text-shadow:0_1px_3px_rgba(0,0,0,0.95)]">{hint}</p>
+        {scoreLine && (
+          <p data-testid="view-score" className="line-clamp-2 text-xs text-[#f5c542] [text-shadow:0_1px_3px_rgba(0,0,0,0.95)]">
+            {scoreLine}
+          </p>
+        )}
       </div>
     </div>
   );
