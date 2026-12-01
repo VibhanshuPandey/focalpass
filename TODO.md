@@ -8,15 +8,17 @@ Plan: `docs/superpowers/plans/2026-11-28-inspector-and-scores.md`. Ledger with e
 
 - [x] Task 1 fly-in: one shared eased swoop (`src/venue/flyPath.ts`), 1.2-2.5 s, wall clock. Owner chose a fast UI flight over real camera-rig limits (cablecam meant 5-11 s per seat tap). `pnpm export:layout` samples it for desktop and phone.
 - [x] Task 2 review hall (`art/kit/vignette.py`) now built from the layout export (19.2 m room, 1.2 m aisles, every module placement); `art/tools/camera_check.py` copied into the repo.
-- [x] Task 3 seat inspector: `pnpm inspect` (all seats) or `pnpm inspect -- --seat stalls-F-9 --render` (PNG views). Output in `art/out/inspector/grand-cinema/` (per-seat JSON, summary.json, summary.csv). Runtime 5-12 min for 240 seats.
-  - Found and fixed: the fly-in grazed a ceiling cloud; ceiling modules now stay hidden until the camera is 1 m below the ceiling.
+- [x] Task 3 seat inspector: `pnpm inspect` (all seats) or `pnpm inspect -- --seat stalls-F-9 --render` (PNG views). Output in `art/out/inspector/grand-cinema/` (per-seat JSON, summary.json, summary.csv). Runtime about 22 min for 240 seats (6 fly-ins per seat: from the overview and from the section view, at desktop, phone and tall-phone aspects).
+  - Found and fixed: fly-ins grazed a ceiling cloud, and walls reappeared right at the lens as section fly-ins entered; every cut-away surface now stays hidden until the camera is 1 m inside the room (CUTAWAY_ZONE in hall.ts).
+- Final review (fresh Opus reviewer) fixed: phone fly-ins exported at the real 72svh stage aspect, e2e compares the site camera with the exported path, section fly-ins inspected, swept clearance, scores also go stale when seat geometry changes (layoutHash), overlapping footrests worded plainly. 6 minors deferred (in the ledger).
 - [x] Task 4 scores 0-100 (C-value 40, vertical 20, horizontal 20, off-centre 20) in `src/venue/scores/grand-cinema.json`, trusted only while its venueHash matches the venue JSON.
 - [x] Task 5 scores on the seat map: view score in every seat label, a star on the best seat(s) per category, a "Best views" chip (top 10% per category), score + plain-words flags in the seat view bar.
 
 **After any venue change:** run `pnpm inspect` and commit `src/venue/scores/grand-cinema.json` (without it the site shows no scores). `python art/inspect_seats.py --scores-only` rescores the last run without Blender.
 
 **What the inspector says about grand-cinema (owner to decide):**
-- Footrest walkway fails on all 20 recliners: row K has 0.09 m before the platform edge, row L's footrest overlaps the reclined K back by about 0.27 m (row pitch 1.4 m; kit: footrest tip 0.86 m ahead, reclined back 0.80 m behind). The spec allows the venue to change here: recliner pitch about 2.0 m and a deeper K platform would pass.
+- Footrest fails on all 20 recliners: row K has 0.09 m of walkway before the platform edge; in row L the extended footrest reaches over the reclined K seat in front by about 0.27 m ("footrest clash", near the reclined person's head height). Row pitch 1.4 m; kit: footrest tip 0.86 m ahead, reclined back 0.80 m behind. The spec allows the venue to change here: recliner pitch about 2.0 m and a deeper K platform would pass.
+- Score formula choice to confirm: a seat with nobody in front gets full C-value credit (40 points), so front-row A seats score up to 59 although they are flagged steep and too close.
 - Low sightline (C < 60 mm) in 70 seats, rows G-J and L: the stalls rise 0.32 m every row, and a constant rake loses clearance toward the back. A real fix is a rake that grows row by row.
 - Too close (screen fills > 60 deg): 188 of 240 seats; F9 sees 78 deg (the curved screen wraps toward you). Owner kept the immersive front rows; scores reflect it.
 - Steep (top of the picture > 35 deg up): 58 seats, rows A-C. Off centre > 30 deg: 50 seats.
