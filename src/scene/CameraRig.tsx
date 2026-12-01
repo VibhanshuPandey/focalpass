@@ -2,27 +2,39 @@ import { useEffect, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { CameraControls, CameraControlsImpl as CCImpl } from "@react-three/drei";
 import { PerspectiveCamera, Vector3 } from "three";
+import type { CameraPose } from "@/venue/camera";
+import type { Vec3 } from "@/venue/layout";
+import { flyPath, type FlyPath } from "@/venue/flyPath";
 
 type CameraControlsImpl = CameraControls;
-import type { CameraPose } from "@/venue/camera";
 
 type Props = { pose: CameraPose; lookAround: boolean };
 
 const LOOK_AHEAD = 0.1;
 
+/** The last seat fly-in, readable by the test hooks. */
+export type FlyRecord = { path: FlyPath; startMs: number; endMs: number | null; frameElapsed: number | null };
+export const lastFly: { current: FlyRecord | null } = { current: null };
+
 function prefersReducedMotion(): boolean {
   return typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
 
+type Flight = { record: FlyRecord; end: [number, number, number, number, number, number]; fov: number };
+
 /**
- * Moves the camera to `pose` with an eased transition (camera-controls smoothTime). In seat view the
- * orbit target sits just ahead of the eye, so dragging turns the head instead of circling the screen.
+ * Moves the camera to `pose`. Overview and section moves use camera-controls' damping
+ * (smoothTime); a fly-in to a seat follows the shared fly-in path (src/venue/flyPath.ts) on the wall
+ * clock, so a long frame skips ahead instead of slowing the flight, and the inspector replays the same
+ * path. In seat view the orbit target sits just ahead of the eye, so dragging turns the head instead of
+ * circling the screen.
  */
 export function CameraRig({ pose, lookAround }: Props) {
   const ref = useRef<CameraControlsImpl>(null);
   const get = useThree((s) => s.get);
   const fovTarget = useRef(pose.fov);
   const placed = useRef(false);
+  const flight = useRef<Flight | null>(null);
 
   useEffect(() => {
     const c = ref.current;
@@ -30,12 +42,18 @@ export function CameraRig({ pose, lookAround }: Props) {
     // First placement is instant: the page opens on the overview instead of flying in from the origin.
     const animate = placed.current && !prefersReducedMotion();
     placed.current = true;
+    const cam = get().camera as PerspectiveCamera;
     const [px, py, pz] = pose.position;
     let [tx, ty, tz] = pose.target;
     if (lookAround) {
       const d = new Vector3(tx - px, ty - py, tz - pz).normalize().multiplyScalar(LOOK_AHEAD);
       [tx, ty, tz] = [px + d.x, py + d.y, pz + d.z];
     }
+    if (flight.current) {
+      flight.current.record.endMs ??= performance.now();
+      flight.current = null;
+    }
+    c.enabled = true;
     c.smoothTime = 0.45;
     c.minDistance = lookAround ? LOOK_AHEAD * 0.5 : 2;
     c.maxDistance = lookAround ? LOOK_AHEAD * 2 : 80;
@@ -45,20 +63,59 @@ export function CameraRig({ pose, lookAround }: Props) {
     c.truckSpeed = 0;
     c.dollySpeed = lookAround ? 0 : 0.6;
     fovTarget.current = pose.fov;
-    if (!animate) {
-      const cam = get().camera as PerspectiveCamera;
-      cam.fov = pose.fov;
-      cam.updateProjectionMatrix();
-    }
     // Touch: in overview/section one finger scrolls the page (two fingers orbit); in seat view one finger looks around.
     const { ACTION } = CCImpl;
     c.touches.one = lookAround ? ACTION.TOUCH_ROTATE : ACTION.NONE;
     c.touches.two = lookAround ? ACTION.NONE : ACTION.TOUCH_DOLLY_ROTATE;
+
+    if (animate && lookAround) {
+      const from: CameraPose = {
+        position: cam.position.toArray() as Vec3,
+        target: c.getTarget(new Vector3(), false).toArray() as Vec3,
+        fov: cam.fov,
+      };
+      const record: FlyRecord = { path: flyPath(from, pose), startMs: performance.now(), endMs: null, frameElapsed: null };
+      lastFly.current = record;
+      flight.current = { record, end: [px, py, pz, tx, ty, tz], fov: pose.fov };
+      // The path, not the visitor, drives the camera until it lands; distance limits apply after.
+      c.enabled = false;
+      c.minDistance = 0;
+      c.maxDistance = Infinity;
+      return;
+    }
+    if (!animate) {
+      cam.fov = pose.fov;
+      cam.updateProjectionMatrix();
+    }
     void c.setLookAt(px, py, pz, tx, ty, tz, animate);
   }, [pose, lookAround, get]);
 
   useFrame((state, dt) => {
     const camera = state.camera as PerspectiveCamera;
+    const f = flight.current;
+    const c = ref.current;
+    if (f && c) {
+      const now = performance.now();
+      const elapsed = (now - f.record.startMs) / 1000;
+      if (elapsed >= f.record.path.duration) {
+        flight.current = null;
+        c.minDistance = LOOK_AHEAD * 0.5;
+        c.maxDistance = LOOK_AHEAD * 2;
+        void c.setLookAt(...f.end, false);
+        camera.fov = f.fov;
+        f.record.endMs = now;
+        f.record.frameElapsed = f.record.path.duration;
+        c.enabled = true;
+      } else {
+        const p = f.record.path.at(elapsed);
+        void c.setLookAt(...p.position, ...p.target, false);
+        camera.fov = p.fov;
+        f.record.frameElapsed = elapsed;
+      }
+      c.update(0);
+      camera.updateProjectionMatrix();
+      return;
+    }
     const diff = fovTarget.current - camera.fov;
     if (Math.abs(diff) < 0.01) return;
     camera.fov += diff * Math.min(1, dt * 6);

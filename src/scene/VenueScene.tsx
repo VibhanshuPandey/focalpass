@@ -10,7 +10,7 @@ import type { Venue } from "@/venue/schema";
 import { overviewPose, seatPose, sectionPose, type CameraPose } from "@/venue/camera";
 import type { ViewStore } from "@/state/view";
 import type { Occupancy } from "@/state/occupancy";
-import { CameraRig } from "./CameraRig";
+import { CameraRig, lastFly } from "./CameraRig";
 import { DevTools } from "./DevTools";
 import { Room } from "./Room";
 import { Screen } from "./Screen";
@@ -299,6 +299,11 @@ function TestHooks({ venue, layout, store, kitRef, seatApi, hallApi, lightApi, s
       partScreen: (id: string, part: string) => seatApi.current?.partScreen(id, new RegExp(part)) ?? null,
       setRecline: (t: number) => store.getState().setRecline(t),
       /** true when the camera has reached camera-controls' end pose (a stalled frame is not "at rest") */
+      fly: () => {
+        const f = lastFly.current;
+        return f ? { startMs: f.startMs, duration: f.path.duration, endMs: f.endMs, frameElapsed: f.frameElapsed } : null;
+      },
+      flyAt: (t: number) => lastFly.current?.path.at(t).position ?? null,
       cameraRest: () => {
         if (!controls) return true;
         const end = controls.getPosition(new Vector3(), true);

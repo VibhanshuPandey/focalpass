@@ -35,6 +35,10 @@ export type Hooks = {
   audienceInstances(): { placed: number; drawn: number } | null;
   nearestSilhouette(): number | null;
   markers(): { wheelchair: number; companion: number } | null;
+  /** last seat fly-in: wall-clock start/end (performance.now ms), elapsed seconds at the last drawn frame */
+  fly(): { startMs: number; duration: number; endMs: number | null; frameElapsed: number | null } | null;
+  /** position of the last fly-in path at t seconds */
+  flyAt(t: number): Vec | null;
 };
 
 declare global {
