@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import cinema from "@/venue/venues/grand-cinema.json";
 import { parseVenue } from "@/venue/schema";
 import { layoutVenue } from "@/venue/layout";
-import { layoutHall, blenderToEngine, mountSurface, hiddenSurfaces } from "@/venue/hall";
+import { layoutHall, blenderToEngine, mountSurface, hiddenSurfaces, CEILING_ZONE } from "@/venue/hall";
 import { kit } from "@/venue/kitManifest";
 
 const venue = parseVenue(cinema);
@@ -82,6 +82,12 @@ describe("cutaway", () => {
     expect(hiddenSurfaces([0, 2, 10], box)).toEqual([]);
     expect(hiddenSurfaces([0, 30, 40], box).sort()).toEqual(["back", "ceiling"]);
     expect(hiddenSurfaces([-20, 5, 10], box)).toEqual(["left"]);
+  });
+
+  test("ceiling modules stay hidden until the camera is below the cloud layer (fly-in dives through it)", () => {
+    expect(hiddenSurfaces([0, box.height - 0.5, 10], box)).toEqual(["ceiling"]);
+    expect(hiddenSurfaces([0, box.height - CEILING_ZONE - 0.01, 10], box)).toEqual([]);
+    expect(CEILING_ZONE).toBe(1);
   });
 });
 

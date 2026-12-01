@@ -11,6 +11,7 @@ import { layoutVenue, type Seat, type Vec3 } from "../src/venue/layout";
 import { layoutHall } from "../src/venue/hall";
 import { eyePoint, overviewPose, seatPose } from "../src/venue/camera";
 import { flyPath, sampleFlyPath, type FlySample } from "../src/venue/flyPath";
+import { pictureRect } from "../src/venue/screen";
 
 const eyeAt = (seat: Seat, recline: number): Vec3 => eyePoint(seat, recline);
 
@@ -35,7 +36,15 @@ for (const s of layout.seats) {
   const at = (aspect: number) => sampleFlyPath(flyPath(overviewPose(venue, layout, aspect), to), 30).map(round);
   flyIns[s.id] = { desktop: at(16 / 9), phone: at(9 / 19.5) };
 }
+// The physical screen plus where each picture format lands on it (constant-height masking).
+const formats = Object.fromEntries(
+  (["scope", "flat"] as const).map((f) => {
+    const r = pictureRect(f, venue.screen);
+    return [f, { ...r, top: r.bottom + r.height }];
+  }),
+);
+const screen = { ...venue.screen, formats };
 const out = join(dirname(fileURLToPath(import.meta.url)), "..", "art", "out", "layout", `${venue.id}.json`);
 mkdirSync(dirname(out), { recursive: true });
-writeFileSync(out, JSON.stringify({ venue: venue.id, seats, hall: layoutHall(venue, layout), flyIns }));
+writeFileSync(out, JSON.stringify({ venue: venue.id, seats, hall: layoutHall(venue, layout), screen, flyIns }));
 console.log(`wrote ${out}: ${seats.length} seats`);

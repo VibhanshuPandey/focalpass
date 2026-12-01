@@ -14,7 +14,8 @@
     "art:test": "python art/run_tests.py",
     "art:build": "python art/build.py",
     "export:layout": "tsx scripts/export-layout.ts",
-    "art:picture": "python art/build.py --picture"
+    "art:picture": "python art/build.py --picture",
+    "inspect": "python art/inspect_seats.py"
   },
   "dependencies": {
     "@react-three/drei": "^10.7.9",

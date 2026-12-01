@@ -97,10 +97,17 @@ export function mountSurface(p: Placement, hall: HallBox): Surface {
   return "interior";
 }
 
+/**
+ * Depth below the ceiling where ceiling modules (clouds, grilles) stay hidden: the seat fly-in dives in
+ * through the ceiling, and without this it grazes a cloud edge just below the ceiling plane (found by
+ * the seat inspector, 2026-12-01).
+ */
+export const CEILING_ZONE = 1;
+
 /** Surfaces the camera is outside of: their modules are hidden so the cutaway view sees in. */
 export function hiddenSurfaces(eye: Vec3, hall: HallBox): Surface[] {
   const out: Surface[] = [];
-  if (eye[1] > hall.height) out.push("ceiling");
+  if (eye[1] > hall.height - CEILING_ZONE) out.push("ceiling");
   if (eye[2] > hall.backZ) out.push("back");
   if (eye[0] < -hall.width / 2) out.push("left");
   if (eye[0] > hall.width / 2) out.push("right");

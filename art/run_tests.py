@@ -6,23 +6,10 @@ import sys
 
 DEFAULT_EXE = r"C:\Program Files\Blender Foundation\Blender 5.3\blender.exe"
 ROOT = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, ROOT)
+from layout_export import ensure_layout  # noqa: E402
 
 
-REPO = os.path.dirname(ROOT)
-LAYOUT = os.path.join(ROOT, "out", "layout", "grand-cinema.json")
-
-
-def ensure_layout():
-    """Re-run `pnpm export:layout` when the export is missing or older than anything it is made from."""
-    srcs = [os.path.join(REPO, "src", "venue", "venues", "grand-cinema.json"),
-            os.path.join(REPO, "scripts", "export-layout.ts"),
-            os.path.join(REPO, "public", "models", "kit", "manifest.json")]
-    srcs += glob.glob(os.path.join(REPO, "src", "venue", "*.ts"))
-    newest = max(os.path.getmtime(p) for p in srcs if os.path.exists(p))
-    if os.path.exists(LAYOUT) and os.path.getmtime(LAYOUT) >= newest:
-        return
-    print("== pnpm export:layout (layout export missing or stale)", flush=True)
-    subprocess.run("pnpm export:layout", cwd=REPO, shell=True, check=True)
 
 
 def main():
