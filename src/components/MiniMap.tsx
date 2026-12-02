@@ -26,7 +26,7 @@ type Props = {
 };
 
 /** Top-down seat dots in hall metres (x across, z away from the screen, so the screen sits on top). */
-export function MiniMapSvg({ venue, layout, store, occupancy, scores, onPick, hover = true }: Props & { hover?: boolean }) {
+export function MiniMapSvg({ venue, layout, store, occupancy, scores, onPick, hover = true, className = "" }: Props & { hover?: boolean; className?: string }) {
   const mode = useStore(store, (s) => s.mode);
   const sectionId = useStore(store, (s) => s.sectionId);
   const seatId = useStore(store, (s) => s.seatId);
@@ -51,7 +51,7 @@ export function MiniMapSvg({ venue, layout, store, occupancy, scores, onPick, ho
     <svg
       ref={svg}
       viewBox={`${mm(box.minX)} ${mm(box.minZ)} ${mm(w)} ${mm(h)}`}
-      className={hover ? "block w-full cursor-pointer" : "block w-full"}
+      className={`block w-full ${hover ? "cursor-pointer" : ""} ${className}`}
       aria-hidden
       onPointerMove={hover ? (e) => setHot(toHall(e)) : undefined}
       onPointerLeave={hover ? () => setHot(null) : undefined}
@@ -137,8 +137,10 @@ export function MiniMap(props: Props) {
           <span aria-hidden>−</span>
         </button>
       </div>
+      {/* Height capped to the stage: below the view bar and above the dock + toggle (~19rem in all), so short
+          screens (landscape phones, 600 px laptops) shrink the map instead of running it into the dock. */}
       <div className="mt-2">
-        <MiniMapSvg {...props} />
+        <MiniMapSvg {...props} className="max-h-[calc(100svh-19rem)]" />
       </div>
     </div>
   );
@@ -185,6 +187,7 @@ export function MiniMapPhone(props: Props) {
               props.onPick(seat);
               setOpen(false);
             }}
+            followTab={false}
             className="min-h-0 flex-1 overflow-y-auto"
           />
         </div>

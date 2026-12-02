@@ -79,6 +79,22 @@ test.describe("desktop mini map", () => {
   });
 });
 
+for (const size of [{ width: 1024, height: 600 }, { width: 844, height: 390 }]) {
+  test(`at ${size.width}x${size.height} the map stays clear of the dock and the toggle`, async ({ page }, info) => {
+    test.skip(info.project.name.startsWith("phone"), "desktop project resized");
+    await page.setViewportSize(size);
+    await openCinema(page);
+    await page.evaluate(() => window.__focalpass!.selectSeat("recliners-K-4"));
+    await cameraSettled(page);
+    const map = page.getByTestId("minimap");
+    expect(await overlaps(map, page.locator('[aria-label="Seat view controls"]'))).toBe(false);
+    expect(await overlaps(map, page.getByRole("group", { name: "View mode" }))).toBe(false);
+    const stage = (await page.getByTestId("venue-canvas").boundingBox())!;
+    const m = (await map.boundingBox())!;
+    expect(m.y + m.height).toBeLessThanOrEqual(stage.y + stage.height);
+  });
+}
+
 test.describe("phone seat map", () => {
   test.beforeEach(({}, info) => {
     test.skip(!info.project.name.startsWith("phone"), "phone layout");
@@ -101,6 +117,16 @@ test.describe("phone seat map", () => {
     await expect(sheet).toHaveCount(0);
     await expect.poll(async () => (await view(page)).seatId).toBe("stalls-F-5");
     await expect(page.getByTestId("venue-canvas")).toBeVisible();
+  });
+
+  test("browsing tabs in the sheet and closing it leaves the 3D view where it was", async ({ page }) => {
+    await openCinema(page);
+    await page.getByRole("button", { name: "Open seat map" }).tap();
+    const sheet = page.getByRole("dialog", { name: "Seat map" });
+    await sheet.getByRole("tab", { name: "Stalls Right" }).tap();
+    await sheet.getByRole("tab", { name: "Recliners Left" }).tap();
+    await sheet.getByRole("button", { name: "Close" }).tap();
+    expect((await view(page)).mode).toBe("overview");
   });
 
   test("Close shuts the sheet and the page still scrolls", async ({ page }) => {

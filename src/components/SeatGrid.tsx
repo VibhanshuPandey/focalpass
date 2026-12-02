@@ -22,6 +22,8 @@ type Props = {
   onPick(seat: Seat): void;
   /** Inspector view scores; null when the venue has none (or they are stale): nothing about scores shows. */
   scores?: Scores | null;
+  /** Opening a tab also selects that section (view bar follows). Off in the phone sheet: browsing it must not move the 3D view. */
+  followTab?: boolean;
   className?: string;
 };
 
@@ -34,14 +36,14 @@ const STAR = "#f5c542";
  * the best seat(s) of each category carry the only star (Von Restorff), and one "Best views" chip
  * dims everything outside the top 10% of its category (Hick's law: one choice, no extra screen).
  */
-export function SeatGrid({ venue, layout, store, occupancy, onPick, scores, className }: Props) {
+export function SeatGrid({ venue, layout, store, occupancy, onPick, scores, followTab = true, className }: Props) {
   const selectedSection = useStore(store, (s) => s.sectionId);
   const seatId = useStore(store, (s) => s.seatId);
   const [tab, setTab] = useState(selectedSection ?? layout.sections[0]?.id);
   // Keep the view bar on the open tab; in seat view the bar names the seat, so the store is left alone.
   const openTab = (id: string) => {
     setTab(id);
-    if (store.getState().mode !== "seat") store.getState().selectSection(id);
+    if (followTab && store.getState().mode !== "seat") store.getState().selectSection(id);
   };
   const section = layout.sections.find((s) => s.id === tab) ?? layout.sections[0];
   const bestOnly = useStore(store, (s) => s.bestOnly);
