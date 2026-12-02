@@ -9,7 +9,7 @@ Plan: `docs/superpowers/plans/2026-12-02-minimap.md`, design `docs/superpowers/s
 - Phone: "Open seat map" thumbnail -> full seat grid sheet; picking a seat flies there and closes it.
 - Also fixed today: Best views on a block with no top seats jumps to the block that has them; view bar follows the open tab; scores test hook works in dev.
 
-**Next:** pitch-site opening (owner to watch art/spike/renders/draft_v10001-0360.mp4 and pick pre-rendered / live / mix).
+**Next:** pitch-site opening. Owner decided 2026-12-02: **10 s max** (draft's 15 s too long). Proposed beats: 0-2 s reel clicks onto the projector, 2-3 s lamp strikes, 3-8 s beam ride out the port to Row F Seat 9, 8-10 s screen lights + title, site ready. Plus Skip from frame 1, plays only on the first visit, ends in the live seat view. Still open: owner to pick pre-rendered / all live / mix (recommended mix: ~3 s rendered close-ups, seamless switch to the live hall at the beam). Then design doc -> plan.
 
 ## Plan 4: fly-in path, seat inspector, seat scores (2026-12-01) - DONE
 
