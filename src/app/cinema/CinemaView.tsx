@@ -13,7 +13,7 @@ import { SeatGrid } from "@/components/SeatGrid";
 import { ModeToggle, type Display } from "@/components/ModeToggle";
 import { PriceLegend } from "@/components/PriceLegend";
 import { SeatDock } from "@/components/SeatDock";
-import { MiniMap } from "@/components/MiniMap";
+import { MiniMap, MiniMapPhone } from "@/components/MiniMap";
 import { useStore } from "zustand";
 import { loadScores } from "@/venue/scores";
 
@@ -77,14 +77,10 @@ export function CinemaView() {
           />
         )}
         {webgl && display === "3d" && (
-          <MiniMap
-            venue={venue}
-            layout={layout}
-            store={store}
-            occupancy={occupancy}
-            scores={scores}
-            onPick={(seat) => store.getState().selectSeat(seat.id)}
-          />
+          <>
+            <MiniMap venue={venue} layout={layout} store={store} occupancy={occupancy} scores={scores} onPick={(seat) => store.getState().selectSeat(seat.id)} />
+            <MiniMapPhone venue={venue} layout={layout} store={store} occupancy={occupancy} scores={scores} onPick={(seat) => store.getState().selectSeat(seat.id)} />
+          </>
         )}
         <ViewBar venue={venue} layout={layout} store={store} in3d={webgl && display === "3d"} scores={scores} />
         {webgl ? (

@@ -9,6 +9,7 @@ import type { Occupancy } from "@/state/occupancy";
 import type { Scores } from "@/venue/scores";
 import { mapBox, nearestSeat, topSeatIds } from "@/venue/minimap";
 import { ACCESS_BLUE } from "@/scene/AccessMarkers";
+import { SeatGrid } from "./SeatGrid";
 
 const SOLD = "#2a2d35";
 const SEAT_R = 0.24;
@@ -140,5 +141,54 @@ export function MiniMap(props: Props) {
         <MiniMapSvg {...props} />
       </div>
     </div>
+  );
+}
+
+/**
+ * Phones: the map's dots are far below a 44 px target (Fitts's law), so the corner shows a thumbnail that
+ * opens the full seat grid as a sheet over the 3D view. Picking a seat flies there and closes the sheet.
+ */
+export function MiniMapPhone(props: Props) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button
+        type="button"
+        aria-label="Open seat map"
+        onClick={() => setOpen(true)}
+        className="pointer-events-auto absolute top-24 left-3 z-10 w-14 rounded-lg bg-black/60 p-1.5 ring-1 ring-white/15 backdrop-blur md:hidden"
+      >
+        <span className="pointer-events-none block">
+          <MiniMapSvg {...props} hover={false} onPick={() => {}} />
+        </span>
+      </button>
+      {open && (
+        <div role="dialog" aria-modal="true" aria-label="Seat map" className="absolute inset-0 z-30 flex flex-col bg-[#0b0d12]/95 backdrop-blur md:hidden">
+          {/* Close on the left, like Back and where the thumbnail was tapped (minimize target distance). */}
+          <div className="flex items-center gap-3 p-3">
+            <button
+              type="button"
+              onClick={() => setOpen(false)}
+              className="h-11 min-w-11 rounded-full bg-white/10 px-4 text-sm font-medium text-white hover:bg-white/20"
+            >
+              Close
+            </button>
+            <p className="flex-1 text-base font-semibold text-white">Seat map</p>
+          </div>
+          <SeatGrid
+            venue={props.venue}
+            layout={props.layout}
+            store={props.store}
+            occupancy={props.occupancy}
+            scores={props.scores}
+            onPick={(seat) => {
+              props.onPick(seat);
+              setOpen(false);
+            }}
+            className="min-h-0 flex-1 overflow-y-auto"
+          />
+        </div>
+      )}
+    </>
   );
 }

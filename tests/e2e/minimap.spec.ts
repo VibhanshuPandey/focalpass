@@ -78,3 +78,47 @@ test.describe("desktop mini map", () => {
     expect(await overlaps(map, page.getByRole("group", { name: "View mode" }))).toBe(false);
   });
 });
+
+test.describe("phone seat map", () => {
+  test.beforeEach(({}, info) => {
+    test.skip(!info.project.name.startsWith("phone"), "phone layout");
+  });
+
+  test("the thumbnail is a 44 px+ target and opens the full seat map; picking a seat flies there and closes it", async ({ page }) => {
+    await openCinema(page);
+    const thumb = page.getByRole("button", { name: "Open seat map" });
+    await expect(thumb).toBeVisible();
+    const b = (await thumb.boundingBox())!;
+    expect(b.width).toBeGreaterThanOrEqual(44);
+    expect(b.height).toBeGreaterThanOrEqual(44);
+    await thumb.tap();
+    const sheet = page.getByRole("dialog", { name: "Seat map" });
+    await expect(sheet).toBeVisible();
+    const seat = sheet.getByRole("button", { name: /Row [A-Z] Seat \d+/ }).first();
+    expect((await seat.boundingBox())!.width).toBeGreaterThanOrEqual(44);
+    await sheet.getByRole("tab", { name: "Stalls Left" }).tap();
+    await sheet.getByRole("button", { name: "Gold Row F Seat 5" }).tap();
+    await expect(sheet).toHaveCount(0);
+    await expect.poll(async () => (await view(page)).seatId).toBe("stalls-F-5");
+    await expect(page.getByTestId("venue-canvas")).toBeVisible();
+  });
+
+  test("Close shuts the sheet and the page still scrolls", async ({ page }) => {
+    await openCinema(page);
+    await page.getByRole("button", { name: "Open seat map" }).tap();
+    await page.getByRole("dialog", { name: "Seat map" }).getByRole("button", { name: "Close" }).tap();
+    await expect(page.getByRole("dialog", { name: "Seat map" })).toHaveCount(0);
+    await page.evaluate(() => window.scrollTo(0, 200));
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(50);
+  });
+
+  test("in seat view the thumbnail covers neither the view bar text, the dock nor the toggle", async ({ page }) => {
+    await openCinema(page);
+    await page.evaluate(() => window.__focalpass!.selectSeat("recliners-K-4"));
+    await cameraSettled(page);
+    const thumb = page.getByRole("button", { name: "Open seat map" });
+    expect(await overlaps(thumb, page.getByTestId("view-bar").locator("[aria-live]"))).toBe(false);
+    expect(await overlaps(thumb, page.locator('[aria-label="Seat view controls"]'))).toBe(false);
+    expect(await overlaps(thumb, page.getByRole("group", { name: "View mode" }))).toBe(false);
+  });
+});

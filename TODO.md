@@ -2,6 +2,15 @@
 
 Updated 2026-12-01. **Resume here.**
 
+## Mini seat map (2026-12-02) - DONE
+
+Plan: `docs/superpowers/plans/2026-12-02-minimap.md`, design `docs/superpowers/specs/2026-12-02-minimap-design.md`.
+- Desktop: seat map under the view bar on the 3D view; click a dot to fly to that seat, white dot = your seat, Best views (shared with the grid), "−" hides it.
+- Phone: "Open seat map" thumbnail -> full seat grid sheet; picking a seat flies there and closes it.
+- Also fixed today: Best views on a block with no top seats jumps to the block that has them; view bar follows the open tab; scores test hook works in dev.
+
+**Next:** pitch-site opening (owner to watch art/spike/renders/draft_v10001-0360.mp4 and pick pre-rendered / live / mix).
+
 ## Plan 4: fly-in path, seat inspector, seat scores (2026-12-01) - DONE
 
 Plan: `docs/superpowers/plans/2026-11-28-inspector-and-scores.md`. Ledger with every ruling: `.superpowers/sdd/2026-11-28-inspector-and-scores/progress.md` (git-ignored).
