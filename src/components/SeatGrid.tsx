@@ -39,6 +39,11 @@ export function SeatGrid({ venue, layout, store, occupancy, onPick, scores, clas
   const selectedSection = useStore(store, (s) => s.sectionId);
   const seatId = useStore(store, (s) => s.seatId);
   const [tab, setTab] = useState(selectedSection ?? layout.sections[0]?.id);
+  // Keep the view bar on the open tab; in seat view the bar names the seat, so the store is left alone.
+  const openTab = (id: string) => {
+    setTab(id);
+    if (store.getState().mode !== "seat") store.getState().selectSection(id);
+  };
   const section = layout.sections.find((s) => s.id === tab) ?? layout.sections[0];
   const [bestOnly, setBestOnly] = useState(false);
   const best = useMemo(() => {
@@ -50,6 +55,25 @@ export function SeatGrid({ venue, layout, store, occupancy, onPick, scores, clas
     for (const s of Object.values(scores?.seats ?? {})) n[s.category] = (n[s.category] ?? 0) + 1;
     return Object.fromEntries(Object.entries(n).map(([c, k]) => [c, Math.ceil(k * TOP_SHARE)]));
   }, [scores]);
+
+  /** Seats inside the top 10% of their category, per section: where "Best views" has something to show. */
+  const topPerSection = useMemo(() => {
+    const n: Record<string, number> = {};
+    for (const s of layout.seats) {
+      const sc = scores?.seats[s.id];
+      if (sc && sc.rankInCategory <= (cuts[sc.category] ?? 0)) n[s.sectionId] = (n[s.sectionId] ?? 0) + 1;
+    }
+    return n;
+  }, [layout, scores, cuts]);
+  const toggleBest = () => {
+    const on = !bestOnly;
+    setBestOnly(on);
+    // Nothing to show here: jump to the block holding the most top seats instead of a fully dimmed map.
+    if (on && section && !topPerSection[section.id]) {
+      const top = Object.entries(topPerSection).sort((a, b) => b[1] - a[1])[0]?.[0];
+      if (top) openTab(top);
+    }
+  };
 
   const rows = useMemo(() => {
     const ids = new Set(section?.seatIds);
@@ -67,12 +91,17 @@ export function SeatGrid({ venue, layout, store, occupancy, onPick, scores, clas
             role="tab"
             type="button"
             aria-selected={s.id === section?.id}
-            onClick={() => setTab(s.id)}
+            onClick={() => openTab(s.id)}
             className={`h-11 shrink-0 rounded-full px-4 text-sm font-medium transition ${
               s.id === section?.id ? "bg-white text-[#0b0d12]" : "bg-white/10 text-white/80 hover:bg-white/15"
             }`}
           >
             {s.label}
+            {bestOnly && !!topPerSection[s.id] && (
+              <span aria-hidden data-testid="tab-best" className="ml-1.5" style={{ color: s.id === section?.id ? "#0b0d12" : STAR }}>
+                ★
+              </span>
+            )}
           </button>
         ))}
       </div>
@@ -82,7 +111,7 @@ export function SeatGrid({ venue, layout, store, occupancy, onPick, scores, clas
           <button
             type="button"
             aria-pressed={bestOnly}
-            onClick={() => setBestOnly((v) => !v)}
+            onClick={toggleBest}
             className={`h-11 rounded-full px-4 text-sm font-medium ring-1 transition ${
               bestOnly ? "bg-[#f5c542] text-[#0b0d12] ring-[#f5c542]" : "text-white/85 ring-white/25 hover:bg-white/10"
             }`}

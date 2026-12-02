@@ -78,3 +78,22 @@ test("without a scores file nothing about scores is shown", async ({ page }) => 
   await expect(page.getByTestId("view-score")).toHaveCount(0);
   await expect(page.locator("body")).not.toContainText(/View score/);
 });
+
+test("Best views on a block with no top seats jumps to the block that has them", async ({ page }) => {
+  await openCinema(page);
+  await openGrid(page, "Stalls Right");
+  await page.getByRole("button", { name: "Best views" }).click();
+  await expect(page.getByRole("tab", { name: "Stalls Centre" })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByTestId("seat-grid").locator('[data-dim="false"]').first()).toBeVisible();
+  // the tabs holding top seats are marked while Best views is on
+  await expect(page.getByRole("tab", { name: /Stalls Centre/ }).getByTestId("tab-best")).toBeVisible();
+  await expect(page.getByRole("tab", { name: /Stalls Right/ }).getByTestId("tab-best")).toHaveCount(0);
+});
+
+test("the view bar names the block whose tab is open", async ({ page }) => {
+  await openCinema(page);
+  await openGrid(page, "Stalls Centre");
+  await expect(page.getByTestId("view-bar")).toContainText("Stalls Centre");
+  await page.getByRole("tab", { name: "Stalls Right" }).click();
+  await expect(page.getByTestId("view-bar")).toContainText("Stalls Right");
+});
