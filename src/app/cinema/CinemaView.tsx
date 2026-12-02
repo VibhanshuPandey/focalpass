@@ -35,7 +35,9 @@ export function CinemaView() {
   const [scores, setScores] = useState(venueScores);
 
   useEffect(() => {
-    if (process.env.NEXT_PUBLIC_TEST_HOOKS !== "1") return;
+    // Same gate as the scene's test hooks: Next's dev server does not pass NEXT_PUBLIC_TEST_HOOKS from the
+    // shell into client code, so dev mode alone must switch the hook on (production stays flag-only).
+    if (process.env.NEXT_PUBLIC_TEST_HOOKS !== "1" && process.env.NODE_ENV !== "development") return;
     const w = window as unknown as { __focalpassScores?: { set(on: boolean): void } };
     w.__focalpassScores = { set: (on) => setScores(on ? venueScores : null) };
     return () => {
