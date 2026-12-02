@@ -1,0 +1,80 @@
+import { expect, test, type Locator, type Page } from "@playwright/test";
+import scores from "../../src/venue/scores/grand-cinema.json";
+import { cameraSettled, openCinema } from "./helpers";
+
+type S = { rankInCategory: number; category: string };
+const seats = scores.seats as Record<string, S>;
+const count = (c: string) => Object.values(seats).filter((s) => s.category === c).length;
+const isTop = (id: string) => seats[id].rankInCategory <= Math.ceil(count(seats[id].category) * 0.1);
+
+const dot = (page: Page, id: string) => page.getByTestId("minimap").locator(`circle[data-seat="${id}"]`);
+const view = (page: Page) => page.evaluate(() => window.__focalpass!.view());
+
+async function overlaps(a: Locator, b: Locator) {
+  const [p, q] = [(await a.boundingBox())!, (await b.boundingBox())!];
+  return p.x < q.x + q.width && q.x < p.x + p.width && p.y < q.y + q.height && q.y < p.y + p.height;
+}
+
+test.describe("desktop mini map", () => {
+  test.beforeEach(({}, info) => {
+    test.skip(info.project.name.startsWith("phone"), "desktop layout");
+  });
+
+  test("clicking a seat on the mini map flies to it and marks it as yours", async ({ page }) => {
+    await openCinema(page);
+    await expect(page.getByTestId("minimap")).toBeVisible();
+    await dot(page, "stalls-F-9").click();
+    await expect.poll(async () => (await view(page)).seatId).toBe("stalls-F-9");
+    await expect(dot(page, "stalls-F-9")).toHaveAttribute("data-current", "true");
+    await expect(dot(page, "stalls-F-10")).toHaveAttribute("data-current", "false");
+  });
+
+  test("a sold seat on the map can be previewed, like in the grid", async ({ page }) => {
+    await openCinema(page);
+    const sold = page.getByTestId("minimap").locator('circle[data-status="sold"]').first();
+    const id = (await sold.getAttribute("data-seat"))!;
+    await sold.click();
+    await expect.poll(async () => (await view(page)).seatId).toBe(id);
+  });
+
+  test("the map is only on the 3D view", async ({ page }) => {
+    await openCinema(page);
+    await page.getByRole("group", { name: "View mode" }).getByRole("button", { name: "Seats" }).click();
+    await expect(page.getByTestId("minimap")).toHaveCount(0);
+    await page.getByRole("group", { name: "View mode" }).getByRole("button", { name: "3D" }).click();
+    await expect(page.getByTestId("minimap")).toBeVisible();
+  });
+
+  test("Best views on the map dims every seat outside the top 10% and is shared with the grid", async ({ page }) => {
+    await openCinema(page);
+    const map = page.getByTestId("minimap");
+    await map.getByRole("button", { name: "Best views" }).click();
+    const ids = Object.keys(seats);
+    const lit = ids.find(isTop)!;
+    const dim = ids.find((id) => !isTop(id))!;
+    await expect(dot(page, lit)).toHaveAttribute("data-dim", "false");
+    await expect(dot(page, dim)).toHaveAttribute("data-dim", "true");
+    await page.getByRole("group", { name: "View mode" }).getByRole("button", { name: "Seats" }).click();
+    await expect(page.getByRole("button", { name: "Best views" })).toHaveAttribute("aria-pressed", "true");
+  });
+
+  test("hiding the map keeps it hidden across seat changes", async ({ page }) => {
+    await openCinema(page);
+    await page.getByRole("button", { name: "Hide seat map" }).click();
+    await expect(page.getByTestId("minimap").locator("svg")).toHaveCount(0);
+    await page.evaluate(() => window.__focalpass!.selectSeat("stalls-G-10"));
+    await cameraSettled(page);
+    await expect(page.getByTestId("minimap").locator("svg")).toHaveCount(0);
+    await page.getByRole("button", { name: "Show seat map" }).click();
+    await expect(dot(page, "stalls-G-10")).toHaveAttribute("data-current", "true");
+  });
+
+  test("in seat view the map covers neither the dock nor the 3D/Seats toggle", async ({ page }) => {
+    await openCinema(page);
+    await page.evaluate(() => window.__focalpass!.selectSeat("recliners-K-4"));
+    await cameraSettled(page);
+    const map = page.getByTestId("minimap");
+    expect(await overlaps(map, page.locator('[aria-label="Seat view controls"]'))).toBe(false);
+    expect(await overlaps(map, page.getByRole("group", { name: "View mode" }))).toBe(false);
+  });
+});
