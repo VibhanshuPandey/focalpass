@@ -103,4 +103,13 @@ describe("view store", () => {
     s().selectSection("nope");
     expect(s().mode).toBe("overview");
   });
+
+  test("Best views is shared view state and survives seat changes", () => {
+    expect(store.getState().bestOnly).toBe(false);
+    store.getState().setBestOnly(true);
+    expect(store.getState().bestOnly).toBe(true);
+    store.getState().selectSeat("stalls-F-9");
+    store.getState().back();
+    expect(store.getState().bestOnly).toBe(true);
+  });
 });

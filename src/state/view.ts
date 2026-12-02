@@ -15,6 +15,9 @@ export type ViewState = {
   /** Visitor preferences: kept across seat changes. */
   format: PictureFormat;
   audience: boolean;
+  /** "Best views" filter, shared by the seat grid and the mini map. */
+  bestOnly: boolean;
+  setBestOnly(on: boolean): void;
   selectSection(id: string): void;
   selectSeat(id: string): void;
   back(): void;
@@ -34,6 +37,10 @@ export function createViewStore(layout: Layout): ViewStore {
     recline: 0,
     lighting: "preshow",
     format: "scope",
+    bestOnly: false,
+    setBestOnly(bestOnly) {
+      set({ bestOnly });
+    },
     audience: false, // owner 2026-11-28: show empty seats; visitors can switch the audience on
     selectSection(id) {
       if (!sections.has(id)) return;

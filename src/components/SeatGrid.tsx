@@ -44,7 +44,8 @@ export function SeatGrid({ venue, layout, store, occupancy, onPick, scores, clas
     if (store.getState().mode !== "seat") store.getState().selectSection(id);
   };
   const section = layout.sections.find((s) => s.id === tab) ?? layout.sections[0];
-  const [bestOnly, setBestOnly] = useState(false);
+  const bestOnly = useStore(store, (s) => s.bestOnly);
+  const setBestOnly = store.getState().setBestOnly;
   const best = useMemo(() => {
     if (!scores) return new Set<string>();
     return new Set(Object.keys(venue.categories).flatMap((c) => bestInCategory(scores, c)));
