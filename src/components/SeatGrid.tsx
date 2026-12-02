@@ -10,6 +10,7 @@ import { ACCESS_BLUE } from "@/scene/AccessMarkers";
 import { accessNotes } from "./seatLabel";
 import type { Scores } from "@/venue/scores";
 import { bestInCategory } from "@/venue/scores";
+import { topSeatIds } from "@/venue/minimap";
 
 const titleCase = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
@@ -26,8 +27,6 @@ type Props = {
 
 const SOLD = "#16181d";
 const STAR = "#f5c542";
-/** "Best views" keeps the top tenth of each category at full strength (Pareto, per price tier). */
-const TOP_SHARE = 0.1;
 
 /**
  * 2D seat map, one section at a time (Hick's law), laid out like the flat grids people already know
@@ -50,21 +49,14 @@ export function SeatGrid({ venue, layout, store, occupancy, onPick, scores, clas
     if (!scores) return new Set<string>();
     return new Set(Object.keys(venue.categories).flatMap((c) => bestInCategory(scores, c)));
   }, [scores, venue]);
-  const cuts = useMemo(() => {
-    const n: Record<string, number> = {};
-    for (const s of Object.values(scores?.seats ?? {})) n[s.category] = (n[s.category] ?? 0) + 1;
-    return Object.fromEntries(Object.entries(n).map(([c, k]) => [c, Math.ceil(k * TOP_SHARE)]));
-  }, [scores]);
+  const top = useMemo(() => (scores ? topSeatIds(scores) : new Set<string>()), [scores]);
 
   /** Seats inside the top 10% of their category, per section: where "Best views" has something to show. */
   const topPerSection = useMemo(() => {
     const n: Record<string, number> = {};
-    for (const s of layout.seats) {
-      const sc = scores?.seats[s.id];
-      if (sc && sc.rankInCategory <= (cuts[sc.category] ?? 0)) n[s.sectionId] = (n[s.sectionId] ?? 0) + 1;
-    }
+    for (const s of layout.seats) if (top.has(s.id)) n[s.sectionId] = (n[s.sectionId] ?? 0) + 1;
     return n;
-  }, [layout, scores, cuts]);
+  }, [layout, top]);
   const toggleBest = () => {
     const on = !bestOnly;
     setBestOnly(on);
@@ -139,7 +131,7 @@ export function SeatGrid({ venue, layout, store, occupancy, onPick, scores, clas
                 const wheelchair = s.access === "wheelchair";
                 const sc = scores?.seats[s.id];
                 const isBest = best.has(s.id);
-                const dim = !!sc && bestOnly && sc.rankInCategory > (cuts[sc.category] ?? 0);
+                const dim = !!sc && bestOnly && !top.has(s.id);
                 const scoreNote = sc ? `, view score ${sc.score}${isBest ? `, best view in ${titleCase(s.category)}` : ""}` : "";
                 // aisle side shown as an inner edge; access seats get the access blue outline
                 const edges = [
