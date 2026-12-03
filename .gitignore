@@ -49,3 +49,5 @@ next-env.d.ts
 /art/spike/
 /art/out/
 __pycache__/
+# downloaded third-party source audio/fonts (licences in art/opening/SOUNDS.md, CREDITS.md)
+art/opening/raw/

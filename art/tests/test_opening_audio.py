@@ -1,0 +1,73 @@
+"""Opening sound layers (plan Task 4). Runs in Blender's Python via art/run_tests.py, but needs only ffmpeg."""
+import os
+import re
+import subprocess
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, "..", "opening"))
+sys.path.insert(0, HERE)
+import harness  # noqa: E402
+import build_audio as A  # noqa: E402
+
+REPO = A.REPO
+PUB = A.PUBLIC
+PREVIEW = os.path.join(A.ART, "out", "opening", "mix-preview.wav")
+
+
+def _probe(path, af):
+    r = subprocess.run(["ffmpeg", "-hide_banner", "-nostats", "-i", path, "-af", af, "-f", "null", "-"], capture_output=True, text=True)
+    return r.stderr
+
+
+def _dur(path):
+    r = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", path], capture_output=True, text=True)
+    return float(r.stdout.strip())
+
+
+def _peak(path):
+    return float(re.search(r"max_volume: (-?[\d.]+)", _probe(path, "volumedetect")).group(1))
+
+
+def test_every_layer_exists_in_both_formats():
+    for l in A.LAYERS:
+        for ext in (".m4a", ".ogg"):
+            assert os.path.exists(os.path.join(PUB, l + ext)), (l, ext)
+
+
+def test_durations():
+    d = {l: _dur(os.path.join(PUB, l + ".m4a")) for l in A.LAYERS}
+    assert d["clack"] <= 0.75, d
+    assert 1.9 <= d["reel"] <= 2.15, d
+    assert d["strike"] <= 1.0, d
+    assert 2.0 <= d["hum"] <= 4.0, d
+    assert 6.5 <= d["note"] <= 7.2, d
+    assert d["room"] >= 3.5, d
+
+
+def test_mix_loudness_and_peaks():
+    lufs = float(re.findall(r"I:\s+(-?[\d.]+) LUFS", _probe(PREVIEW, "ebur128"))[-1])
+    assert abs(lufs - A.TARGET_LUFS) <= 1.0, lufs
+    assert _peak(PREVIEW) <= -1.0, _peak(PREVIEW)
+    for l in A.LAYERS:
+        assert _peak(os.path.join(PUB, l + ".m4a")) <= -1.0, l
+
+
+def test_loops_have_no_click_at_the_seam():
+    for l in ("hum", "room"):
+        s = A.read(A.wav(l))
+        jump = abs(s[0] - s[-1])
+        typical = sorted(abs(s[i] - s[i - 1]) for i in range(1, len(s), 7))[int(len(s) / 7 * 0.99)]
+        assert jump <= max(typical * 2, 200), (l, jump, typical)
+
+
+def test_every_source_is_credited():
+    credits = open(os.path.join(A.HERE, "SOUNDS.md"), encoding="utf-8").read()
+    for l in ("clack", "clack_alt", "reel", "strike", "hum", "note"):
+        name = sorted(os.listdir(os.path.join(A.RAW, l)))[0]
+        sid = os.path.splitext(name)[0].replace("bigsoundbank-", "")
+        assert sid in credits, (l, sid)
+    assert credits.count("CC0") >= 6
+
+
+harness.run(globals())
