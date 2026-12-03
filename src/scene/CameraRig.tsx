@@ -5,16 +5,19 @@ import { PerspectiveCamera, Vector3 } from "three";
 import type { CameraPose } from "@/venue/camera";
 import type { Vec3 } from "@/venue/layout";
 import { flyPath, type FlyPath } from "@/venue/flyPath";
+import type { CameraScript } from "@/state/view";
 
 type CameraControlsImpl = CameraControls;
 
-type Props = { pose: CameraPose; lookAround: boolean };
+type Props = { pose: CameraPose; lookAround: boolean; script?: CameraScript | null; cut?: number };
 
 const LOOK_AHEAD = 0.1;
 
 /** The last seat fly-in, readable by the test hooks. */
 export type FlyRecord = { path: FlyPath; startMs: number; endMs: number | null; frameElapsed: number | null };
 export const lastFly: { current: FlyRecord | null } = { current: null };
+/** The running camera script (the opening's beam ride), readable by the test hooks; elapsed is null while it holds at its start. */
+export const lastScript: { current: { active: boolean; elapsed: number | null } } = { current: { active: false, elapsed: null } };
 
 function prefersReducedMotion(): boolean {
   return typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -29,18 +32,40 @@ type Flight = { record: FlyRecord; end: [number, number, number, number, number,
  * path. In seat view the orbit target sits just ahead of the eye, so dragging turns the head instead of
  * circling the screen.
  */
-export function CameraRig({ pose, lookAround }: Props) {
+export function CameraRig({ pose, lookAround, script = null, cut = 0 }: Props) {
   const ref = useRef<CameraControlsImpl>(null);
   const get = useThree((s) => s.get);
   const fovTarget = useRef(pose.fov);
   const placed = useRef(false);
   const flight = useRef<Flight | null>(null);
+  const lastCut = useRef(cut);
+  const scriptRef = useRef(script);
+
+  // declared before the pose effect so a script start/end is seen by it in the same commit
+  useEffect(() => {
+    scriptRef.current = script;
+    const c = ref.current;
+    lastScript.current = { active: !!script, elapsed: null };
+    if (!c || !script) return;
+    // the script owns the camera: no visitor input, no distance limits, no flight in progress
+    if (flight.current) {
+      flight.current.record.endMs ??= performance.now();
+      flight.current = null;
+    }
+    c.enabled = false;
+    c.minDistance = 0;
+    c.maxDistance = Infinity;
+  }, [script]);
 
   useEffect(() => {
     const c = ref.current;
     if (!c) return;
+    if (scriptRef.current) return;
     // First placement is instant: the page opens on the overview instead of flying in from the origin.
-    const animate = placed.current && !prefersReducedMotion();
+    // A cut (the end of a script, which already stands on this pose) is instant too.
+    const isCut = cut !== lastCut.current;
+    lastCut.current = cut;
+    const animate = placed.current && !prefersReducedMotion() && !isCut;
     placed.current = true;
     const cam = get().camera as PerspectiveCamera;
     const [px, py, pz] = pose.position;
@@ -88,12 +113,25 @@ export function CameraRig({ pose, lookAround }: Props) {
       cam.updateProjectionMatrix();
     }
     void c.setLookAt(px, py, pz, tx, ty, tz, animate);
-  }, [pose, lookAround, get]);
+  }, [pose, lookAround, get, cut]);
 
   useFrame((state, dt) => {
     const camera = state.camera as PerspectiveCamera;
     const f = flight.current;
     const c = ref.current;
+    const sc = scriptRef.current;
+    if (sc && c) {
+      const now = performance.now();
+      const elapsed = now < sc.startMs ? null : (now - sc.startMs) / 1000;
+      const p = sc.path.at(elapsed ?? 0);
+      void c.setLookAt(...p.position, ...p.target, false);
+      camera.fov = p.fov;
+      fovTarget.current = p.fov;
+      c.update(0);
+      camera.updateProjectionMatrix();
+      lastScript.current = { active: true, elapsed };
+      return;
+    }
     if (f && c) {
       const now = performance.now();
       const elapsed = (now - f.record.startMs) / 1000;

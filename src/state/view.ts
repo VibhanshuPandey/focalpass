@@ -2,6 +2,12 @@ import { createStore, type StoreApi } from "zustand/vanilla";
 import type { Layout } from "@/venue/layout";
 import type { LightingState } from "@/venue/lighting";
 import type { PictureFormat } from "@/venue/screen";
+import type { FlyPath } from "@/venue/flyPath";
+
+/** What the screen shows: our film picture, the opening's title card, or nothing (unlit cloth). */
+export type ScreenPicture = "film" | "title" | "dark";
+/** A camera move the page drives (the opening's beam ride); startMs is performance.now() time, later = hold at the start. */
+export type CameraScript = { path: FlyPath; startMs: number };
 
 export type ViewMode = "overview" | "section" | "seat";
 
@@ -18,6 +24,14 @@ export type ViewState = {
   /** "Best views" filter, shared by the seat grid and the mini map. */
   bestOnly: boolean;
   setBestOnly(on: boolean): void;
+  picture: ScreenPicture;
+  setPicture(p: ScreenPicture): void;
+  script: CameraScript | null;
+  /** Bumped when the next camera change must be an instant cut, not a fly-in. */
+  cut: number;
+  playScript(path: FlyPath, startMs: number): void;
+  /** Stops the script and lands in that seat's view with an instant cut (the path already ends there). */
+  endScript(seatId: string): void;
   selectSection(id: string): void;
   selectSeat(id: string): void;
   back(): void;
@@ -40,6 +54,20 @@ export function createViewStore(layout: Layout): ViewStore {
     bestOnly: false,
     setBestOnly(bestOnly) {
       set({ bestOnly });
+    },
+    picture: "film",
+    setPicture(picture) {
+      set({ picture });
+    },
+    script: null,
+    cut: 0,
+    playScript(path, startMs) {
+      set({ script: { path, startMs } });
+    },
+    endScript(seatId) {
+      const sectionId = seatSection.get(seatId);
+      if (!sectionId) return set({ script: null });
+      set({ script: null, mode: "seat", sectionId, seatId, recline: 0, cut: get().cut + 1 });
     },
     audience: false, // owner 2026-11-28: show empty seats; visitors can switch the audience on
     selectSection(id) {

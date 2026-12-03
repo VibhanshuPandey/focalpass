@@ -4,17 +4,26 @@ import { useFrame } from "@react-three/fiber";
 import { DoubleSide, MeshBasicMaterial, SRGBColorSpace, TextureLoader, Vector4, type Texture } from "three";
 import type { Venue } from "@/venue/schema";
 import { ASPECT, pictureRect, type PictureFormat } from "@/venue/screen";
-import type { ViewStore } from "@/state/view";
+import type { ScreenPicture, ViewStore } from "@/state/view";
 import { SCREEN_BASE, SCREEN_MATERIAL } from "./HallLights";
 
 export const PICTURE_URL = "/pictures/screen.webp";
+/** The opening's title card (art/opening/title_card.py); until it exists the film picture stands in. */
+export const TITLE_URL = "/pictures/title.webp";
+/** Seconds for a picture to fade out (or in) when the screen switches between dark, title and film. */
+const FADE = 0.4;
 /** The picture file is 2.39:1; Flat shows its centre. */
 const FILE_ASPECT = ASPECT.scope;
 const SECONDS = 1.2;
 /** Unlit screen cloth outside the projected picture. */
 const CLOTH = [0.004, 0.0043, 0.005]; // linear; about 0.05 on screen
 
-export type ScreenApi = { format(): { format: PictureFormat; settled: boolean } };
+export type ScreenApi = {
+  format(): { format: PictureFormat; settled: boolean };
+  /** the film picture has loaded (or failed and the screen went plain) */
+  loaded(): boolean;
+  picture(): { picture: ScreenPicture; level: number; url: string | null };
+};
 
 type Rect = { width: number; height: number; bottom: number; crop: number };
 const rectOf = (f: PictureFormat, screen: Venue["screen"]): Rect => ({ ...pictureRect(f, screen), crop: ASPECT[f] / FILE_ASPECT });
@@ -34,25 +43,52 @@ export function Screen({ venue, store, apiRef }: { venue: Venue; store: ViewStor
   const { width, height, curveRadius, elevation } = venue.screen;
   const arc = width / curveRadius;
   const [picture, setPicture] = useState<Texture | null>(null);
+  const [title, setTitle] = useState<Texture | null>(null);
+  const filmDone = useRef(false);
 
   useEffect(() => {
     let alive = true;
-    new TextureLoader().load(
+    const loader = new TextureLoader();
+    loader.load(
       PICTURE_URL,
       (t) => {
         t.colorSpace = SRGBColorSpace;
+        filmDone.current = true;
         if (alive) setPicture(t);
       },
       undefined,
-      () => console.warn("FocalPass: screen picture failed to load, showing a plain screen"),
+      () => {
+        filmDone.current = true;
+        console.warn("FocalPass: screen picture failed to load, showing a plain screen");
+      },
     );
+    // the title card is only for the opening: load it the first time the screen is asked for it
+    let asked = false;
+    const askTitle = (p: ScreenPicture) => {
+      if (asked || p !== "title") return;
+      asked = true;
+      loader.load(
+        TITLE_URL,
+        (t) => {
+          t.colorSpace = SRGBColorSpace;
+          if (alive) setTitle(t);
+        },
+        undefined,
+        () => console.info("FocalPass: no title card yet, the film picture stands in"),
+      );
+    };
+    askTitle(store.getState().picture);
+    const unsub = store.subscribe((s) => askTitle(s.picture));
     return () => {
       alive = false;
+      unsub();
     };
-  }, []);
+  }, [store]);
 
   // x: picture width, y: height, z: bottom edge, w: horizontal share of the file shown
   const rect = useMemo(() => ({ value: new Vector4() }), []);
+  const level = useMemo(() => ({ value: 1 }), []);
+  const fade = useRef<{ shown: ScreenPicture; level: number }>({ shown: store.getState().picture, level: store.getState().picture === "dark" ? 0 : 1 });
   const material = useMemo(() => {
     const m = new MeshBasicMaterial({ color: SCREEN_BASE, side: DoubleSide, toneMapped: false });
     m.name = SCREEN_MATERIAL;
@@ -60,15 +96,17 @@ export function Screen({ venue, store, apiRef }: { venue: Venue; store: ViewStor
   }, []);
 
   useEffect(() => {
-    material.map = picture;
+    material.map = (fade.current.shown === "title" && title) || picture;
     material.onBeforeCompile = (shader) => {
       shader.uniforms.picRect = rect;
+      shader.uniforms.picLevel = level;
       shader.uniforms.screenSize = { value: [width, height, elevation] };
       shader.fragmentShader = shader.fragmentShader
         .replace(
           "#include <common>",
           `#include <common>
 uniform vec4 picRect;
+uniform float picLevel;
 uniform vec3 screenSize;`,
         )
         .replace(
@@ -81,12 +119,13 @@ uniform vec3 screenSize;`,
   vec2 rel = vec2( s / picRect.x, ( y - picRect.z ) / picRect.y );
   bool inside = abs( rel.x ) <= 0.5 && rel.y >= 0.0 && rel.y <= 1.0;
   vec2 tuv = vec2( 0.5 + rel.x * picRect.w, rel.y );
-  diffuseColor.rgb = inside ? diffuseColor.rgb * texture2D( map, tuv ).rgb : vec3( ${CLOTH.join(", ")} );
+  vec3 cloth = vec3( ${CLOTH.join(", ")} );
+  diffuseColor.rgb = inside ? mix( cloth, diffuseColor.rgb * texture2D( map, tuv ).rgb, picLevel ) : cloth;
 #endif`,
         );
     };
     material.needsUpdate = true;
-  }, [material, picture, rect, width, height, elevation]);
+  }, [material, picture, title, rect, level, width, height, elevation]);
 
   const anim = useRef({ from: rectOf(store.getState().format, venue.screen), to: rectOf(store.getState().format, venue.screen), start: -1, format: store.getState().format, settled: true });
   useEffect(
@@ -104,7 +143,22 @@ uniform vec3 screenSize;`,
       }),
     [store, venue.screen],
   );
-  useFrame(() => {
+  useFrame((_, dt) => {
+    // picture switch: fade the current picture out, swap, fade the new one in; "dark" stays out
+    const want = store.getState().picture;
+    const f = fade.current;
+    const step = Math.min(dt, 0.1) / FADE;
+    if (want === "dark" || want !== f.shown) {
+      f.level = Math.max(0, f.level - step);
+      if (f.level === 0 && want !== "dark" && want !== f.shown) {
+        f.shown = want;
+        const next = (want === "title" && title) || picture;
+        if (next && material.map !== next) material.map = next;
+      }
+    } else {
+      f.level = Math.min(1, f.level + step);
+    }
+    level.value = f.level;
     const a = anim.current;
     const k = a.start < 0 ? 1 : Math.min(1, (performance.now() / 1000 - a.start) / SECONDS);
     const r = mix(a.from, a.to, k * k * (3 - 2 * k));
@@ -113,11 +167,18 @@ uniform vec3 screenSize;`,
   });
 
   useEffect(() => {
-    apiRef.current = { format: () => ({ format: anim.current.format, settled: anim.current.settled }) };
+    apiRef.current = {
+      format: () => ({ format: anim.current.format, settled: anim.current.settled }),
+      loaded: () => filmDone.current,
+      picture: () => {
+        const tex = material.map as (Texture & { image?: { currentSrc?: string; src?: string } }) | null;
+        return { picture: fade.current.shown, level: fade.current.level, url: tex?.image?.currentSrc || tex?.image?.src || null };
+      },
+    };
     return () => {
       apiRef.current = null;
     };
-  }, [apiRef]);
+  }, [apiRef, material]);
 
   return (
     <mesh position={[0, elevation + height / 2, curveRadius]} name="screen" material={material}>

@@ -113,3 +113,35 @@ describe("view store", () => {
     expect(store.getState().bestOnly).toBe(true);
   });
 });
+
+describe("view store: opening hooks", () => {
+  const path = { duration: 5, at: () => ({ position: [0, 0, 0] as [number, number, number], target: [0, 0, 1] as [number, number, number], fov: 40 }) };
+
+  test("picture defaults to the film and can switch", () => {
+    expect(s().picture).toBe("film");
+    s().setPicture("title");
+    expect(s().picture).toBe("title");
+    s().setPicture("dark");
+    expect(s().picture).toBe("dark");
+  });
+
+  test("a script runs, then ends in that seat's view with an instant cut", () => {
+    const cut = s().cut;
+    s().playScript(path, 1000);
+    expect(s().script).toEqual({ path, startMs: 1000 });
+    s().endScript("stalls-F-9");
+    expect(s().script).toBeNull();
+    expect(s().mode).toBe("seat");
+    expect(s().seatId).toBe("stalls-F-9");
+    expect(s().sectionId).toBe("stalls-1");
+    expect(s().cut).toBe(cut + 1);
+  });
+
+  test("endScript with an unknown seat only stops the script", () => {
+    s().playScript(path, 0);
+    s().endScript("nope");
+    expect(s().script).toBeNull();
+    expect(s().mode).toBe("overview");
+  });
+});
+

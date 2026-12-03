@@ -4,7 +4,7 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import cinemaData from "@/venue/venues/grand-cinema.json";
 import { parseVenue } from "@/venue/schema";
 import { layoutVenue, type Seat } from "@/venue/layout";
-import { createViewStore } from "@/state/view";
+import { createViewStore, type ViewStore } from "@/state/view";
 import { demoOccupancy } from "@/state/occupancy";
 import { hasWebGL } from "@/lib/webgl";
 import { VenueScene } from "@/scene/VenueScene";
@@ -24,8 +24,27 @@ const occupancy = demoOccupancy(layout);
 const venueScores = loadScores(cinemaData, undefined, { venue, layout });
 const noop = () => () => {};
 
-export function CinemaView() {
-  const [store] = useState(() => createViewStore(layout));
+/** The venue the cinema page shows (the home page's opening drives the same one). */
+export const cinema = { venue, layout } as const;
+
+type CinemaViewProps = {
+  /** "split" (default): on phones the 3D stage is 72svh so the page scrolls; "full": the stage fills the screen. */
+  stage?: "split" | "full";
+  /** Open straight into this seat's view (no fly-in). */
+  initialSeat?: string;
+  /** Hide the controls over the 3D view (the opening shows them when it ends). */
+  uiHidden?: boolean;
+  onReady?: () => void;
+  /** Drive an existing store (the opening needs to reach the camera and screen). */
+  store?: ViewStore;
+};
+
+export function CinemaView({ stage = "split", initialSeat, uiHidden = false, onReady, store: given }: CinemaViewProps = {}) {
+  const [store] = useState(() => {
+    const st = given ?? createViewStore(layout);
+    if (initialSeat) st.getState().selectSeat(initialSeat);
+    return st;
+  });
   const [display, setDisplay] = useState<Display>("3d");
   const canWebGL = useSyncExternalStore(noop, hasWebGL, () => true);
   const [sceneFailed, setSceneFailed] = useState(false);
@@ -54,7 +73,7 @@ export function CinemaView() {
   return (
     <main className="min-h-dvh bg-[#0b0d12] text-white">
       {/* Phones: 72svh stage (svh, not dvh: the URL bar must not resize the 3D view) so the page always has room to scroll; desktop: full screen. */}
-      <section className="relative h-[72svh] w-full overflow-hidden md:h-svh">
+      <section className={`relative w-full overflow-hidden ${stage === "full" ? "h-svh" : "h-[72svh] md:h-svh"}`}>
         {webgl && (
           <VenueScene
             venue={venue}
@@ -63,6 +82,7 @@ export function CinemaView() {
             occupancy={occupancy}
             className={display === "3d" ? "absolute inset-0" : "hidden"}
             onFail={() => setSceneFailed(true)}
+            onReady={onReady}
           />
         )}
         {showGrid && (
@@ -76,14 +96,14 @@ export function CinemaView() {
             className="absolute inset-0 overflow-y-auto pt-20"
           />
         )}
-        {webgl && display === "3d" && (
+        {!uiHidden && webgl && display === "3d" && (
           <>
             <MiniMap venue={venue} layout={layout} store={store} occupancy={occupancy} scores={scores} onPick={(seat) => store.getState().selectSeat(seat.id)} />
             <MiniMapPhone venue={venue} layout={layout} store={store} occupancy={occupancy} scores={scores} onPick={(seat) => store.getState().selectSeat(seat.id)} />
           </>
         )}
-        <ViewBar venue={venue} layout={layout} store={store} in3d={webgl && display === "3d"} scores={scores} />
-        {webgl ? (
+        {!uiHidden && <ViewBar venue={venue} layout={layout} store={store} in3d={webgl && display === "3d"} scores={scores} />}
+        {uiHidden ? null : webgl ? (
           <div className="pointer-events-none absolute inset-x-0 bottom-4 z-10 flex flex-col items-center gap-2">
             {showDock && <SeatDock layout={layout} store={store} />}
             <ModeToggle value={display} onChange={setDisplay} />

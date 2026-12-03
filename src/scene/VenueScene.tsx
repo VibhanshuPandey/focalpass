@@ -1,7 +1,7 @@
 "use client";
 
 import { Component, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Canvas, useThree } from "@react-three/fiber";
+import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { InstancedMesh, Matrix4, PerspectiveCamera, Quaternion, Vector3 } from "three";
 import type { CameraControls } from "@react-three/drei";
 import { useStore } from "zustand";
@@ -10,7 +10,9 @@ import type { Venue } from "@/venue/schema";
 import { overviewPose, seatPose, sectionPose, type CameraPose } from "@/venue/camera";
 import type { ViewStore } from "@/state/view";
 import type { Occupancy } from "@/state/occupancy";
-import { CameraRig, lastFly } from "./CameraRig";
+import { CameraRig, lastFly, lastScript } from "./CameraRig";
+import { beamRide } from "@/venue/beamRide";
+import { OPENING_SEAT } from "@/opening/timeline";
 import { DevTools } from "./DevTools";
 import { Room } from "./Room";
 import { Screen } from "./Screen";
@@ -30,6 +32,8 @@ type Props = {
   occupancy: Occupancy;
   className?: string;
   onFail?: () => void;
+  /** Fires once, after the kit (or its fallback) and the screen picture are in and a frame has been drawn. */
+  onReady?: () => void;
 };
 type SceneProps = Omit<Props, "className" | "onFail">;
 type Refs = {
@@ -78,7 +82,7 @@ export function VenueScene(props: Props) {
   );
 }
 
-function VenueCanvas({ venue, layout, store, occupancy, className, onFail }: Props) {
+function VenueCanvas({ venue, layout, store, occupancy, className, onFail, onReady }: Props) {
   const mode = useStore(store, (s) => s.mode);
   return (
     // data-touch drives touch-action in globals.css: one-finger swipes scroll the page except in seat view.
@@ -100,15 +104,17 @@ function VenueCanvas({ venue, layout, store, occupancy, className, onFail }: Pro
         }
       >
         <color attach="background" args={["#0b0d12"]} />
-        <Scene venue={venue} layout={layout} store={store} occupancy={occupancy} />
+        <Scene venue={venue} layout={layout} store={store} occupancy={occupancy} onReady={onReady} />
         <DevTools />
       </Canvas>
     </div>
   );
 }
 
-function Scene({ venue, layout, store, occupancy }: SceneProps) {
+function Scene({ venue, layout, store, occupancy, onReady }: SceneProps) {
   const mode = useStore(store, (s) => s.mode);
+  const script = useStore(store, (s) => s.script);
+  const cut = useStore(store, (s) => s.cut);
   const recline = useStore(store, (s) => s.recline);
   const sectionId = useStore(store, (s) => s.sectionId);
   const seatId = useStore(store, (s) => s.seatId);
@@ -171,7 +177,7 @@ function Scene({ venue, layout, store, occupancy }: SceneProps) {
     <>
       <Screen venue={venue} store={store} apiRef={screenApi} />
       <HallLights venue={venue} store={store} apiRef={lightApi} />
-      <KitBoundary fallback={simple}>
+      <KitBoundary fallback={<>{simple}<ReadySignal screenApi={screenApi} onReady={onReady} /></>}>
         <Suspense fallback={simple}>
           <KitVenue kitRef={kitRef}>
             {(kit) => (
@@ -180,18 +186,30 @@ function Scene({ venue, layout, store, occupancy }: SceneProps) {
                 <AccessMarkers layout={layout} onPick={onPick} apiRef={markersApi} />
                 <Audience layout={layout} occupancy={occupancy} store={store} apiRef={audienceApi} />
                 <SeatField kit={kit} layout={layout} store={store} occupancy={occupancy} onPick={onPick} apiRef={seatApi} />
+                <ReadySignal screenApi={screenApi} onReady={onReady} />
               </>
             )}
           </KitVenue>
         </Suspense>
       </KitBoundary>
-      <CameraRig pose={pose} lookAround={mode === "seat"} />
+      <CameraRig pose={pose} lookAround={mode === "seat"} script={script} cut={cut} />
       <TestHooks venue={venue} layout={layout} store={store} occupancy={occupancy} kitRef={kitRef} seatApi={seatApi} hallApi={hallApi} lightApi={lightApi} screenApi={screenApi} audienceApi={audienceApi} markersApi={markersApi} />
     </>
   );
 }
 
 /** Renders once the kit has loaded (suspends until then). */
+/** Calls onReady once the screen picture is in and this (kit or fallback) tree has drawn a frame. */
+function ReadySignal({ screenApi, onReady }: { screenApi: { current: ScreenApi | null }; onReady?: () => void }) {
+  const done = useRef(false);
+  useFrame(() => {
+    if (done.current || !onReady || !screenApi.current?.loaded()) return;
+    done.current = true;
+    onReady();
+  });
+  return null;
+}
+
 function KitVenue({ kitRef, children }: { kitRef: { current: Kit | null }; children: (kit: Kit) => ReactNode }) {
   const kit = useKit();
   useEffect(() => {
@@ -276,6 +294,14 @@ function TestHooks({ venue, layout, store, kitRef, seatApi, hallApi, lightApi, s
         };
       },
       setLighting: (s: "preshow" | "trailers" | "film") => store.getState().setLighting(s),
+      playOpening: (delayMs: number) => {
+        const seat = layout.seats.find((s) => s.id === OPENING_SEAT);
+        if (seat) store.getState().playScript(beamRide(venue, seat), performance.now() + delayMs);
+      },
+      endOpening: () => store.getState().endScript(OPENING_SEAT),
+      script: () => ({ ...lastScript.current, active: !!store.getState().script }),
+      setPicture: (p: "film" | "title" | "dark") => store.getState().setPicture(p),
+      picture: () => screenApi.current?.picture() ?? null,
       setFormat: (f: "scope" | "flat") => store.getState().setFormat(f),
       format: () => screenApi.current?.format() ?? null,
       curtainTravel: () => hallApi.current?.curtainTravel() ?? null,
