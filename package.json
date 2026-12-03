@@ -17,6 +17,7 @@
     "art:picture": "python art/build.py --picture",
     "art:opening": "python art/build.py --opening",
     "art:audio": "python art/opening/build_audio.py",
+    "art:title": "python art/opening/title_card.py",
     "inspect": "python art/inspect_seats.py"
   },
   "dependencies": {

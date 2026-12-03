@@ -85,4 +85,14 @@ def test_outputs():
         assert _last_frame_luma(os.path.join(pub, f"opening-{a}.mp4")) >= 0.9, a
 
 
+def test_title_card():
+    f = os.path.join(B.REPO, "public", "pictures", "title.webp")
+    assert os.path.exists(f), f
+    assert os.path.getsize(f) <= 120 * 1024, os.path.getsize(f)
+    r = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height",
+                        "-of", "csv=p=0", f], capture_output=True, text=True)
+    w, h = (int(x) for x in r.stdout.strip().split(","))
+    assert abs(w / h - 2.39) < 0.01, (w, h)
+
+
 harness.run(globals())
