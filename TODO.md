@@ -10,7 +10,9 @@ Spec `docs/superpowers/specs/2026-12-03-opening-design.md`, plan `docs/superpowe
 - Tests: `pnpm exec playwright test opening` (opening, seam, scene hooks), `python art/run_tests.py opening`. Review shots: `SHOT_DIR=<dir> pnpm exec playwright test opening-shots`.
 - Final review: Opus + Codex; 8 fixes applied (ledger "Final:" lines). Deferred minors: loading text on Start, audio if the tab hides between press and play, poster crop (Codex: tight and bright).
 
-**Next:** owner watches it (`pnpm dev` -> http://localhost:3100, clear localStorage key `focalpass.opening.seen` to replay) and gives notes on pace, sound mix, shot 1 framing, the poster. Also check on a real phone (iPhone Safari autoplay/preload is not testable here). Then the rest of the pitch site below the opening, or phase 2.
+**Owner feedback 2026-12-04:** sound can be better; the opening is not the way they wanted. They will explain next session: ask first, then redesign.
+
+**Next (was):** owner watches it (`pnpm dev` -> http://localhost:3100, clear localStorage key `focalpass.opening.seen` to replay) and gives notes on pace, sound mix, shot 1 framing, the poster. Also check on a real phone (iPhone Safari autoplay/preload is not testable here). Then the rest of the pitch site below the opening, or phase 2.
 
 
 ## Mini seat map (2026-12-02) - DONE
