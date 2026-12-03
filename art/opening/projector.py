@@ -15,12 +15,12 @@ PACK_R = 0.16          # film wound on it
 REEL_W = 0.045         # flange to flange
 FEED_AT = Vector((0.0, 0.40, 0.66))
 TAKEUP_AT = Vector((0.0, 0.40, -0.66))
-SLIDE = 0.14           # the reel starts this far out along +X and slides onto the spindle
+SLIDE = 0.22           # the reel starts this far out along +X and slides onto the spindle
 SEATED_FRAME = 9       # BEATS.reelSeated 0.35 s at 24 fps
 SPIN_FROM = 12
 
 
-def _mat(name, rgb, rough, metal=0.0, emit=None, transmission=0.0):
+def _mat(name, rgb, rough, metal=0.0, emit=None, transmission=0.0, breakup=True):
     m = bpy.data.materials.get(name) or bpy.data.materials.new(name)
     b = next(n for n in m.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
     b.inputs["Base Color"].default_value = (*rgb, 1)
@@ -32,7 +32,7 @@ def _mat(name, rgb, rough, metal=0.0, emit=None, transmission=0.0):
     if emit is not None:
         b.inputs["Emission Color"].default_value = (*emit, 1)
         b.inputs["Emission Strength"].default_value = 0.0
-    if not transmission and emit is None:
+    if breakup and not transmission and emit is None:
         _rough_breakup(m, b, rough)
     return m
 
@@ -52,11 +52,11 @@ def _rough_breakup(m, bsdf, base):
 
 def materials():
     return {
-        "enamel": _mat("M_ProjEnamel", (0.055, 0.072, 0.068), 0.34),
+        "enamel": _mat("M_ProjEnamel", (0.035, 0.045, 0.043), 0.3),
         "steel": _mat("M_ProjSteel", (0.56, 0.56, 0.58), 0.28, 1.0),
         "black": _mat("M_ProjBlack", (0.012, 0.012, 0.013), 0.55),
         "alu": _mat("M_ReelAlu", (0.80, 0.80, 0.82), 0.22, 1.0),
-        "film": _mat("M_FilmStock", (0.045, 0.028, 0.018), 0.18),
+        "film": _mat("M_FilmStock", (0.045, 0.028, 0.018), 0.22, breakup=False),
         "glass": _mat("M_LensGlass", (0.9, 0.95, 1.0), 0.02, transmission=1.0),
         "lamp": _mat("M_ProjLamp", (1.0, 0.96, 0.9), 0.3, emit=(1.0, 0.93, 0.82)),
     }

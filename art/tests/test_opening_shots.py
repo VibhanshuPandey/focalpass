@@ -1,0 +1,88 @@
+import json
+import math
+import os
+import subprocess
+import sys
+import tempfile
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+for p in (os.path.join(HERE, "..", "kit"), os.path.join(HERE, "..", "opening"), os.path.join(HERE, "..", "tools"), HERE):
+    sys.path.insert(0, p)
+
+import bpy  # noqa: E402
+from mathutils import Vector  # noqa: E402
+import harness  # noqa: E402
+import build_opening as B  # noqa: E402
+import camera_check  # noqa: E402
+from booth import to_blender  # noqa: E402
+
+R = B.build_scene()
+SC = bpy.context.scene
+POSE = R["layout"]["opening"]["portPose"]
+END = Vector(to_blender(POSE["position"]))
+AIM = (Vector(to_blender(POSE["target"])) - END).normalized()
+
+
+def test_timeline():
+    assert (SC.render.fps, SC.frame_start, SC.frame_end) == (24, 1, 72)
+    assert (B.CUT, B.STRIKE, B.FRAMES) == (49, 56, 72)
+
+
+def test_last_frame_is_the_live_opening_pose():
+    for a, (_reel, beam) in R["cams"].items():
+        SC.frame_set(B.FRAMES)
+        m = beam.matrix_world
+        assert (m.translation - END).length < 0.001, (a, m.translation, END)
+        look = (m.to_3x3() @ Vector((0, 0, -1))).normalized()
+        assert math.degrees(look.angle(AIM)) < 0.1, a
+        d = beam.data
+        assert d.sensor_fit == "VERTICAL"
+        vfov = math.degrees(2 * math.atan(d.sensor_height / 2 / d.lens))
+        assert abs(vfov - POSE["fov"]) < 0.01, vfov
+
+
+def test_cameras_move_like_rigs():
+    for a, (reel, beam) in R["cams"].items():
+        r1 = camera_check.run(reel.name, "dolly", 1, B.CUT - 1, clearance=0.1, ignore=("OP_Haze",))
+        assert r1["ok"], (a, r1)
+        r2 = camera_check.run(beam.name, "cablecam", B.CUT, B.FRAMES, clearance=0.05, ignore=("OP_Haze",))
+        assert r2["ok"], (a, r2)
+
+
+def test_portrait_is_recomposed():
+    l, p = R["cams"]["16x9"][0], R["cams"]["portrait"][0]
+    SC.frame_set(1)
+    assert (l.matrix_world.translation - p.matrix_world.translation).length > 0.1
+    assert abs(l.data.lens - p.data.lens) > 1
+
+
+def test_lamp_strikes_at_56():
+    beam = bpy.data.lights["OP_Beam"]
+    SC.frame_set(B.STRIKE - 1)
+    assert beam.energy == 0
+    SC.frame_set(B.STRIKE)
+    assert beam.energy > 1000
+
+
+def _last_frame_luma(path):
+    tmp = os.path.join(tempfile.mkdtemp(), "last.png")
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-sseof", "-0.05", "-i", path, "-frames:v", "1", tmp], check=True)
+    img = bpy.data.images.load(tmp)
+    px = list(img.pixels)
+    n = len(px) // 4
+    return sum(0.2126 * px[i * 4] + 0.7152 * px[i * 4 + 1] + 0.0722 * px[i * 4 + 2] for i in range(0, n, 97)) / len(range(0, n, 97))
+
+
+def test_outputs():
+    pub = B.PUBLIC
+    for a in B.ASPECTS:
+        for ext in (".mp4", ".webm"):
+            f = os.path.join(pub, f"opening-{a}{ext}")
+            assert os.path.exists(f), f
+            assert os.path.getsize(f) <= 1.5 * 1024 * 1024, (f, os.path.getsize(f))
+        poster = os.path.join(pub, f"poster-{a}.webp")
+        assert os.path.exists(poster) and os.path.getsize(poster) <= 150 * 1024, poster
+        assert _last_frame_luma(os.path.join(pub, f"opening-{a}.mp4")) >= 0.9, a
+
+
+harness.run(globals())

@@ -15,6 +15,7 @@
     "art:build": "python art/build.py",
     "export:layout": "tsx scripts/export-layout.ts",
     "art:picture": "python art/build.py --picture",
+    "art:opening": "python art/build.py --opening",
     "inspect": "python art/inspect_seats.py"
   },
   "dependencies": {
