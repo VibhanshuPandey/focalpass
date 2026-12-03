@@ -92,4 +92,23 @@ describe("opening audio", () => {
     a.setMuted(false);
     expect(calls.some((c) => c.node === master && c.method === "target" && c.args[0] === 1)).toBe(true);
   });
+
+  test("hold() at the seam keeps the hum full and drops the not-yet-started ride sounds", () => {
+    const { ctx, calls } = fakeCtx();
+    const a = createOpeningAudio(ctx as unknown as AudioContext, buffers);
+    a.start(0);
+    ctx.currentTime = 3.0;
+    const before = calls.length;
+    a.hold(3.0);
+    const after = calls.slice(before);
+    expect(after.some((c) => c.method === "stop:note")).toBe(true);
+    expect(after.some((c) => c.method === "stop:room")).toBe(true);
+    // hum pinned at full: cancel then set 1 at the hold time, no later ramp
+    const hum = after.filter((c) => c.method === "cancel" || c.method === "set" || c.method === "ramp");
+    expect(hum.some((c) => c.method === "set" && c.args[0] === 1 && c.args[1] === 3.0)).toBe(true);
+    expect(after.some((c) => c.method === "ramp")).toBe(false);
+    a.holdUntil(4.2);
+    expect(starts(calls, "note")).toEqual([3, 4.2]);
+    expect(calls.filter((c) => c.method === "stop:note").length).toBe(1);
+  });
 });

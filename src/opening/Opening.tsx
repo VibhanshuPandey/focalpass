@@ -6,43 +6,24 @@ import { CinemaView, cinema } from "@/app/cinema/CinemaView";
 import { createViewStore } from "@/state/view";
 import { beamRide } from "@/venue/beamRide";
 import { hasWebGL } from "@/lib/webgl";
-import {
-  BEATS,
-  OPENING_SEAT,
-  holdState,
-  phaseAt,
-  type OpeningPhase,
-} from "./timeline";
-import {
-  createOpeningAudio,
-  loadOpeningAudio,
-  type OpeningAudio,
-} from "./audio";
-import {
-  hasSeenOpening,
-  markOpeningSeen,
-  openingMuted,
-  prefersReducedMotion,
-  setOpeningMuted,
-} from "./useFirstVisit";
+import { BEATS, OPENING_SEAT, filmCheck, holdState, phaseAt, type OpeningPhase } from "./timeline";
+import { createOpeningAudio, loadOpeningAudio, type OpeningAudio } from "./audio";
+import { hasSeenOpening, markOpeningSeen, openingMuted, prefersReducedMotion, setOpeningMuted } from "./useFirstVisit";
 
 // adjustFontFallback off: Next has no size-adjust metrics for this family (it warns otherwise); only button labels use it
 const display = Big_Shoulders({ subsets: ["latin"], weight: ["500", "800"], adjustFontFallback: false });
-const hooksOn =
-  process.env.NEXT_PUBLIC_TEST_HOOKS === "1" ||
-  process.env.NODE_ENV === "development";
+const hooksOn = process.env.NEXT_PUBLIC_TEST_HOOKS === "1" || process.env.NODE_ENV === "development";
 /** Seconds the no-WebGL fallback shows the title over the bloom before the seat grid. */
 const FALLBACK_TITLE = 2;
 /** Enable Start even if the video has not said it can play through (slow network): never trap the visitor. */
-const READY_TIMEOUT_MS = 6000;
+const READY_TIMEOUT_MS = 2500;
+/** Scene rendering pauses under the film and restarts this long before the seam (phones decode video and draw 3D on one GPU). */
+const WAKE_BEFORE_SEAM = 0.6;
 
 type Phase = OpeningPhase | "boot";
 type Aspect = "16x9" | "portrait";
 const videoSrc = (a: Aspect) => {
-  const webm =
-    typeof document !== "undefined" &&
-    document.createElement("video").canPlayType('video/webm; codecs="vp9"') !==
-      "";
+  const webm = typeof document !== "undefined" && document.createElement("video").canPlayType('video/webm; codecs="vp9"') !== "";
   return `/opening/opening-${a}.${webm ? "webm" : "mp4"}`;
 };
 
@@ -56,7 +37,12 @@ export function OpeningHome() {
   const [store] = useState(() => createViewStore(cinema.layout));
   const [phase, setPhaseState] = useState<Phase>("boot");
   const [aspect, setAspect] = useState<Aspect>("16x9");
-  const [canStart, setCanStart] = useState(false);
+  const [videoReady, setVideoReady] = useState(false);
+  const [audioReady, setAudioReady] = useState(false);
+  const [timedOut, setTimedOut] = useState(false);
+  const canStart = (videoReady && audioReady) || timedOut;
+  const [paused, setPaused] = useState(false);
+  const skipRef = useRef<HTMLButtonElement>(null);
   const [muted, setMuted] = useState(false);
   const [bloom, setBloom] = useState(0);
   const [titleFallback, setTitleFallback] = useState(false);
@@ -69,6 +55,8 @@ export function OpeningHome() {
     holdStart: null as number | null,
     rideStart: null as number | null,
     titled: false,
+    bufferingSince: null as number | null,
+    resting: false,
     raf: 0,
     ctx: null as AudioContext | null,
     audio: null as OpeningAudio | null,
@@ -98,15 +86,29 @@ export function OpeningHome() {
       st.setLighting("preshow");
       if (c.audio) {
         const a = c.audio;
-        if (!natural) a.fadeOut(300);
-        setTimeout(() => a.stop(), natural ? 1500 : 400);
+        const ctx = c.ctx;
+        // the note and room tone fade out at the natural end too: a cut would click
+        a.fadeOut(natural ? 900 : 300);
+        setTimeout(
+          () => {
+            a.stop();
+            void ctx?.close().catch(() => undefined);
+          },
+          natural ? 1000 : 400,
+        );
       }
+      setPaused(false);
       setBloom(0);
       markOpeningSeen();
       setPhase("done");
     },
     [store, setPhase],
   );
+
+  // the 3D view gave up (no WebGL, or the scene failed): the film ends on the title over the bloom
+  const onFallback = useCallback(() => {
+    s.current.webgl = false;
+  }, []);
 
   const onReady = useCallback(() => {
     const d = hooksOn
@@ -138,20 +140,19 @@ export function OpeningHome() {
       st.playScript(ride(), Infinity); // hold at the port until the seam
       setPhase("gate");
       try {
-        const Ctx =
-          window.AudioContext ??
-          (window as unknown as { webkitAudioContext: typeof AudioContext })
-            .webkitAudioContext;
+        const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
         c.ctx = new Ctx();
         void loadOpeningAudio(c.ctx)
           .then((b) => {
             if (c.ctx) c.audio = createOpeningAudio(c.ctx, b);
           })
-          .catch((e) => console.warn(e));
+          .catch((e) => console.warn(e))
+          .finally(() => setAudioReady(true));
       } catch {
         c.ctx = null; // no Web Audio: the film plays silent
+        setAudioReady(true);
       }
-      timer = window.setTimeout(() => setCanStart(true), READY_TIMEOUT_MS);
+      timer = window.setTimeout(() => setTimedOut(true), READY_TIMEOUT_MS);
     });
     return () => {
       cancelAnimationFrame(raf);
@@ -170,14 +171,12 @@ export function OpeningHome() {
       mq.removeEventListener("change", pick);
     };
   }, []);
-  // React swaps the src when the aspect changes, which restarts the video: put it back where it was
-  const lastTime = useRef(0);
+  // React swaps the src when the aspect changes, which restarts the video: put it back on the story clock
   useEffect(() => {
     const v = videoRef.current;
     if (!v || s.current.phase !== "film") return;
-    const t = lastTime.current;
     const resume = () => {
-      v.currentTime = t;
+      v.currentTime = Math.max(0, (performance.now() - s.current.t0) / 1000 - s.current.held);
       void v.play().catch(() => undefined);
     };
     v.addEventListener("loadedmetadata", resume, { once: true });
@@ -190,6 +189,22 @@ export function OpeningHome() {
     const c = s.current;
     const now = performance.now();
     let story = (now - c.t0) / 1000 - c.held;
+    const v = videoRef.current;
+    if (v && story < BEATS.seam) {
+      // keep the picture on the story clock (the sound runs on it); a long stall ends the film
+      const buffering = (v.readyState < 3 || v.seeking) && !v.ended;
+      if (buffering) c.bufferingSince ??= now;
+      else c.bufferingSince = null;
+      const check = filmCheck(story, v.currentTime, buffering, c.bufferingSince === null ? 0 : (now - c.bufferingSince) / 1000);
+      if (check === "give-up") return finish(false);
+      if (check === "resync") v.currentTime = story;
+    }
+    // rest the 3D view under the film once it is ready; wake it before the seam
+    const rest = live.current && story < BEATS.seam - WAKE_BEFORE_SEAM && c.phase === "film";
+    if (rest !== c.resting) {
+      c.resting = rest;
+      setPaused(rest);
+    }
     if (story >= BEATS.seam && c.rideStart === null) {
       if (!c.webgl) {
         if (c.holdStart === null) {
@@ -204,6 +219,8 @@ export function OpeningHome() {
       if (c.holdStart === null) {
         c.holdStart = now;
         setBloom(1);
+        // if the scene is not ready, hold the sound too: hum full, ride sounds wait for the ride
+        if (!live.current && c.ctx) c.audio?.hold(c.ctx.currentTime);
       }
       const waited = (now - c.holdStart) / 1000;
       if (holdState(waited, live.current) === "hold") {
@@ -237,10 +254,12 @@ export function OpeningHome() {
     const c = s.current;
     const v = videoRef.current;
     if (!v || c.phase !== "gate") return;
+    // the Start button goes away: keep keyboard focus on the controls
+    skipRef.current?.focus();
     void c.ctx?.resume();
     v.currentTime = 0;
     // a play() that never settles (stalled network, odd browser) must not trap the visitor
-    const guard = window.setTimeout(() => finish(false), 4000);
+    const guard = window.setTimeout(() => finish(false), 2500);
     v.play()
       .then(() => {
         clearTimeout(guard);
@@ -261,22 +280,11 @@ export function OpeningHome() {
   // Esc skips; leaving the tab ends the film rather than leaving sound over a frozen frame
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
-      if (
-        e.key === "Escape" &&
-        s.current.phase !== "done" &&
-        s.current.phase !== "boot"
-      )
-        finish(false);
+      if (e.key === "Escape" && s.current.phase !== "done" && s.current.phase !== "boot") finish(false);
     };
     const vis = () => {
       const p = s.current.phase;
-      if (
-        document.visibilityState === "hidden" &&
-        p !== "done" &&
-        p !== "boot" &&
-        p !== "gate"
-      )
-        finish(false);
+      if (document.visibilityState === "hidden" && p !== "done" && p !== "boot" && p !== "gate") finish(false);
     };
     window.addEventListener("keydown", key);
     document.addEventListener("visibilitychange", vis);
@@ -289,16 +297,15 @@ export function OpeningHome() {
   useEffect(() => {
     if (!hooksOn) return;
     const c = s.current;
-    (window as unknown as { __focalpassOpening?: unknown }).__focalpassOpening =
-      {
-        phase: () => c.phase,
-        t: () => c.story,
-        audio: () => ({
-          ctx: !!c.ctx,
-          level: c.audio ? c.audio.level() : null,
-          humLoop: c.audio?.debug().humLoop ?? false,
-        }),
-      };
+    (window as unknown as { __focalpassOpening?: unknown }).__focalpassOpening = {
+      phase: () => c.phase,
+      t: () => c.story,
+      audio: () => ({
+        ctx: !!c.ctx,
+        level: c.audio ? c.audio.level() : null,
+        humLoop: c.audio?.debug().humLoop ?? false,
+      }),
+    };
   }, []);
 
   const toggleMute = () => {
@@ -318,27 +325,22 @@ export function OpeningHome() {
         uiHidden={phase !== "done"}
         onReady={onReady}
         store={store}
+        paused={paused}
+        onFallback={onFallback}
       />
-      {phase === "boot" && (
-        <div className="fixed inset-0 z-50 bg-black" aria-hidden />
-      )}
+      {phase === "boot" && <div className="fixed inset-0 z-50 bg-black" aria-hidden />}
       {overlay && (
-        <div
-          data-testid="opening"
-          className={`${display.className} pointer-events-none fixed inset-0 z-50`}
-        >
+        <div data-testid="opening" className={`${display.className} pointer-events-none fixed inset-0 z-50`}>
           <video
             ref={videoRef}
             data-aspect={aspect}
             src={videoSrc(aspect)}
-            onTimeUpdate={(e) =>
-              (lastTime.current = e.currentTarget.currentTime)
-            }
             poster={`/opening/poster-${aspect}.webp`}
             muted
             playsInline
             preload="auto"
-            onCanPlayThrough={() => setCanStart(true)}
+            onLoadedData={() => setVideoReady(true)}
+            onCanPlay={() => setVideoReady(true)}
             className={`absolute inset-0 h-full w-full bg-black object-cover ${filmOn ? "" : "invisible"}`}
           />
           <div
@@ -385,6 +387,7 @@ export function OpeningHome() {
             )}
             <button
               type="button"
+              ref={skipRef}
               onClick={() => finish(false)}
               className="pointer-events-auto h-11 min-w-11 rounded-full bg-black/35 px-4 text-sm font-medium tracking-[0.18em] text-white/75 uppercase backdrop-blur-sm hover:text-white"
             >

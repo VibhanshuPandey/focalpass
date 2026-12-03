@@ -24,3 +24,19 @@ export function phaseAt(story: number): OpeningPhase {
 export function holdState(waited: number, liveReady: boolean): "hold" | "go" {
   return liveReady || waited >= HOLD_MAX ? "go" : "hold";
 }
+
+/** How far the picture may drift from the story clock before it is put back, seconds. */
+export const DRIFT_MAX = 0.3;
+/** How long the video may buffer before the film gives up and lands in the seat view, seconds. */
+export const STALL_MAX = 0.6;
+
+/**
+ * Keeps the rendered close-ups on the story clock (the sound runs on it): "resync" seeks the video to
+ * the story time, "give-up" ends the opening (never sound over a frozen picture). The last 0.1 s is
+ * white anyway and is left alone.
+ */
+export function filmCheck(story: number, videoTime: number, buffering: boolean, bufferingFor: number): "ok" | "resync" | "give-up" {
+  if (buffering) return bufferingFor > STALL_MAX ? "give-up" : "ok";
+  if (story > VIDEO_SECONDS - 0.1) return "ok";
+  return Math.abs(story - videoTime) > DRIFT_MAX ? "resync" : "ok";
+}

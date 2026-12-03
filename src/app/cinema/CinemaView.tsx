@@ -37,9 +37,13 @@ type CinemaViewProps = {
   onReady?: () => void;
   /** Drive an existing store (the opening needs to reach the camera and screen). */
   store?: ViewStore;
+  /** Stop drawing the 3D view (it is covered, e.g. by the opening film). */
+  paused?: boolean;
+  /** Called once when the 3D view is unavailable or fails and the seat grid takes over. */
+  onFallback?: () => void;
 };
 
-export function CinemaView({ stage = "split", initialSeat, uiHidden = false, onReady, store: given }: CinemaViewProps = {}) {
+export function CinemaView({ stage = "split", initialSeat, uiHidden = false, onReady, store: given, paused = false, onFallback }: CinemaViewProps = {}) {
   const [store] = useState(() => {
     const st = given ?? createViewStore(layout);
     if (initialSeat) st.getState().selectSeat(initialSeat);
@@ -53,6 +57,9 @@ export function CinemaView({ stage = "split", initialSeat, uiHidden = false, onR
   const mode = useStore(store, (s) => s.mode);
   const showDock = webgl && display === "3d" && mode === "seat";
   const [scores, setScores] = useState(venueScores);
+  useEffect(() => {
+    if (!webgl) onFallback?.();
+  }, [webgl, onFallback]);
 
   useEffect(() => {
     // Same gate as the scene's test hooks: Next's dev server does not pass NEXT_PUBLIC_TEST_HOOKS from the
@@ -83,6 +90,7 @@ export function CinemaView({ stage = "split", initialSeat, uiHidden = false, onR
             className={display === "3d" ? "absolute inset-0" : "hidden"}
             onFail={() => setSceneFailed(true)}
             onReady={onReady}
+            paused={paused}
           />
         )}
         {showGrid && (

@@ -15,6 +15,8 @@ export const AUDIO_BASE = "/opening/audio/";
 
 export type OpeningAudio = {
   start(at: number): void;
+  /** The seam is holding (live scene not ready): keep the hum full, drop the ride sounds not yet started. */
+  hold(at: number): void;
   holdUntil(rideStart: number): void;
   setMuted(m: boolean): void;
   fadeOut(ms: number): void;
@@ -65,6 +67,15 @@ export function createOpeningAudio(ctx: AudioContext, buffers: Record<Layer, Aud
       play("strike", at + SCHEDULE.strike);
       hum = play("hum", at + SCHEDULE.hum, humGain, true);
       scheduleRide(at + SCHEDULE.note);
+    },
+    hold(at) {
+      if (ride) {
+        ride.note.stop(0);
+        ride.room.stop(0);
+        ride = null;
+      }
+      humGain.gain.cancelScheduledValues(0);
+      humGain.gain.setValueAtTime(1, at);
     },
     holdUntil(rideStart) {
       if (ride) {

@@ -53,6 +53,8 @@ test("first visit: one action and Skip, then the film runs to the seat view in a
   expect(await page.evaluate(() => window.__focalpass!.lighting().state)).toBe("preshow");
   await expect.poll(() => page.evaluate(() => (window.__focalpass as unknown as { picture(): { picture: string } }).picture().picture)).toBe("film");
   await expect(page.getByTestId("opening")).toHaveCount(0);
+  // the room tone and note fade out instead of being cut
+  await expect.poll(() => page.evaluate(() => window.__focalpassOpening!.audio().level ?? 0), { timeout: 1500, intervals: [50] }).toBeLessThan(0.02);
 });
 
 test("Skip ends it at once and fades the sound", async ({ page }) => {
@@ -158,7 +160,9 @@ test("rotating the phone mid-film swaps the video and keeps playing", async ({ p
   await page.waitForTimeout(600);
   await page.setViewportSize({ width: 664, height: 390 });
   await expect(page.locator("video")).toHaveAttribute("data-aspect", "16x9");
-  await expect.poll(() => page.evaluate(() => (document.querySelector("video") as HTMLVideoElement).currentTime)).toBeGreaterThan(0.7);
+  await expect
+    .poll(() => page.evaluate(() => Math.abs((document.querySelector("video") as HTMLVideoElement).currentTime - window.__focalpassOpening!.t())), { timeout: 1500 })
+    .toBeLessThan(0.35);
   expect(await phase(page)).toBe("film");
 });
 
@@ -179,4 +183,55 @@ test("controls are thumb-sized and the film covers the screen", async ({ page })
   const v = (await page.locator("video").boundingBox())!;
   expect(v.width).toBeGreaterThanOrEqual(vp.width - 1);
   expect(v.height).toBeGreaterThanOrEqual(vp.height - 1);
+});
+
+test("Start never waits more than a moment, even if the video will not load", async ({ page }) => {
+  await page.route("**/opening/opening-*", () => {
+    // never answer: a stalled network
+  });
+  await page.goto("/");
+  await page.evaluate(() => localStorage.clear());
+  await page.reload();
+  await expect(start(page)).toBeEnabled({ timeout: 3_500 });
+  await start(page).click();
+  await expect.poll(() => phase(page), { timeout: 5_000 }).toBe("done");
+});
+
+test("if the 3D scene fails after loading, the title shows over the bloom, then the grid", async ({ page }) => {
+  await page.addInitScript(() => {
+    let calls = 0;
+    const orig = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, type: string, ...rest: unknown[]) {
+      if (type.startsWith("webgl") && ++calls > 1) return null; // the capability probe passes, the scene fails
+      return (orig as (...a: unknown[]) => unknown).call(this, type, ...rest);
+    } as typeof orig;
+  });
+  await fresh(page);
+  await start(page).click();
+  await expect(page.getByTestId("title-fallback")).toBeVisible({ timeout: 6_000 });
+  await expect.poll(() => phase(page), { timeout: 6_000 }).toBe("done");
+  await expect(page.getByRole("button", { name: /Row F Seat 9/ }).first()).toBeVisible();
+});
+
+test("the 3D scene rests while the film covers it, and is running for the hand-over", async ({ page }) => {
+  await fresh(page);
+  await start(page).click();
+  const frameAt = async (t: number) => {
+    await page.waitForFunction((t) => (window.__focalpassOpening?.t() ?? 0) >= t, t, { polling: 16 });
+    return page.evaluate(() => (window.__focalpass as unknown as { frame(): number }).frame());
+  };
+  const a = await frameAt(0.6);
+  const b = await frameAt(1.6);
+  expect(b - a).toBeLessThanOrEqual(2);
+  const c = await frameAt(2.9);
+  const d = await frameAt(3.5);
+  expect(d - c).toBeGreaterThan(5);
+});
+
+test("keyboard: Start moves focus to Skip", async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop", "keyboard");
+  await fresh(page);
+  await start(page).focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("button", { name: "Skip" })).toBeFocused();
 });

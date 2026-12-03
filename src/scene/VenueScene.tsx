@@ -34,8 +34,10 @@ type Props = {
   onFail?: () => void;
   /** Fires once, after the kit (or its fallback) and the screen picture are in and a frame has been drawn. */
   onReady?: () => void;
+  /** Stop drawing (the view is covered). */
+  paused?: boolean;
 };
-type SceneProps = Omit<Props, "className" | "onFail">;
+type SceneProps = Omit<Props, "className" | "onFail" | "paused">;
 type Refs = {
   kitRef: { current: Kit | null };
   seatApi: { current: SeatFieldApi | null };
@@ -82,13 +84,14 @@ export function VenueScene(props: Props) {
   );
 }
 
-function VenueCanvas({ venue, layout, store, occupancy, className, onFail, onReady }: Props) {
+function VenueCanvas({ venue, layout, store, occupancy, className, onFail, onReady, paused = false }: Props) {
   const mode = useStore(store, (s) => s.mode);
   return (
     // data-touch drives touch-action in globals.css: one-finger swipes scroll the page except in seat view.
     <div className={className} data-testid="venue-canvas" data-touch={mode === "seat" ? "look" : "scroll"}>
       <Canvas
         dpr={[1, 2]}
+        frameloop={paused ? "never" : "always"}
         camera={{ fov: 50, near: 0.05, far: 400 }}
         gl={{ antialias: true }}
         onCreated={({ gl }) =>
@@ -294,6 +297,7 @@ function TestHooks({ venue, layout, store, kitRef, seatApi, hallApi, lightApi, s
         };
       },
       setLighting: (s: "preshow" | "trailers" | "film") => store.getState().setLighting(s),
+      frame: () => gl.info.render.frame,
       playOpening: (delayMs: number) => {
         const seat = layout.seats.find((s) => s.id === OPENING_SEAT);
         if (seat) store.getState().playScript(beamRide(venue, seat), performance.now() + delayMs);
