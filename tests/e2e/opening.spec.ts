@@ -1,0 +1,182 @@
+import { expect, test, type Page } from "@playwright/test";
+
+type OpeningHook = {
+  phase(): string;
+  t(): number;
+  audio(): { ctx: boolean; level: number | null; humLoop: boolean };
+};
+declare global {
+  interface Window {
+    __focalpassOpening?: OpeningHook;
+    __focalpassOpeningTest?: { delayReadyMs?: number };
+  }
+}
+
+const phase = (page: Page) => page.evaluate(() => window.__focalpassOpening?.phase() ?? "none");
+const start = (page: Page) => page.getByRole("button", { name: "Start the show" });
+
+async function fresh(page: Page) {
+  await page.goto("/");
+  await page.evaluate(() => localStorage.clear());
+  await page.reload();
+  await expect(start(page)).toBeEnabled({ timeout: 30_000 });
+}
+
+async function seatGap(page: Page) {
+  return page.evaluate(() => {
+    const h = window.__focalpass!;
+    const want = h.seatPose("stalls-F-9").position;
+    const got = h.camera().position;
+    return Math.hypot(got[0] - want[0], got[1] - want[1], got[2] - want[2]);
+  });
+}
+
+test("first visit: one action and Skip, then the film runs to the seat view in about 10 s", async ({ page }) => {
+  await fresh(page);
+  await expect(page.getByRole("button", { name: "Skip" })).toBeVisible();
+  const box = (await start(page).boundingBox())!;
+  expect(box.height).toBeGreaterThanOrEqual(44);
+  expect(await phase(page)).toBe("gate");
+  await start(page).click();
+  const t0 = Date.now();
+  const seen = new Set<string>();
+  while (Date.now() - t0 < 14_000) {
+    const p = await phase(page);
+    seen.add(p);
+    if (p === "done") break;
+    await page.waitForTimeout(150);
+  }
+  expect((Date.now() - t0) / 1000).toBeLessThan(11.5);
+  expect([...seen]).toEqual(expect.arrayContaining(["film", "ride", "title", "done"]));
+  expect(await page.evaluate(() => window.__focalpass!.view())).toMatchObject({ mode: "seat", seatId: "stalls-F-9" });
+  expect(await seatGap(page)).toBeLessThan(0.02);
+  expect(await page.evaluate(() => window.__focalpass!.lighting().state)).toBe("preshow");
+  await expect.poll(() => page.evaluate(() => (window.__focalpass as unknown as { picture(): { picture: string } }).picture().picture)).toBe("film");
+  await expect(page.getByTestId("opening")).toHaveCount(0);
+});
+
+test("Skip ends it at once and fades the sound", async ({ page }) => {
+  await fresh(page);
+  await start(page).click();
+  await page.waitForTimeout(500);
+  await page.getByRole("button", { name: "Skip" }).click();
+  const clicked = Date.now();
+  await expect.poll(() => phase(page), { timeout: 500, intervals: [50] }).toBe("done");
+  // the 0.3 s fade, measured from the click (the audio clock trails the wall clock by a render quantum or two)
+  await expect.poll(() => page.evaluate(() => window.__focalpassOpening!.audio().level ?? 0), { timeout: 1000, intervals: [50] }).toBeLessThan(0.02);
+  expect(Date.now() - clicked).toBeLessThan(600);
+  expect(await page.evaluate(() => window.__focalpass!.view())).toMatchObject({ mode: "seat", seatId: "stalls-F-9" });
+  expect(await seatGap(page)).toBeLessThan(0.02);
+});
+
+test("Esc during the ride skips too", async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop", "keyboard");
+  await fresh(page);
+  await start(page).click();
+  await expect.poll(() => phase(page), { timeout: 8_000 }).toBe("ride");
+  await page.keyboard.press("Escape");
+  await expect.poll(() => phase(page), { timeout: 500 }).toBe("done");
+  expect(await seatGap(page)).toBeLessThan(0.02);
+});
+
+test("a later visit lands straight in the seat view, silent", async ({ page }) => {
+  await fresh(page);
+  await page.getByRole("button", { name: "Skip" }).click();
+  await page.reload();
+  await page.waitForFunction(() => window.__focalpassOpening?.phase() === "done");
+  await expect(start(page)).toHaveCount(0);
+  expect(await page.evaluate(() => window.__focalpassOpening!.audio().ctx)).toBe(false);
+});
+
+test("reduced motion: no film, no sound", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  await page.evaluate(() => localStorage.clear());
+  await page.reload();
+  await page.waitForFunction(() => window.__focalpassOpening?.phase() === "done");
+  await expect(start(page)).toHaveCount(0);
+  expect(await page.evaluate(() => window.__focalpassOpening!.audio().ctx)).toBe(false);
+  await page.waitForFunction(() => window.__focalpass?.ready === true);
+  expect(await page.evaluate(() => window.__focalpass!.view())).toMatchObject({ mode: "seat", seatId: "stalls-F-9" });
+});
+
+test("a slow scene holds the bloom at most 1.5 s, with the hum still going", async ({ page }, info) => {
+  test.skip(info.project.name === "phone-360", "timing covered on desktop and 390");
+  await page.addInitScript(() => {
+    window.__focalpassOpeningTest = { delayReadyMs: 6000 };
+  });
+  await fresh(page);
+  await start(page).click();
+  await expect.poll(() => phase(page), { timeout: 5_000 }).toBe("hold");
+  const held = Date.now();
+  expect(await page.evaluate(() => window.__focalpassOpening!.audio().humLoop)).toBe(true);
+  await expect.poll(() => phase(page), { timeout: 2_500 }).toBe("ride");
+  expect(Date.now() - held).toBeLessThan(2_000);
+});
+
+test("if the video cannot play, the visitor still lands in the seat view", async ({ page }) => {
+  await page.addInitScript(() => {
+    HTMLMediaElement.prototype.play = () => Promise.reject(new Error("NotAllowedError"));
+  });
+  await fresh(page);
+  await start(page).click();
+  await expect.poll(() => phase(page), { timeout: 2_000 }).toBe("done");
+});
+
+test("leaving the tab mid-film ends it instead of playing on", async ({ page }) => {
+  await fresh(page);
+  await start(page).click();
+  await page.waitForTimeout(1000);
+  await page.evaluate(() => {
+    Object.defineProperty(document, "visibilityState", { value: "hidden", configurable: true });
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  await expect.poll(() => phase(page), { timeout: 1_000 }).toBe("done");
+  await expect.poll(() => page.evaluate(() => window.__focalpassOpening!.audio().level ?? 0), { timeout: 1_000 }).toBeLessThan(0.02);
+});
+
+test("without WebGL: the title over the bloom, then the seat grid", async ({ page }) => {
+  await page.addInitScript(() => {
+    const orig = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, type: string, ...rest: unknown[]) {
+      if (type.startsWith("webgl")) return null;
+      return (orig as (...a: unknown[]) => unknown).call(this, type, ...rest);
+    } as typeof orig;
+  });
+  await fresh(page);
+  await start(page).click();
+  await expect(page.getByTestId("title-fallback")).toBeVisible({ timeout: 6_000 });
+  await expect.poll(() => phase(page), { timeout: 6_000 }).toBe("done");
+  await expect(page.getByRole("button", { name: /Row F Seat 9/ }).first()).toBeVisible();
+});
+
+test("rotating the phone mid-film swaps the video and keeps playing", async ({ page }, info) => {
+  test.skip(info.project.name !== "phone-390", "one phone is enough");
+  await fresh(page);
+  await expect(page.locator("video")).toHaveAttribute("data-aspect", "portrait");
+  await start(page).click();
+  await page.waitForTimeout(600);
+  await page.setViewportSize({ width: 664, height: 390 });
+  await expect(page.locator("video")).toHaveAttribute("data-aspect", "16x9");
+  await expect.poll(() => page.evaluate(() => (document.querySelector("video") as HTMLVideoElement).currentTime)).toBeGreaterThan(0.7);
+  expect(await phase(page)).toBe("film");
+});
+
+test("controls are thumb-sized and the film covers the screen", async ({ page }) => {
+  await fresh(page);
+  const vp = page.viewportSize()!;
+  for (const name of ["Start the show", "Skip"]) {
+    const b = (await page.getByRole("button", { name }).boundingBox())!;
+    expect(b.height).toBeGreaterThanOrEqual(44);
+    expect(b.width).toBeGreaterThanOrEqual(44);
+  }
+  const poster = (await page.getByTestId("opening").boundingBox())!;
+  expect(poster.width).toBeGreaterThanOrEqual(vp.width - 1);
+  expect(poster.height).toBeGreaterThanOrEqual(vp.height - 1);
+  await start(page).click();
+  const mute = (await page.getByRole("button", { name: /Mute|Unmute/ }).boundingBox())!;
+  expect(mute.height).toBeGreaterThanOrEqual(44);
+  const v = (await page.locator("video").boundingBox())!;
+  expect(v.width).toBeGreaterThanOrEqual(vp.width - 1);
+  expect(v.height).toBeGreaterThanOrEqual(vp.height - 1);
+});

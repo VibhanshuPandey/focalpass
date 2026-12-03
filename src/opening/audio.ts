@@ -20,6 +20,8 @@ export type OpeningAudio = {
   fadeOut(ms: number): void;
   stop(): void;
   debug(): { master: string; humLoop: boolean };
+  /** current master gain (0 when muted or faded out) */
+  level(): number;
 };
 
 type Src = AudioBufferSourceNode;
@@ -92,6 +94,7 @@ export function createOpeningAudio(ctx: AudioContext, buffers: Record<Layer, Aud
       live.length = 0;
     },
     debug: () => ({ master: (master as unknown as { id?: string }).id ?? "master", humLoop: !!hum?.loop }),
+    level: () => master.gain.value,
   };
 }
 
