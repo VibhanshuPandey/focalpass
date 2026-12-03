@@ -12,6 +12,8 @@ import { layoutHall } from "../src/venue/hall";
 import { eyePoint } from "../src/venue/camera";
 import { FLY_ASPECTS, overviewFlyIn, sampleFlyPath, sectionFlyIn, type FlySample } from "../src/venue/flyPath";
 import { pictureRect } from "../src/venue/screen";
+import { beamRide, portPose } from "../src/venue/beamRide";
+import { BEATS, OPENING_SEAT } from "../src/opening/timeline";
 
 const eyeAt = (seat: Seat, recline: number): Vec3 => eyePoint(seat, recline);
 
@@ -48,7 +50,16 @@ const formats = Object.fromEntries(
   }),
 );
 const screen = { ...venue.screen, formats };
+// The opening (spec 2026-12-03): Blender's close-ups end on portPose; the live ride replays these samples.
+const openingSeat = layout.seats.find((s) => s.id === OPENING_SEAT);
+if (!openingSeat) throw new Error(`no seat ${OPENING_SEAT}`);
+const opening = {
+  seat: OPENING_SEAT,
+  beats: BEATS,
+  portPose: portPose(venue),
+  ride: sampleFlyPath(beamRide(venue, openingSeat), 30).map(round),
+};
 const out = join(dirname(fileURLToPath(import.meta.url)), "..", "art", "out", "layout", `${venue.id}.json`);
 mkdirSync(dirname(out), { recursive: true });
-writeFileSync(out, JSON.stringify({ venue: venue.id, seats, hall: layoutHall(venue, layout), screen, flyIns }));
+writeFileSync(out, JSON.stringify({ venue: venue.id, seats, hall: layoutHall(venue, layout), screen, flyIns, opening }));
 console.log(`wrote ${out}: ${seats.length} seats`);
