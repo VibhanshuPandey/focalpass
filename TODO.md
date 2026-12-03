@@ -1,6 +1,17 @@
 # FocalPass: where we are
 
-Updated 2026-12-01. **Resume here.**
+Updated 2026-12-04. **Resume here.**
+
+## Pitch-site opening (2026-12-03/04) - DONE
+
+Spec `docs/superpowers/specs/2026-12-03-opening-design.md`, plan `docs/superpowers/plans/2026-12-03-opening.md`, ledger with every ruling `.superpowers/sdd/2026-12-03-opening/progress.md` (git-ignored).
+- Home page `/` = the 10 s opening, first visit only: press -> reel seats (clack) -> lamp strikes -> bloom -> live beam ride to Row F Seat 9 -> FOCALPASS title on the 3D screen -> normal seat view. Skip / Esc / Mute, reduced motion and repeat visits land straight in the seat view, no WebGL -> title over the bloom then the grid.
+- Rebuild: `pnpm art:opening` (Blender shots, ~10 min, needs ffmpeg), `pnpm art:audio` (needs art/opening/raw/ sources, see SOUNDS.md; Freesound key in FREESOUND_API_KEY), `pnpm art:title` (Pillow + art/opening/raw/font/).
+- Tests: `pnpm exec playwright test opening` (opening, seam, scene hooks), `python art/run_tests.py opening`. Review shots: `SHOT_DIR=<dir> pnpm exec playwright test opening-shots`.
+- Final review: Opus + Codex; 8 fixes applied (ledger "Final:" lines). Deferred minors: loading text on Start, audio if the tab hides between press and play, poster crop (Codex: tight and bright).
+
+**Next:** owner watches it (`pnpm dev` -> http://localhost:3100, clear localStorage key `focalpass.opening.seen` to replay) and gives notes on pace, sound mix, shot 1 framing, the poster. Also check on a real phone (iPhone Safari autoplay/preload is not testable here). Then the rest of the pitch site below the opening, or phase 2.
+
 
 ## Mini seat map (2026-12-02) - DONE
 
