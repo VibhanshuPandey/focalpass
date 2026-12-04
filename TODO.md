@@ -2,6 +2,17 @@
 
 Updated 2026-12-04. **Resume here.**
 
+## Opening v2: real reel + pull-back (2026-12-04) - DONE
+
+Owner's note on v1: the reel should be visible and look real, start turning, the camera moves into position as it turns; rest as before. Spec `docs/superpowers/specs/2026-12-04-opening-reel-design.md`, plan `docs/superpowers/plans/2026-12-04-opening-reel.md`, ledger `.superpowers/sdd/2026-12-04-opening-reel/progress.md`.
+- Reel rebuilt as a real 35 mm reel (6 teardrop windows, brushed flanges, wound film visible), mounted from frame 1 (the poster), spins up on the press (0.8 rev/s).
+- Shot 1: whole reel face-on -> eased crane pull-back round the operator side to a 3/4 view of the projector (reel, body, lens) -> cut to the dark beat (joining into the beam stared at the booth wall). Rest unchanged.
+- Sound: clack removed; the press is the projector recording's own switch click.
+- Final review Opus + Codex: 5 fixes, 4 minors deferred (ledger).
+
+**Next:** owner watches v2 (`pnpm dev` -> http://localhost:3100, clear localStorage `focalpass.opening.seen` to replay). Then the **sound redesign** (owner: "sound can be better"): ask what they want to hear first.
+
+
 ## Pitch-site opening (2026-12-03/04) - DONE
 
 Spec `docs/superpowers/specs/2026-12-03-opening-design.md`, plan `docs/superpowers/plans/2026-12-03-opening.md`, ledger with every ruling `.superpowers/sdd/2026-12-03-opening/progress.md` (git-ignored).
