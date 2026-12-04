@@ -1,6 +1,16 @@
 # FocalPass: where we are
 
-Updated 2026-12-04. **Resume here.**
+Updated 2026-12-05. **Resume here.**
+
+## Opening v3: one unbroken shot led by the light (2026-12-04/05) - BUILT, owner to watch
+
+Owner on v2: after the projector reveal, "show the proper transition, like light going, cinematic like Nolan". Spec `docs/superpowers/specs/2026-12-04-opening-light-transition-design.md`, plan `docs/superpowers/plans/2026-12-04-opening-light-transition.md`, ledger `.superpowers/sdd/2026-12-04-opening-light-transition/progress.md` (every ruling + open items).
+- Film 4.3 s, one camera: reel -> pull-back -> booth light off (2.0 s) -> lamp strike with lamphouse leaks (2.5 s) -> camera swings round and follows the beam out through the port -> exactly the live port pose at 4.0 s (moving at 1 m/s) -> 0.3 s overlap. Page crossfades into the live hall (no white unless the 3D is late); letterbox bars (2:1 desktop, 1:1 phone) open into the hall. Projector moved 1.2 m back from the wall so the shaft has room. Hall in the render is the real venue, lit to match the live first frames.
+- Tests: 161 unit, 36 art, 62 e2e green.
+- **Open from the final review (owner's call before more renders, ~25 min each):** port pass happens ~0.6 s before the bars open and the beam leaves the frame at ~2.8 s (re-time); beam/haze/leaks look a bit CG (hard cone, crisp leak outline, hotspot on the port edge); beam stops at the port (option: faint beam in the live hall for the first second); drone-speed swing; 2:1 instead of 2.39:1.
+- Check on a real phone: in headless 360 px the video stalls around 3.0-3.8 s.
+- Next after that: the sound redesign.
+
 
 ## Opening v2: real reel + pull-back (2026-12-04) - DONE
 
