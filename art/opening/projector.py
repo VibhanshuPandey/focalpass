@@ -15,9 +15,10 @@ PACK_R = 0.16          # film wound on it
 REEL_W = 0.045         # flange to flange
 FEED_AT = Vector((0.0, 0.40, 0.66))
 TAKEUP_AT = Vector((0.0, 0.40, -0.66))
-SLIDE = 0.22           # the reel starts this far out along +X and slides onto the spindle
-SEATED_FRAME = 9       # BEATS.reelSeated 0.35 s at 24 fps
-SPIN_FROM = 12
+SPIN_FROM = 2          # frame 1 is the poster (still); the press starts the spin
+SPIN_REV_S = 0.8       # steady feed speed; real 35 mm on a full reel is ~0.45 rev/s, pushed so the motion reads
+SPIN_UP_TO = 20        # eased up to speed by this frame
+TAKEUP_PACK = 0.09
 
 
 def _mat(name, rgb, rough, metal=0.0, emit=None, transmission=0.0, breakup=True):
@@ -55,11 +56,77 @@ def materials():
         "enamel": _mat("M_ProjEnamel", (0.035, 0.045, 0.043), 0.3),
         "steel": _mat("M_ProjSteel", (0.56, 0.56, 0.58), 0.28, 1.0),
         "black": _mat("M_ProjBlack", (0.012, 0.012, 0.013), 0.55),
-        "alu": _mat("M_ReelAlu", (0.80, 0.80, 0.82), 0.22, 1.0),
-        "film": _mat("M_FilmStock", (0.045, 0.028, 0.018), 0.22, breakup=False),
         "glass": _mat("M_LensGlass", (0.9, 0.95, 1.0), 0.02, transmission=1.0),
         "lamp": _mat("M_ProjLamp", (1.0, 0.96, 0.9), 0.3, emit=(1.0, 0.93, 0.82)),
-    }
+    } | _reel_materials()
+
+
+def _rings(nt, scale, distortion=0.0):
+    """Wave texture as rings around the reel axis (X), in the object's own space so they turn with it."""
+    tc = nt.nodes.new("ShaderNodeTexCoord")
+    w = nt.nodes.new("ShaderNodeTexWave")
+    w.wave_type, w.rings_direction = "RINGS", "X"
+    w.inputs["Scale"].default_value = scale
+    w.inputs["Distortion"].default_value = distortion
+    w.inputs["Detail"].default_value = 0.0
+    nt.links.new(tc.outputs["Object"], w.inputs["Vector"])
+    return w
+
+
+def _reel_materials():
+    """Brushed aluminium (concentric lathe lines, anisotropic) and wound film (layered wraps)."""
+    alu = bpy.data.materials.get("M_ReelAlu") or bpy.data.materials.new("M_ReelAlu")
+    nt = alu.node_tree
+    nt.nodes.clear()
+    out = nt.nodes.new("ShaderNodeOutputMaterial")
+    b = nt.nodes.new("ShaderNodeBsdfPrincipled")
+    nt.links.new(b.outputs["BSDF"], out.inputs["Surface"])
+    b.inputs["Base Color"].default_value = (0.72, 0.72, 0.74, 1)
+    b.inputs["Metallic"].default_value = 1.0
+    b.inputs["Anisotropic"].default_value = 0.6
+    tan = nt.nodes.new("ShaderNodeTangent")
+    tan.direction_type, tan.axis = "RADIAL", "X"
+    nt.links.new(tan.outputs["Tangent"], b.inputs["Tangent"])
+    lines = _rings(nt, 420.0, 0.6)                          # fine lathe lines
+    rough = nt.nodes.new("ShaderNodeMapRange")
+    rough.inputs["To Min"].default_value, rough.inputs["To Max"].default_value = 0.22, 0.36
+    smudge = nt.nodes.new("ShaderNodeTexNoise")              # handling marks
+    smudge.inputs["Scale"].default_value = 9.0
+    mix = nt.nodes.new("ShaderNodeMix")
+    mix.data_type = "FLOAT"
+    mix.inputs["Factor"].default_value = 0.35
+    nt.links.new(lines.outputs["Fac"], mix.inputs["A"])
+    nt.links.new(smudge.outputs["Fac"], mix.inputs["B"])
+    nt.links.new(mix.outputs["Result"], rough.inputs["Value"])
+    nt.links.new(rough.outputs["Result"], b.inputs["Roughness"])
+    bump = nt.nodes.new("ShaderNodeBump")
+    bump.inputs["Strength"].default_value = 0.08
+    bump.inputs["Distance"].default_value = 0.0002
+    nt.links.new(lines.outputs["Fac"], bump.inputs["Height"])
+    nt.links.new(bump.outputs["Normal"], b.inputs["Normal"])
+
+    film = bpy.data.materials.get("M_FilmStock") or bpy.data.materials.new("M_FilmStock")
+    nt = film.node_tree
+    nt.nodes.clear()
+    out = nt.nodes.new("ShaderNodeOutputMaterial")
+    b = nt.nodes.new("ShaderNodeBsdfPrincipled")
+    nt.links.new(b.outputs["BSDF"], out.inputs["Surface"])
+    b.inputs["Roughness"].default_value = 0.3
+    b.inputs["Coat Weight"].default_value = 0.5
+    b.inputs["Coat Roughness"].default_value = 0.12             # base side sheen
+    wraps = _rings(nt, 500.0, 0.0)                         # film layers, fine concentric lines
+    bands = _rings(nt, 18.0, 0.3)                           # slightly uneven winding tension
+    ramp = nt.nodes.new("ShaderNodeValToRGB")
+    ramp.color_ramp.elements[0].color = (0.012, 0.010, 0.009, 1)
+    ramp.color_ramp.elements[1].color = (0.022, 0.017, 0.014, 1)
+    nt.links.new(bands.outputs["Fac"], ramp.inputs["Fac"])
+    nt.links.new(ramp.outputs["Color"], b.inputs["Base Color"])
+    bump = nt.nodes.new("ShaderNodeBump")
+    bump.inputs["Strength"].default_value = 0.05
+    bump.inputs["Distance"].default_value = 0.0003
+    nt.links.new(wraps.outputs["Fac"], bump.inputs["Height"])
+    nt.links.new(bump.outputs["Normal"], b.inputs["Normal"])
+    return {"alu": alu, "film": film}
 
 
 def _obj(name, coll, build, mat, parent=None, bevel=0.0):
@@ -97,35 +164,107 @@ ALONG_X = Matrix.Rotation(math.pi / 2, 4, "Y")
 
 
 def _reel(name, coll, M, pack_r, parent):
-    """Reel with its origin at the hub centre, axis along X: two 3-spoke flanges, the film pack, a hub."""
-    hub = _cyl(name, coll, 0.035, REEL_W + 0.01, ALONG_X, M["steel"], parent, 32)
-    parts = []
+    """35 mm projection reel, origin at the hub centre, axis along X: two pressed aluminium flanges with
+    WINDOWS teardrop cut-outs and a rolled rim, a steel hub with a square drive hole and key slot, and the
+    wound film pack. Returns (hub, [flange, flange])."""
+    hub = _obj(name, coll, _hub_bm, M["steel"], parent)
+    flanges = []
     for side in (-1, 1):
         x = side * (REEL_W / 2)
-        ring = _obj(f"{name}_Flange{side}", coll, lambda bm, x=x: _flange(bm, x), M["alu"], hub)
-        parts.append(ring)
-    _cyl(f"{name}_Pack", coll, pack_r, REEL_W - 0.006, ALONG_X, M["film"], hub, 96)
-    return hub
+        fl = _obj(f"{name}_Flange{side}", coll, lambda bm, x=x, side=side: _flange(bm, x, side), M["alu"], hub)
+        for p in fl.data.polygons:                     # pressed sheet: flat faces, long fill triangles
+            p.use_smooth = False
+        flanges.append(fl)
+    _cyl(f"{name}_Pack", coll, pack_r, REEL_W - 0.004, ALONG_X, M["film"], hub, 128)
+    return hub, flanges
 
 
-def _flange(bm, x):
-    """Thin aluminium flange: outer rim + three spokes + inner ring (open between spokes)."""
+def _hub_bm(bm):
+    """Hub boss through both flanges with a square drive hole (16 mm) and a key slot, axis X."""
+    segs, r, hole, w = 48, 0.032, 0.008, REEL_W / 2 + 0.006
+    outer = [Vector((0, r * math.cos(2 * math.pi * i / segs), r * math.sin(2 * math.pi * i / segs))) for i in range(segs)]
+    # inner outline: a square with a key notch, resampled to the same vertex count so rings bridge cleanly
+    sq = []
+    for i in range(segs):
+        a = 2 * math.pi * i / segs
+        c, s = math.cos(a), math.sin(a)
+        k = hole / max(abs(c), abs(s))
+        if abs(a - math.pi / 2) < 0.12:                 # key slot on top
+            k = hole * 1.6
+        sq.append(Vector((0, k * c, k * s)))
+    rings = []
+    for x in (-w, w):
+        rings.append(([bm.verts.new(p + Vector((x, 0, 0))) for p in outer], [bm.verts.new(p + Vector((x, 0, 0))) for p in sq]))
+    (o0, i0), (o1, i1) = rings
+    for j in range(segs):
+        k = (j + 1) % segs
+        bm.faces.new((o0[j], o0[k], o1[k], o1[j]))        # outside
+        bm.faces.new((i1[j], i1[k], i0[k], i0[j]))        # drive hole wall
+        bm.faces.new((o0[k], o0[j], i0[j], i0[k]))        # back face
+        bm.faces.new((o1[j], o1[k], i1[k], i1[j]))        # front face
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+
+
+WINDOWS = 6
+WIN_IN = (0.068, 0.016)     # (centre radius, circle radius) of each window's narrow end
+WIN_OUT = (0.138, 0.034)    # ... and its wide end
+
+
+def _window_outline(a0, n=40):
+    """Teardrop window (convex hull of two circles on the ray at angle a0), flange-plane (y, z) points."""
+    def circ(rc, rr, k):
+        return [(rc * math.cos(a0) + rr * math.cos(t), rc * math.sin(a0) + rr * math.sin(t))
+                for t in (2 * math.pi * i / k for i in range(k))]
+    pts = circ(*WIN_IN, n) + circ(*WIN_OUT, n)
+    pts.sort()
+    def cross(o, a, b):
+        return (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0])
+    lo, hi = [], []
+    for p in pts:
+        while len(lo) >= 2 and cross(lo[-2], lo[-1], p) <= 0:
+            lo.pop()
+        lo.append(p)
+    for p in reversed(pts):
+        while len(hi) >= 2 and cross(hi[-2], hi[-1], p) <= 0:
+            hi.pop()
+        hi.append(p)
+    return lo[:-1] + hi[:-1]
+
+
+def _inside(poly, y, z):
+    c, j = False, len(poly) - 1
+    for i in range(len(poly)):
+        (yi, zi), (yj, zj) = poly[i], poly[j]
+        if (zi > z) != (zj > z) and y < (yj - yi) * (z - zi) / (zj - zi) + yi:
+            c = not c
+        j = i
+    return c
+
+
+def _flange(bm, x, side):
+    """Pressed aluminium flange in the plane x (axis X), 2.5 mm thick: rim circle, hub hole and the teardrop
+    windows as closed outlines, filled between them (so the windows stay open with smooth edges), then a
+    rolled bead on the rim."""
     t = 0.0025
-    rim = bmesh.ops.create_circle(bm, cap_ends=False, segments=96, radius=REEL_R)["verts"]
-    inner = bmesh.ops.create_circle(bm, cap_ends=False, segments=96, radius=REEL_R - 0.018)["verts"]
-    bmesh.ops.bridge_loops(bm, edges=[e for e in bm.edges])
-    for i in range(3):
-        a = i * 2 * math.pi / 3
-        g = bmesh.ops.create_cube(bm, size=1.0)["verts"]
-        bmesh.ops.scale(bm, vec=(REEL_R - 0.03, 0.028, t), verts=g)
-        bmesh.ops.translate(bm, vec=((REEL_R - 0.03) / 2 + 0.02, 0, 0), verts=g)
-        bmesh.ops.rotate(bm, cent=(0, 0, 0), matrix=Matrix.Rotation(a, 3, "Z"), verts=g)
-    hub_ring = bmesh.ops.create_circle(bm, cap_ends=True, segments=48, radius=0.05)["verts"]
-    bmesh.ops.rotate(bm, cent=(0, 0, 0), matrix=Matrix.Rotation(math.pi / 2, 3, "Y"), verts=bm.verts)
-    bmesh.ops.translate(bm, vec=(x, 0, 0), verts=bm.verts)
+
+    def loop(pts):
+        vs = [bm.verts.new((x, y, z)) for y, z in pts]
+        return [bm.edges.new((vs[i], vs[(i + 1) % len(vs)])) for i in range(len(vs))]
+
+    A = 192
+    edges = loop([(REEL_R * math.cos(2 * math.pi * j / A), REEL_R * math.sin(2 * math.pi * j / A)) for j in range(A)])
+    edges += loop([(0.03 * math.cos(2 * math.pi * j / 48), 0.03 * math.sin(2 * math.pi * j / 48)) for j in range(48)])
+    for i in range(WINDOWS):
+        edges += loop(_window_outline(math.pi / 2 + i * 2 * math.pi / WINDOWS))
+    bmesh.ops.triangle_fill(bm, use_beauty=True, use_dissolve=False, edges=edges, normal=Vector((side, 0, 0)))
     ext = bmesh.ops.extrude_face_region(bm, geom=list(bm.faces))
-    bmesh.ops.translate(bm, vec=(t, 0, 0), verts=[v for v in ext["geom"] if isinstance(v, bmesh.types.BMVert)])
-    del rim, inner, hub_ring
+    bmesh.ops.translate(bm, vec=(side * t, 0, 0), verts=[v for v in ext["geom"] if isinstance(v, bmesh.types.BMVert)])
+    bmesh.ops.create_cone(bm, cap_ends=False, segments=A, radius1=REEL_R + 0.002, radius2=REEL_R + 0.002,
+                          depth=0.007, matrix=Matrix.Translation((x + side * 0.0025, 0, 0)) @ ALONG_X)
+    # a pressed stiffening ring between the windows and the rim
+    bmesh.ops.create_cone(bm, cap_ends=False, segments=A, radius1=0.176, radius2=0.176, depth=0.004,
+                          matrix=Matrix.Translation((x + side * 0.0035, 0, 0)) @ ALONG_X)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
 
 
 def _sprocket(name, coll, M, at, r, parent):
@@ -185,8 +324,9 @@ def build_projector(coll):
     P["takeup_spindle"] = _cyl("SM_Proj_TakeupSpindle", coll, 0.011, 0.11, Matrix.Translation((-0.045, 0, 0)) @ ALONG_X,
                                M["steel"], root, 24)
     P["takeup_spindle"].location = TAKEUP_AT
-    P["feed_reel"] = _reel("SM_Reel_Feed", coll, M, PACK_R, root)
-    P["takeup_reel"] = _reel("SM_Reel_Takeup", coll, M, 0.07, root)
+    P["feed_reel"], P["feed_flanges"] = _reel("SM_Reel_Feed", coll, M, PACK_R, root)
+    P["feed_reel"].location = FEED_AT
+    P["takeup_reel"], P["takeup_flanges"] = _reel("SM_Reel_Takeup", coll, M, TAKEUP_PACK, root)
     P["takeup_reel"].location = TAKEUP_AT
     P["film_path"] = _film_path(coll, M, root)
     _animate_reels(P)
@@ -198,7 +338,7 @@ def _film_path(coll, M, root):
     behind the lens, the intermittent sprocket, a second loop, the lower sprocket, down to the take-up."""
     path = [(FEED_AT.y - 0.02, FEED_AT.z - PACK_R), (0.455, 0.25), (0.452, 0.14), (0.47, 0.07), (0.50, 0.03),
             (0.42, 0.04), (0.33, 0.04), (0.32, 0.0), (0.325, -0.05), (0.355, -0.09), (0.47, -0.10),
-            (0.49, -0.13), (0.452, -0.15), (0.455, -0.25), (TAKEUP_AT.y - 0.06, TAKEUP_AT.z + 0.04)]
+            (0.49, -0.13), (0.452, -0.15), (0.455, -0.25), (TAKEUP_AT.y - 0.01, TAKEUP_AT.z + TAKEUP_PACK)]
     me = bpy.data.meshes.new("SM_Proj_Film")
     bm = bmesh.new()
     rows = [(bm.verts.new((-0.0175, y, z)), bm.verts.new((0.0175, y, z))) for y, z in path]
@@ -215,29 +355,32 @@ def _film_path(coll, M, root):
     return ob
 
 
+def _spin_angle(frame, rev_s):
+    """Reel angle (rad) at a frame: still until SPIN_FROM, a smooth ramp of speed to rev_s by SPIN_UP_TO."""
+    f = frame - SPIN_FROM
+    if f <= 0:
+        return 0.0
+    ramp = SPIN_UP_TO - SPIN_FROM
+    w = 2 * math.pi * rev_s / 24.0              # rad per frame at speed
+    if f < ramp:
+        u = f / ramp                            # speed = w * smoothstep(u); integrate
+        return -w * ramp * (u ** 3 - 0.5 * u ** 4)
+    return -w * (ramp * 0.5 + (f - ramp))
+
+
 def _animate_reels(P):
-    """Action FP_ReelSeat: the reel slides onto the spindle (seated at frame 9), then spins up from 12.
-    Feed and take-up turn the same way, the take-up faster (smaller pack)."""
-    reel = P["feed_reel"]
-    reel.location = FEED_AT + Vector((SLIDE, 0, 0))
-    reel.keyframe_insert("location", frame=1)
-    reel.location = FEED_AT + Vector((0.012, 0, 0))
-    reel.keyframe_insert("location", frame=SEATED_FRAME - 2)
-    reel.location = FEED_AT
-    reel.keyframe_insert("location", frame=SEATED_FRAME)
-    reel.rotation_euler = (0, 0, 0)
-    reel.keyframe_insert("rotation_euler", index=0, frame=SPIN_FROM)
-    # spin-up: about 1.5 turns over the next second, then 2 turns per second (film at 24 fps on a full reel)
-    reel.rotation_euler = (-2 * math.pi * 1.5, 0, 0)
-    reel.keyframe_insert("rotation_euler", index=0, frame=SPIN_FROM + 24)
-    reel.rotation_euler = (-2 * math.pi * 5.5, 0, 0)
-    reel.keyframe_insert("rotation_euler", index=0, frame=SPIN_FROM + 72)
-    reel.animation_data.action.name = "FP_ReelSeat"
-    tk = P["takeup_reel"]
-    tk.rotation_euler = (0, 0, 0)
-    tk.keyframe_insert("rotation_euler", index=0, frame=SPIN_FROM)
-    tk.rotation_euler = (-2 * math.pi * 3.5, 0, 0)
-    tk.keyframe_insert("rotation_euler", index=0, frame=SPIN_FROM + 24)
-    tk.rotation_euler = (-2 * math.pi * 12.5, 0, 0)
-    tk.keyframe_insert("rotation_euler", index=0, frame=SPIN_FROM + 72)
-    tk.animation_data.action.name = "FP_TakeupSpin"
+    """Actions FP_ReelSpin / FP_TakeupSpin: both reels are mounted from frame 1 and start turning on the
+    press. Same direction; the take-up turns faster (smaller pack, same film speed)."""
+    for key, rate, name in (("feed_reel", SPIN_REV_S, "FP_ReelSpin"),
+                            ("takeup_reel", SPIN_REV_S * PACK_R / TAKEUP_PACK, "FP_TakeupSpin")):
+        reel = P[key]
+        for f in range(1, 73):
+            reel.rotation_euler = (_spin_angle(f, rate), 0, 0)
+            reel.keyframe_insert("rotation_euler", index=0, frame=f)
+        reel.animation_data.action.name = name
+        from bpy_extras.anim_utils import action_get_channelbag_for_slot
+        ad = reel.animation_data
+        for fc in action_get_channelbag_for_slot(ad.action, ad.action_slot).fcurves:
+            for k in fc.keyframe_points:
+                k.interpolation = "LINEAR"
+            fc.extrapolation = "LINEAR"

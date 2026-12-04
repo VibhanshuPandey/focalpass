@@ -31,32 +31,59 @@ def test_parts_exist():
         assert k in P and P[k] is not None and P[k].name in bpy.data.objects, k
 
 
-def test_reel_seats_on_spindle():
+def test_reel_mounted_from_frame_1():
     reel = P["feed_reel"]
-    act = reel.animation_data and reel.animation_data.action
-    assert act is not None and act.name == "FP_ReelSeat", act
-    scene = bpy.context.scene
-    from bpy_extras.anim_utils import action_get_channelbag_for_slot
-    bag = action_get_channelbag_for_slot(act, reel.animation_data.action_slot)
-    last = int(max(k.co.x for fc in bag.fcurves if fc.data_path == "location" for k in fc.keyframe_points))
-    assert last <= 9, last
-    scene.frame_set(1)
-    start = reel.matrix_world.translation.copy()
-    scene.frame_set(last)
-    seat = P["spindle"].matrix_world.translation
-    gap = (reel.matrix_world.translation - seat).length
-    assert gap < 0.002, gap
-    assert (start - seat).length > 0.08, (start - seat).length   # it visibly slides on
+    for f in (1, 24, 72):
+        bpy.context.scene.frame_set(f)
+        assert (reel.matrix_world.translation - P["spindle"].matrix_world.translation).length < 0.002, f
 
 
-def test_reel_spins_after_seating():
-    reel = P["feed_reel"]
-    scene = bpy.context.scene
-    scene.frame_set(12)
-    a = reel.matrix_world.to_euler()
-    scene.frame_set(48)
-    b = reel.matrix_world.to_euler()
-    assert abs(b.x - a.x) > 0.5 or abs(reel.rotation_euler.x) > 0.5, (a, b)
+def test_reel_spin_speed():
+    import projector
+    sc, reel = bpy.context.scene, P["feed_reel"]
+    sc.frame_set(1)
+    a1 = reel.rotation_euler.x
+    sc.frame_set(projector.SPIN_FROM)
+    a2 = reel.rotation_euler.x
+    assert abs(a2 - a1) < 1e-6                      # still on the poster frame
+    sc.frame_set(24)
+    a = reel.rotation_euler.x
+    sc.frame_set(48)
+    b = reel.rotation_euler.x
+    rev_s = abs(b - a) / (2 * math.pi)             # 24 frames = 1 s
+    assert 0.6 <= rev_s <= 1.0, rev_s
+    assert rev_s * projector.WINDOWS < 12, rev_s    # no wagon-wheel strobe at 24 fps
+
+
+def test_flange_has_windows():
+    import projector
+    sc = bpy.context.scene
+    sc.frame_set(1)
+    deps = bpy.context.evaluated_depsgraph_get()
+    flanges = P["feed_flanges"]
+    assert len(flanges) == 2
+    for fl in flanges:
+        m = fl.matrix_world
+        xs = [v.co.x for v in fl.data.vertices]
+        x_out = max(xs) if sum(xs) > 0 else min(xs)          # the flange's outer face, local X
+        n = m.to_3x3() @ Vector((1.0 if x_out > 0 else -1.0, 0, 0))
+        hits = []
+        for i in range(72):
+            a = i * 2 * math.pi / 72
+            p = m @ Vector((x_out, 0.11 * math.cos(a), 0.11 * math.sin(a)))
+            o = p + n * 0.05
+            hit, _loc, _n, _i, obj, _m = sc.ray_cast(deps, o, -n, distance=0.06)
+            hits.append(bool(hit and obj == fl))
+        runs = sum(1 for i in range(72) if not hits[i] and hits[i - 1])
+        assert runs == projector.WINDOWS, (fl.name, runs)
+
+
+def test_reel_materials_read_real():
+    alu = bpy.data.materials["M_ReelAlu"]
+    b = next(n for n in alu.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
+    assert b.inputs["Anisotropic"].default_value >= 0.3        # brushed
+    film = bpy.data.materials["M_FilmStock"]
+    assert any(n.type == "TEX_WAVE" for n in film.node_tree.nodes)   # wound layers
 
 
 def test_lens_on_the_beam():
