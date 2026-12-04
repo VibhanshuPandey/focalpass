@@ -85,15 +85,18 @@ def _hall():
     # are driven by its lighting switch, so the screen gets its own unlit material and the spill goes off
     dark = bpy.data.materials.new("M_OpScreenDark")
     b = next(n for n in dark.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
-    b.inputs["Base Color"].default_value = (0.012, 0.012, 0.013, 1)
+    b.inputs["Base Color"].default_value = (0.05, 0.05, 0.055, 1)        # the live dark screen reads dark grey
     b.inputs["Roughness"].default_value = 1.0
+    b.inputs["Emission Color"].default_value = (0.55, 0.6, 0.75, 1)      # (portrait is mostly screen: a black one
+    b.inputs["Emission Strength"].default_value = 0.008                   #  went darker than the live hall)
     scr = bpy.data.objects["VG_Screen"]
     scr.data.materials.clear()
     scr.data.materials.append(dark)
     spill = bpy.data.objects.get("VG_ScreenSpill")
     if spill is not None:                                  # the dark screen's faint blue bounce, as in the live hall
         spill.data.driver_remove("energy")
-        spill.data.energy = 1500.0
+        spill.data.energy = 3500.0                         # tuned against the live hall's first frames (desktop-5-cross)
+        spill.data.color = (0.45, 0.55, 0.95)
     return bpy.data.collections["COL_Vignette"]
 
 
