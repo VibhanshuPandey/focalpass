@@ -10,18 +10,23 @@ test("opening shots", async ({ page }, info) => {
   await page.reload();
   const start = page.getByRole("button", { name: "Start the show" });
   await expect(start).toBeEnabled({ timeout: 30_000 });
+  await page.waitForFunction(() => window.__focalpass?.ready === true, undefined, { timeout: 30_000 }).catch(() => undefined);
   await page.screenshot({ path: `${dir}/${n}-0-gate.png` });
   await start.click();
   const at = async (t: number, name: string) => {
     await page.waitForFunction((t) => (window.__focalpassOpening?.t() ?? 0) >= t || window.__focalpassOpening?.phase() === "done", t, { polling: 16, timeout: 15_000 });
     await page.screenshot({ path: `${dir}/${n}-${name}.png` });
   };
-  await at(1.2, "1-reel");
-  await at(2.6, "2-strike");
-  await at(4.0, "3-ride");
-  await at(6.5, "4-ride");
-  await at(9.2, "5-title");
+  // wait for the live scene so the shots show the normal crossfade, not the late-scene bloom
+  await page.waitForFunction(() => window.__focalpass?.ready === true, undefined, { timeout: 30_000 }).catch(() => undefined);
+  await at(1.0, "1-reel");
+  await at(2.2, "2-dark");
+  await at(3.0, "3-beam");
+  await at(3.8, "4-port");
+  await at(4.1, "5-cross");
+  await at(6.0, "6-ride");
+  await at(9.0, "7-title");
   await page.waitForFunction(() => window.__focalpassOpening?.phase() === "done");
   await page.waitForTimeout(1500);
-  await page.screenshot({ path: `${dir}/${n}-6-done.png` });
+  await page.screenshot({ path: `${dir}/${n}-8-done.png` });
 });

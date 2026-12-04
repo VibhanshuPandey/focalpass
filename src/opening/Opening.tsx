@@ -6,7 +6,7 @@ import { CinemaView, cinema } from "@/app/cinema/CinemaView";
 import { createViewStore } from "@/state/view";
 import { beamRide } from "@/venue/beamRide";
 import { hasWebGL } from "@/lib/webgl";
-import { BEATS, OPENING_SEAT, filmCheck, holdState, phaseAt, type OpeningPhase } from "./timeline";
+import { BEATS, OPENING_SEAT, OVERLAP, barsAt, filmCheck, holdState, phaseAt, type OpeningPhase } from "./timeline";
 import { createOpeningAudio, loadOpeningAudio, type OpeningAudio } from "./audio";
 import { hasSeenOpening, markOpeningSeen, openingMuted, prefersReducedMotion, setOpeningMuted } from "./useFirstVisit";
 
@@ -18,7 +18,12 @@ const FALLBACK_TITLE = 2;
 /** Enable Start even if the video has not said it can play through (slow network): never trap the visitor. */
 const READY_TIMEOUT_MS = 2500;
 /** Scene rendering pauses under the film and restarts this long before the seam (phones decode video and draw 3D on one GPU). */
-const WAKE_BEFORE_SEAM = 0.6;
+const WAKE_BEFORE_SEAM = 0.8;
+/**
+ * The film's frame while it plays through the booth (spec v3): 2:1 on landscape screens (2.39:1 clipped the
+ * reel on 16:10 laptops), 1:1 on portrait.
+ */
+const WINDOW_ASPECT = { "16x9": 2.0, portrait: 1 } as const;
 
 type Phase = OpeningPhase | "boot";
 type Aspect = "16x9" | "portrait";
@@ -29,14 +34,20 @@ const videoSrc = (a: Aspect) => {
 
 /**
  * The home page: the cinema view full screen at Row F Seat 9 under the opening film (spec
- * docs/superpowers/specs/2026-12-03-opening-design.md). First visit only: a press seats the reel
- * (rendered close-ups, 3 s), the bloom hands over to the live hall, the camera rides the beam to the
- * seat, the screen lights with the title, and the normal seat view takes over at 10 s.
+ * docs/superpowers/specs/2026-12-03-opening-design.md, v3 2026-12-04-opening-light-transition-design.md).
+ * First visit only: a press starts the film (the reel, the projector, the lamp, the beam out through the
+ * port, 4 s, letterboxed), which crossfades into the live hall at the port as the bars open; the camera
+ * rides on to the seat, the screen lights with the title, and the normal seat view takes over at 10 s.
+ * If the live scene is late at the seam, the white bloom holds instead (up to HOLD_MAX).
  */
 export function OpeningHome() {
   const [store] = useState(() => createViewStore(cinema.layout));
   const [phase, setPhaseState] = useState<Phase>("boot");
   const [aspect, setAspect] = useState<Aspect>("16x9");
+  const aspectRef = useRef<Aspect>("16x9");
+  useEffect(() => {
+    aspectRef.current = aspect;
+  }, [aspect]);
   const [videoReady, setVideoReady] = useState(false);
   const [audioReady, setAudioReady] = useState(false);
   const [timedOut, setTimedOut] = useState(false);
@@ -47,6 +58,9 @@ export function OpeningHome() {
   const [bloom, setBloom] = useState(0);
   const [titleFallback, setTitleFallback] = useState(false);
   const videoRef = useRef<HTMLVideoElement>(null);
+  const barTop = useRef<HTMLDivElement>(null);
+  const barBottom = useRef<HTMLDivElement>(null);
+  const [videoOut, setVideoOut] = useState(false);
   const live = useRef(false);
   const s = useRef({
     phase: "boot" as Phase,
@@ -62,7 +76,21 @@ export function OpeningHome() {
     audio: null as OpeningAudio | null,
     webgl: true,
     story: 0,
+    fadeFrom: null as number | null,
   });
+
+  /** Letterbox bars: sized to the film's window for this screen, closed by barsAt(story). */
+  const placeBars = useCallback((story: number, a: Aspect) => {
+    const t = barTop.current;
+    const b = barBottom.current;
+    if (!t || !b) return;
+    const h = Math.max(0, (window.innerHeight - window.innerWidth / WINDOW_ASPECT[a]) / 2);
+    const k = barsAt(story);
+    for (const el of [t, b]) {
+      el.style.height = `${h}px`;
+      el.style.transform = `scaleY(${k})`;
+    }
+  }, []);
 
   const setPhase = useCallback((p: Phase) => {
     s.current.phase = p;
@@ -99,6 +127,7 @@ export function OpeningHome() {
       }
       setPaused(false);
       setBloom(0);
+      c.fadeFrom = null;
       markOpeningSeen();
       setPhase("done");
     },
@@ -152,7 +181,8 @@ export function OpeningHome() {
         c.ctx = null; // no Web Audio: the film plays silent
         setAudioReady(true);
       }
-      timer = window.setTimeout(() => setTimedOut(true), READY_TIMEOUT_MS);
+      // counted from page start, not from here: a slow boot must not push Start further away
+      timer = window.setTimeout(() => setTimedOut(true), Math.max(0, READY_TIMEOUT_MS - performance.now()));
     });
     return () => {
       cancelAnimationFrame(raf);
@@ -216,13 +246,26 @@ export function OpeningHome() {
         }
         return;
       }
+      if (c.holdStart === null && live.current) {
+        // the normal hand-over: the live ride starts on the film's own pose and speed; the film runs on
+        // for OVERLAP along the same ride and fades out over it (no bloom)
+        c.rideStart = now;
+        c.fadeFrom = now;
+        store.getState().playScript(ride(), now);
+        c.story = story;
+        if (c.phase !== "ride") setPhase("ride");
+        c.raf = requestAnimationFrame(loop);
+        return;
+      }
       if (c.holdStart === null) {
         c.holdStart = now;
         setBloom(1);
+        setVideoOut(true);
         // if the scene is not ready, hold the sound too: hum full, ride sounds wait for the ride
         if (!live.current && c.ctx) c.audio?.hold(c.ctx.currentTime);
       }
       const waited = (now - c.holdStart) / 1000;
+      placeBars(BEATS.end, aspectRef.current); // held on the bloom: the bars are already open
       if (holdState(waited, live.current) === "hold") {
         if (c.phase !== "hold") setPhase("hold");
         c.raf = requestAnimationFrame(loop);
@@ -236,6 +279,15 @@ export function OpeningHome() {
       story = (now - c.t0) / 1000 - c.held;
     }
     c.story = story;
+    placeBars(story, aspectRef.current);
+    if (c.fadeFrom !== null && v) {
+      const k = 1 - (now - c.fadeFrom) / 1000 / OVERLAP;
+      v.style.opacity = String(Math.max(0, k));
+      if (k <= 0) {
+        c.fadeFrom = null;
+        setVideoOut(true);
+      }
+    }
     const p = phaseAt(story);
     if (p === "title" && !c.titled) {
       c.titled = true;
@@ -245,7 +297,7 @@ export function OpeningHome() {
     if (p === "done") return finish(true);
     if (p !== c.phase) setPhase(p);
     c.raf = requestAnimationFrame(loop);
-  }, [finish, ride, setPhase, store, loop]);
+  }, [finish, ride, setPhase, store, loop, placeBars]);
   useEffect(() => {
     tickRef.current = tick;
   }, [tick]);
@@ -308,6 +360,15 @@ export function OpeningHome() {
     };
   }, []);
 
+  // the gate shows the film's first frame letterboxed; keep the bars right on resize / rotation
+  useEffect(() => {
+    if (phase === "done" || phase === "boot") return;
+    const put = () => placeBars(phase === "gate" ? -1 : s.current.story, aspect);
+    put();
+    window.addEventListener("resize", put);
+    return () => window.removeEventListener("resize", put);
+  }, [phase, aspect, placeBars]);
+
   const toggleMute = () => {
     const m = !muted;
     setMuted(m);
@@ -315,7 +376,7 @@ export function OpeningHome() {
     s.current.audio?.setMuted(m);
   };
 
-  const filmOn = phase === "gate" || phase === "film";
+  const filmOn = (phase === "gate" || phase === "film" || phase === "hold" || phase === "ride") && !videoOut;
   const overlay = phase !== "done" && phase !== "boot";
   return (
     <>
@@ -360,6 +421,9 @@ export function OpeningHome() {
               className="absolute inset-0 m-auto w-[min(92vw,1100px)]"
             />
           )}
+          {/* letterbox: above the film and the bloom, below the controls (barsAt opens them into the hall) */}
+          <div ref={barTop} data-testid="bars-top" aria-hidden className="absolute inset-x-0 top-0 origin-top bg-black" style={{ height: 0 }} />
+          <div ref={barBottom} data-testid="bars-bottom" aria-hidden className="absolute inset-x-0 bottom-0 origin-bottom bg-black" style={{ height: 0 }} />
           {phase === "gate" && (
             <div className="absolute inset-x-0 bottom-0 flex flex-col items-center bg-gradient-to-t from-black/80 to-transparent px-6 pt-24 pb-[max(2.5rem,env(safe-area-inset-bottom))]">
               <button

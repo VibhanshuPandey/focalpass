@@ -78,7 +78,8 @@ test("Esc during the ride skips too", async ({ page }, info) => {
   await expect.poll(() => phase(page), { timeout: 8_000 }).toBe("ride");
   await page.keyboard.press("Escape");
   await expect.poll(() => phase(page), { timeout: 500 }).toBe("done");
-  expect(await seatGap(page)).toBeLessThan(0.02);
+  // the cut lands on the next rendered frame (an Esc right as the ride starts can be read before it)
+  await expect.poll(() => seatGap(page), { timeout: 500, intervals: [16] }).toBeLessThan(0.02);
 });
 
 test("a later visit lands straight in the seat view, silent", async ({ page }) => {
@@ -109,7 +110,7 @@ test("a slow scene holds the bloom at most 1.5 s, with the hum still going", asy
   });
   await fresh(page);
   await start(page).click();
-  await expect.poll(() => phase(page), { timeout: 5_000 }).toBe("hold");
+  await expect.poll(() => phase(page), { timeout: 7_000 }).toBe("hold"); // the seam is at 4.0 s (spec v3)
   const held = Date.now();
   expect(await page.evaluate(() => window.__focalpassOpening!.audio().humLoop)).toBe(true);
   await expect.poll(() => phase(page), { timeout: 2_500 }).toBe("ride");
@@ -223,8 +224,9 @@ test("the 3D scene rests while the film covers it, and is running for the hand-o
   const a = await frameAt(0.6);
   const b = await frameAt(1.6);
   expect(b - a).toBeLessThanOrEqual(2);
-  const c = await frameAt(2.9);
-  const d = await frameAt(3.5);
+  // wakes 0.8 s before the 4.0 s seam (spec v3)
+  const c = await frameAt(3.3);
+  const d = await frameAt(3.9);
   expect(d - c).toBeGreaterThan(5);
 });
 
@@ -234,4 +236,36 @@ test("keyboard: Start moves focus to Skip", async ({ page }, info) => {
   await start(page).focus();
   await page.keyboard.press("Enter");
   await expect(page.getByRole("button", { name: "Skip" })).toBeFocused();
+});
+
+test("bars never hide the controls", async ({ page }) => {
+  await fresh(page);
+  const onTop = async (name: string) => {
+    const b = (await page.getByRole("button", { name }).boundingBox())!;
+    return page.evaluate(([x, y, n]) => {
+      const el = document.elementFromPoint(x as number, y as number);
+      return !!el && (el.closest("button")?.textContent ?? "").trim().toLowerCase() === (n as string).toLowerCase();
+    }, [b.x + b.width / 2, b.y + b.height / 2, name]);
+  };
+  expect(await onTop("Start the show")).toBe(true);
+  expect(await onTop("Skip")).toBe(true);
+  await start(page).click();
+  await page.waitForTimeout(400);
+  expect(await onTop("Skip")).toBe(true);
+  expect(await onTop("Mute")).toBe(true);
+});
+
+test("bars open into the hall", async ({ page }, info) => {
+  test.skip(info.project.name === "phone-360", "timing covered on desktop and 390");
+  await fresh(page);
+  const barH = () => page.evaluate(() => {
+    const t = document.querySelector('[data-testid="bars-top"]') as HTMLElement | null;
+    return t ? t.getBoundingClientRect().height : -1;
+  });
+  expect(await barH()).toBeGreaterThan(0);
+  await start(page).click();
+  await page.waitForFunction(() => (window.__focalpassOpening?.t() ?? 0) >= 3.0, undefined, { polling: 16, timeout: 8_000 });
+  expect(await barH()).toBeGreaterThan(0);
+  await page.waitForFunction(() => (window.__focalpassOpening?.t() ?? 0) >= 4.5, undefined, { polling: 16, timeout: 8_000 });
+  expect(await barH()).toBeLessThan(0.5);
 });
