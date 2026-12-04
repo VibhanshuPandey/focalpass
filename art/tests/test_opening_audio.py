@@ -37,7 +37,6 @@ def test_every_layer_exists_in_both_formats():
 
 def test_durations():
     d = {l: _dur(os.path.join(PUB, l + ".m4a")) for l in A.LAYERS}
-    assert d["clack"] <= 0.75, d
     assert 1.9 <= d["reel"] <= 2.15, d
     assert d["strike"] <= 1.0, d
     assert 2.0 <= d["hum"] <= 4.0, d
@@ -61,13 +60,20 @@ def test_loops_have_no_click_at_the_seam():
         assert jump <= max(typical * 2, 200), (l, jump, typical)
 
 
+def test_reel_starts_with_click():
+    s = A.read(A.wav("reel"))
+    head = max(abs(x) for x in s[: int(0.15 * A.SR)])
+    body = sorted(abs(x) for x in s[int(0.5 * A.SR): int(1.5 * A.SR)])[-int(0.01 * A.SR)]
+    assert head >= body * 1.5, (head, body)    # a transient louder than the running motor
+
+
 def test_every_source_is_credited():
     credits = open(os.path.join(A.HERE, "SOUNDS.md"), encoding="utf-8").read()
-    for l in ("clack", "clack_alt", "reel", "strike", "hum", "note"):
+    for l in ("reel", "strike", "hum", "note"):
         name = sorted(os.listdir(os.path.join(A.RAW, l)))[0]
         sid = os.path.splitext(name)[0].replace("bigsoundbank-", "")
         assert sid in credits, (l, sid)
-    assert credits.count("CC0") >= 6
+    assert credits.count("CC0") >= 5
 
 
 harness.run(globals())

@@ -45,7 +45,6 @@ def beats_ok(lay):
     assert round(b["seam"] * FPS) == FRAMES, b
     assert round(b["reelRun"] * FPS) + 1 == CUT, b
     assert round(b["strike"] * FPS) + 1 in (STRIKE - 1, STRIKE, STRIKE + 1), b
-    assert round(b["reelSeated"] * FPS) + 1 == 9, b
 
 
 def _key(obj, path, frame, value, index=-1, interp="BEZIER"):

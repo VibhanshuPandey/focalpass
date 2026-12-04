@@ -43,14 +43,14 @@ const starts = (calls: Call[], layer: string) => calls.filter((c) => c.method ==
 
 describe("opening audio", () => {
   test("schedule follows the beats", () => {
-    expect(SCHEDULE).toEqual({ clack: 0, reel: 0, strike: 2.3, hum: 2.3, note: 3.0, room: 3.0 });
+    expect(SCHEDULE).toEqual({ reel: 0, strike: 2.3, hum: 2.3, note: 3.0, room: 3.0 });
+    expect(LAYERS).not.toContain("clack");
   });
 
   test("start(at) schedules every layer from the press", () => {
     const { ctx, calls } = fakeCtx();
     const a = createOpeningAudio(ctx as unknown as AudioContext, buffers);
     a.start(10);
-    expect(starts(calls, "clack")).toEqual([10]);
     expect(starts(calls, "reel")).toEqual([10]);
     expect(starts(calls, "strike")).toEqual([12.3]);
     expect(starts(calls, "hum")).toEqual([12.3]);

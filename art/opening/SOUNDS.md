@@ -6,9 +6,9 @@ site's HQ OGG previews (API token download); the licence was read from the Frees
 
 | Layer | File | Source | Author | Licence | Use |
 |---|---|---|---|---|---|
-| clack | 407318.ogg | https://freesound.org/people/kyles/sounds/407318/ | kyles | CC0 1.0 | the heaviest latch thud (29.62 s) |
-| clack (edge) | 536781.ogg | https://freesound.org/people/egomassive/sounds/536781/ | egomassive | CC0 1.0 | metal clang under the thud, -9 dB |
-| reel | bigsoundbank-0065.ogg | https://bigsoundbank.com/35mm-cinema-projector-1-s0065.html | Joseph Sardin (BigSoundBank) | CC0 | 35 mm projector motor spin-up (0.30-2.30 s) |
+| clack | 407318.ogg | https://freesound.org/people/kyles/sounds/407318/ | kyles | CC0 1.0 | not used since 2026-12-04 (reel already mounted) |
+| clack (edge) | 536781.ogg | https://freesound.org/people/egomassive/sounds/536781/ | egomassive | CC0 1.0 | not used since 2026-12-04 |
+| reel | bigsoundbank-0065.ogg | https://bigsoundbank.com/35mm-cinema-projector-1-s0065.html | Joseph Sardin (BigSoundBank) | CC0 | its switch click = the press, then the motor spin-up (0.01-2.01 s) |
 | strike | 800355.ogg | https://freesound.org/people/MamickaBeeGames/sounds/800355/ | MamickaBeeGames | CC0 1.0 | heavy power switch click (2.42 s) |
 | hum | 740085.ogg | https://freesound.org/people/FOSSarts/sounds/740085/ | FOSSarts | CC0 1.0 | transformer hum, looped |
 | note | 48025.ogg | https://freesound.org/people/smoseson/sounds/48025/ | smoseson | CC0 1.0 | one bowed cello C2, held + pitched fifth/octave for the closing chord |

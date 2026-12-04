@@ -3,7 +3,7 @@ import { BEATS, HOLD_MAX, VIDEO_SECONDS, filmCheck, holdState, phaseAt } from "@
 
 describe("opening timeline", () => {
   test("beats match the spec", () => {
-    expect(BEATS).toEqual({ reelSeated: 0.35, reelRun: 2.0, strike: 2.3, seam: 3.0, rideEnd: 8.0, titleOn: 8.0, end: 10.0 });
+    expect(BEATS).toEqual({ reelRun: 2.0, strike: 2.3, seam: 3.0, rideEnd: 8.0, titleOn: 8.0, end: 10.0 });
     expect(HOLD_MAX).toBe(1.5);
     expect(VIDEO_SECONDS).toBe(BEATS.seam);
   });

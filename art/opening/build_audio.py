@@ -1,6 +1,6 @@
 """Sound layers for the opening (spec 2026-12-03, plan Task 4). Host Python + ffmpeg, no Blender.
 
-python art/opening/build_audio.py  ->  public/opening/audio/{clack,reel,strike,hum,note,room}.{m4a,ogg}
+python art/opening/build_audio.py  ->  public/opening/audio/{reel,strike,hum,note,room}.{m4a,ogg}
                                        art/out/opening/mix-preview.wav (the 10 s mix as the site schedules it)
 
 Sources are CC0 downloads in art/opening/raw/<layer>/ (git-ignored; URLs and licences in SOUNDS.md).
@@ -24,11 +24,11 @@ PUBLIC = os.path.join(REPO, "public", "opening", "audio")
 SR = 48000
 TARGET_LUFS = -22.0
 PEAK_MAX = -1.5          # dBFS per layer and for the mix (AAC adds a little overshoot)
-LAYERS = ["clack", "reel", "strike", "hum", "note", "room"]
+LAYERS = ["reel", "strike", "hum", "note", "room"]
 # seconds after the press, and the relative level of each layer (dB) - mirrors src/opening/audio.ts SCHEDULE
-SCHEDULE = {"clack": 0.0, "reel": 0.0, "strike": 2.3, "hum": 2.3, "note": 3.0, "room": 3.0}
+SCHEDULE = {"reel": 0.0, "strike": 2.3, "hum": 2.3, "note": 3.0, "room": 3.0}
 HUM_UNTIL = 5.0          # projector noise falls away into the room during the ride
-GAIN_DB = {"clack": -2.0, "reel": -6.0, "strike": -3.0, "hum": -12.0, "note": -4.0, "room": -14.0}
+GAIN_DB = {"reel": -6.0, "strike": -3.0, "hum": -12.0, "note": -4.0, "room": -14.0}
 
 
 def ff(*args):
@@ -86,15 +86,9 @@ def loop_seamless(path, xfade=0.4):
 
 def build_layers():
     os.makedirs(WORK, exist_ok=True)
-    # clack: the heaviest latch thud in the long recording, with the short clang under it for the metal edge
-    cut("clack", 29.62, 0.7, "afade=t=out:st=0.35:d=0.35")
-    clang = os.path.join(WORK, "clang.wav")
-    ff("-i", os.path.join(RAW, "clack_alt", os.listdir(os.path.join(RAW, "clack_alt"))[0]), "-af",
-       "aformat=sample_fmts=s16:channel_layouts=mono,aresample=48000,volume=-9dB,afade=t=out:st=0.25:d=0.3", "-ar", str(SR), "-ac", "1", clang)
-    ff("-i", wav("clack"), "-i", clang, "-filter_complex", "amix=inputs=2:normalize=0:duration=first", "-ar", str(SR), "-ac", "1", wav("clack_mix"))
-    os.replace(wav("clack_mix"), wav("clack"))
-    # reel: the projector's own motor spin-up (after its switch click), gone by 2.0 s: the silence beat
-    cut("reel", 0.30, 2.0, "afade=t=in:d=0.08,afade=t=out:st=1.6:d=0.4")
+    # reel: the projector's own switch click (onset 0.02 s in the recording) = the press, then its motor
+    # spin-up, gone by 2.0 s: the silence beat. The reel is already mounted (spec 2026-12-04): no clack.
+    cut("reel", 0.01, 2.0, "afade=t=in:d=0.08,afade=t=out:st=1.6:d=0.4")
     # strike: the heavy switch click and its body
     cut("strike", 2.42, 0.9, "afade=t=out:st=0.5:d=0.4")
     # hum: a steady stretch, made loopable
@@ -165,7 +159,7 @@ def main():
     for l in LAYERS:
         gains[l] = min(gains[l], PEAK_MAX - peak(wav(l)))
     mix_preview(gains, prev)
-    # and the mix (where the clack and the reel start together): pull everything down together if needed
+    # and the mix (where the reel's click and the strike peak): pull everything down together if needed
     over = peak(prev) - PEAK_MAX
     if over > 0:
         gains = {l: g - over for l, g in gains.items()}
