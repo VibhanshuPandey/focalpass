@@ -193,7 +193,8 @@ test("Start never waits more than a moment, even if the video will not load", as
   await page.goto("/");
   await page.evaluate(() => localStorage.clear());
   await page.reload();
-  await expect(start(page)).toBeEnabled({ timeout: 3_500 });
+  // the gate's 2.5 s "never trap the visitor" timer runs from the gate (so audio has a fair chance to load)
+  await expect(start(page)).toBeEnabled({ timeout: 5_000 });
   await start(page).click();
   await expect.poll(() => phase(page), { timeout: 5_000 }).toBe("done");
 });
@@ -268,4 +269,24 @@ test("bars open into the hall", async ({ page }, info) => {
   expect(await barH()).toBeGreaterThan(0);
   await page.waitForFunction(() => (window.__focalpassOpening?.t() ?? 0) >= 4.5, undefined, { polling: 16, timeout: 8_000 });
   expect(await barH()).toBeLessThan(0.5);
+});
+
+test("Skip while the video is still starting stays skipped", async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop", "logic, one viewport is enough");
+  await page.addInitScript(() => {
+    const real = HTMLMediaElement.prototype.play;
+    HTMLMediaElement.prototype.play = function () {
+      // a slow start: resolves 800 ms later
+      return new Promise<void>((res) => setTimeout(() => {
+        real.call(this).catch(() => undefined);
+        res();
+      }, 800));
+    };
+  });
+  await fresh(page);
+  await start(page).click();
+  await page.getByRole("button", { name: "Skip" }).click();
+  await expect.poll(() => phase(page), { timeout: 500 }).toBe("done");
+  await page.waitForTimeout(1200);
+  expect(await phase(page)).toBe("done");
 });

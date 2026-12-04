@@ -181,8 +181,7 @@ export function OpeningHome() {
         c.ctx = null; // no Web Audio: the film plays silent
         setAudioReady(true);
       }
-      // counted from page start, not from here: a slow boot must not push Start further away
-      timer = window.setTimeout(() => setTimedOut(true), Math.max(0, READY_TIMEOUT_MS - performance.now()));
+      timer = window.setTimeout(() => setTimedOut(true), READY_TIMEOUT_MS);
     });
     return () => {
       cancelAnimationFrame(raf);
@@ -251,6 +250,8 @@ export function OpeningHome() {
         // for OVERLAP along the same ride and fades out over it (no bloom)
         c.rideStart = now;
         c.fadeFrom = now;
+        // put the film back on the story clock once, so the crossfade blends matching frames
+        if (v && Math.abs(v.currentTime - BEATS.seam) > 1 / 24) v.currentTime = BEATS.seam;
         store.getState().playScript(ride(), now);
         c.story = story;
         if (c.phase !== "ride") setPhase("ride");
@@ -279,7 +280,8 @@ export function OpeningHome() {
       story = (now - c.t0) / 1000 - c.held;
     }
     c.story = story;
-    placeBars(story, aspectRef.current);
+    // after a held seam the bars are already open: never close them again over the fading bloom
+    placeBars(c.held > 0 || c.holdStart !== null ? Math.max(story, BEATS.end) : story, aspectRef.current);
     if (c.fadeFrom !== null && v) {
       const k = 1 - (now - c.fadeFrom) / 1000 / OVERLAP;
       v.style.opacity = String(Math.max(0, k));
@@ -315,6 +317,7 @@ export function OpeningHome() {
     v.play()
       .then(() => {
         clearTimeout(guard);
+        if (c.phase !== "gate") return; // Skipped or Esc'd while the video was starting: stay done
         c.t0 = performance.now();
         if (c.ctx && c.audio) {
           c.audio.start(c.ctx.currentTime);
@@ -363,7 +366,8 @@ export function OpeningHome() {
   // the gate shows the film's first frame letterboxed; keep the bars right on resize / rotation
   useEffect(() => {
     if (phase === "done" || phase === "boot") return;
-    const put = () => placeBars(phase === "gate" ? -1 : s.current.story, aspect);
+    const put = () =>
+      placeBars(phase === "gate" ? -1 : phase === "hold" || s.current.holdStart !== null ? BEATS.end : s.current.story, aspect);
     put();
     window.addEventListener("resize", put);
     return () => window.removeEventListener("resize", put);

@@ -32,14 +32,15 @@ test("a late scene: the bloom covers the hold, then the ride starts at the port"
   test.skip(info.project.name === "phone-360", "desktop and 390 cover both video aspects");
   // record every frame: phase, whether the video is showing, and the bloom's opacity
   await page.addInitScript(() => {
-    const log: { phase: string; video: boolean; bloom: number; vt: number }[] = [];
+    const log: { phase: string; video: boolean; bloom: number; vt: number; bar: number }[] = [];
     (window as unknown as { __seamLog: typeof log }).__seamLog = log;
     const step = () => {
       const o = window.__focalpassOpening;
       const v = document.querySelector("video") as HTMLVideoElement | null;
       const b = document.querySelector('[data-testid="bloom"]') as HTMLElement | null;
       if (o && v && b) {
-        log.push({ phase: o.phase(), video: getComputedStyle(v).visibility !== "hidden", bloom: Number(getComputedStyle(b).opacity), vt: v.currentTime });
+        const bt = document.querySelector('[data-testid="bars-top"]') as HTMLElement | null;
+        log.push({ phase: o.phase(), video: getComputedStyle(v).visibility !== "hidden", bloom: Number(getComputedStyle(b).opacity), vt: v.currentTime, bar: bt ? bt.getBoundingClientRect().height : -1 });
       }
       requestAnimationFrame(step);
     };
@@ -58,7 +59,11 @@ test("a late scene: the bloom covers the hold, then the ride starts at the port"
   expect(await luma(page)).toBeGreaterThan(0.9);
   await expect.poll(() => page.evaluate(() => window.__focalpassOpening!.phase()), { timeout: 3_000, intervals: [16] }).toBe("ride");
   const firstRide = await page.evaluate(() => window.__focalpass!.camera().position);
-  const log = await page.evaluate(() => (window as unknown as { __seamLog: { phase: string; video: boolean; bloom: number; vt: number }[] }).__seamLog);
+  await page.waitForTimeout(400);
+  const log = await page.evaluate(() => (window as unknown as { __seamLog: { phase: string; video: boolean; bloom: number; vt: number; bar: number }[] }).__seamLog);
+  // once held, the bars are open and stay open into the ride (no snap back over the fading bloom)
+  const firstHold = log.findIndex((f) => f.phase === "hold");
+  for (const f of log.slice(firstHold)) expect(f.bar).toBeLessThan(0.5);
   // every frame after the film where the video is gone and the ride has not started is fully bloomed
   const gap = log.filter((f) => !f.video && (f.phase === "film" || f.phase === "hold"));
   expect(gap.length).toBeGreaterThan(0);
@@ -85,8 +90,9 @@ test("hand-over is a crossfade, never white", async ({ page }, info) => {
       if (o && v && b) {
         const cs = getComputedStyle(v);
         const phase = o.phase();
-        const w = window as unknown as { __rideStartPos?: number[] };
+        const w = window as unknown as { __rideStartPos?: number[]; __rideStartVt?: number };
         if (phase === "ride" && !w.__rideStartPos) w.__rideStartPos = window.__focalpass!.camera().position;
+        if (phase === "ride" && w.__rideStartVt === undefined) (w as unknown as { __rideStartVt: number }).__rideStartVt = v.currentTime;
         log.push({ phase, t: performance.now(), bloom: Number(getComputedStyle(b).opacity), vop: Number(cs.opacity), vis: cs.visibility !== "hidden" });
       }
       requestAnimationFrame(step);
@@ -117,6 +123,9 @@ test("hand-over is a crossfade, never white", async ({ page }, info) => {
   expect((gone.t - rideAt) / 1000).toBeLessThan(0.5);
   const d = Math.hypot(firstRide[0] - port[0], firstRide[1] - port[1], firstRide[2] - port[2]);
   expect(d).toBeLessThan(0.1); // one rendered frame at the ride's 1 m/s start speed
+  // the film is put back on the story clock at the seam, so the crossfade blends matching frames
+  const vt = await page.evaluate(() => (window as unknown as { __rideStartVt: number }).__rideStartVt);
+  expect(Math.abs(vt - 4.0)).toBeLessThan(0.1);
 });
 
 test("seam luma matches", async ({ page }, info) => {
