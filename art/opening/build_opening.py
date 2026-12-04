@@ -178,23 +178,85 @@ def _ease(x):
     return x * x * (3 - 2 * x)
 
 
-def _reel_shot(P, aspect):
-    """Shot 1: one prime, a 12 cm slider push toward the reel (motivation: object before place)."""
-    W = P["root"].matrix_world
-    if aspect == "16x9":
-        cam, at, start = _cam("CAM_Reel_16x9", 85, aspect=aspect), W @ Vector((0.05, 0.42, 0.52)), W @ Vector((1.75, 1.75, 1.05))
-    else:
-        cam, at, start = _cam("CAM_Reel_portrait", 60, aspect=aspect), W @ Vector((0.05, 0.42, 0.30)), W @ Vector((1.50, 1.40, 0.75))
-    d = (at - start).normalized()
+JOINED = False     # joined, the last 0.6 s stared at the booth wall in front of the lens; the cut to the dark beat (work light off) reads better
+REVEAL = 34        # by this frame the whole projector (reel, body, lens, lamphouse) is in view
+PULL_ACCEL = 2.4   # m/s^2: a motion-control cable rig (art/tools/camera_check.py "cablecam" allows 3.0)
+REEL_SPAN = {"16x9": 0.70, "portrait": 0.72}
+END_OUT = {"16x9": 1.25, "portrait": 2.0}    # rest pose: metres out from the lens on the operator side
+END_UP = {"16x9": 0.40, "portrait": 0.45}
+AIM_UP = {"16x9": 0.07, "portrait": 0.0}     # 16:9 is short: lift the aim so the reel top stays in   # reel diameter as a share of frame height / width at frame 1
+
+
+def _bezier(p0, c1, c2, p1, t):
+    u = 1 - t
+    return p0 * u ** 3 + c1 * 3 * u * u * t + c2 * 3 * u * t * t + p1 * t ** 3
+
+
+def _profile(length, frames, accel):
+    """Distance along the path at each of frames+1 samples: from rest, accelerate, cruise, decelerate to
+    rest (trapezoid), sized so it covers length exactly."""
+    T = frames / FPS
+    disc = (accel * T) ** 2 - 4 * accel * length
+    assert disc >= 0, ("path too long for the rig", length)
+    v = (accel * T - math.sqrt(disc)) / 2
+    ta = v / accel
+    out = []
+    for i in range(frames + 1):
+        t = i / FPS
+        if t < ta:
+            s = 0.5 * accel * t * t
+        elif t > T - ta:
+            r = T - t
+            s = length - 0.5 * accel * r * r
+        else:
+            s = 0.5 * accel * ta * ta + v * (t - ta)
+        out.append(s)
+    return out
+
+
+def _pull_back_shot(P, lay, aspect):
+    """Shot 1 (spec 2026-12-04): the whole reel face-on, then one move that pulls back and swings round the
+    operator side to a 3/4 view of the projector, at rest by the cut (same lens as the beam shot)."""
+    import projector
+    reel = P["feed_reel"].matrix_world.translation.copy()
+    ax = (P["feed_reel"].matrix_world.to_3x3() @ Vector((1, 0, 0))).normalized()
+    cam = _cam(f"CAM_Reel_{aspect}", vfov=PORT_VFOV)
+    half = math.tan(math.radians(PORT_VFOV) / 2)
+    w, h = ASPECTS[aspect]
+    across = half if aspect == "16x9" else half * w / h          # half-extent of the frame the reel must fill
+    d = (projector.REEL_R + 0.002) / (REEL_SPAN[aspect] * across)
+    start = reel + ax * d
+    lens = P["lens"].matrix_world.translation
+    lamp = P["lamphouse"]
+    lamp_c = lamp.matrix_world @ (sum((Vector(v) for v in lamp.bound_box), Vector()) / 8)
+    body = (reel + lens + lamp_c) / 3 + Vector((0, 0, AIM_UP[aspect]))   # middle of reel, lens and lamphouse
+    # rest: a 3/4 front view from the operator side, lens nearest, reel above, lamphouse receding
+    end = lens + ax * END_OUT[aspect] + Vector((0, -0.14, END_UP[aspect]))
+    c1 = start + ax * 0.55 - Vector((0, 0.05, 0.1))              # pull back from the reel
+    c2 = end + ax * 0.15 + Vector((0, 0.32, 0.08))               # swing round toward the lens
+    pts = [_bezier(start, c1, c2, end, i / 400) for i in range(401)]
+    acc = [0.0]
+    for a, b in zip(pts, pts[1:]):
+        acc.append(acc[-1] + (b - a).length)
+    dist = _profile(acc[-1], CUT - 2, PULL_ACCEL)
+    j = 0
     for f in range(1, CUT):
-        k = _ease((f - 1) / (CUT - 2))
-        cam.location = start + d * (PUSH * k)
-        _look(cam, at)
+        s = dist[f - 1]
+        while j < 399 and acc[j + 1] < s:
+            j += 1
+        k = (s - acc[j]) / max(1e-9, acc[j + 1] - acc[j])
+        cam.location = pts[j].lerp(pts[j + 1], min(1.0, k))
+        u = s / acc[-1]
+        # look target: the reel, then the whole projector, then out down the beam
+        tgt = reel.lerp(body, _ease(min(1.0, u / 0.8)))          # the reel, then the whole projector
+        _look(cam, tgt)
         cam.keyframe_insert("location", frame=f)
         cam.keyframe_insert("rotation_euler", frame=f)
+        foc = (reel - cam.location).length if u < 0.4 else (tgt - cam.location).length
+        cam.data.dof.focus_distance = max(0.1, foc)
+        cam.data.dof.keyframe_insert("focus_distance", frame=f)
     cam.data.dof.use_dof = True
-    cam.data.dof.focus_object = P["feed_reel"]
-    cam.data.dof.aperture_fstop = 2.8
+    cam.data.dof.aperture_fstop = 4.0
     return cam
 
 
@@ -269,7 +331,7 @@ def build_scene():
     _booth_haze(P)
     _lights(P)
     _exposure()
-    cams = {a: (_reel_shot(P, a), _beam_shot(P, lay, a)) for a in ASPECTS}
+    cams = {a: (_pull_back_shot(P, lay, a), _beam_shot(P, lay, a)) for a in ASPECTS}
     sc.render.use_motion_blur = True
     sc.render.motion_blur_shutter = 0.5
     sc.eevee.volumetric_end = 40.0

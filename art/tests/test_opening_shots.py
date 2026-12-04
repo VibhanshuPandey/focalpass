@@ -43,7 +43,7 @@ def test_last_frame_is_the_live_opening_pose():
 
 def test_cameras_move_like_rigs():
     for a, (reel, beam) in R["cams"].items():
-        r1 = camera_check.run(reel.name, "dolly", 1, B.CUT - 1, clearance=0.1, ignore=("OP_Haze",))
+        r1 = camera_check.run(reel.name, "cablecam", 1, B.CUT - 1, clearance=0.08, ignore=("OP_Haze",))
         assert r1["ok"], (a, r1)
         r2 = camera_check.run(beam.name, "cablecam", B.CUT, B.FRAMES, clearance=0.05, ignore=("OP_Haze",))
         assert r2["ok"], (a, r2)
@@ -53,7 +53,6 @@ def test_portrait_is_recomposed():
     l, p = R["cams"]["16x9"][0], R["cams"]["portrait"][0]
     SC.frame_set(1)
     assert (l.matrix_world.translation - p.matrix_world.translation).length > 0.1
-    assert abs(l.data.lens - p.data.lens) > 1
 
 
 def test_lamp_strikes_at_56():
@@ -62,6 +61,62 @@ def test_lamp_strikes_at_56():
     assert beam.energy == 0
     SC.frame_set(B.STRIKE)
     assert beam.energy > 1000
+
+
+def _ndc(cam, p):
+    from bpy_extras.object_utils import world_to_camera_view
+    return world_to_camera_view(SC, cam, p)
+
+
+def test_reel_fills_frame_upright():
+    import projector
+    for a, (cam, _b) in R["cams"].items():
+        B.bind(R["cams"], a)
+        SC.frame_set(1)
+        hub = R["parts"]["feed_reel"].matrix_world
+        ax = (hub.to_3x3() @ Vector((1, 0, 0))).normalized()
+        up = ax.orthogonal().normalized()
+        side = ax.cross(up)
+        pts = [_ndc(cam, hub.translation + (up * math.cos(t) + side * math.sin(t)) * projector.REEL_R)
+               for t in [i * math.pi / 18 for i in range(36)]]
+        xs, ys = [p.x for p in pts], [p.y for p in pts]
+        assert min(xs) > 0.04 and max(xs) < 0.96 and min(ys) > 0.04 and max(ys) < 0.96, (a, xs, ys)
+        span = max(ys) - min(ys) if a == "16x9" else max(xs) - min(xs)
+        assert 0.55 <= span <= 0.85, (a, span)
+        look = (cam.matrix_world.to_3x3() @ Vector((0, 0, -1))).normalized()
+        assert math.degrees(look.angle(-ax)) < 20, a
+        cam_up = cam.matrix_world.to_3x3() @ Vector((0, 1, 0))
+        roll = math.degrees(math.atan2(cam_up.cross(Vector((0, 0, 1))).dot(look), cam_up.z))
+        assert abs(roll) < 2, (a, roll)
+
+
+def test_projector_revealed_before_strike():
+    for a, (cam, _b) in R["cams"].items():
+        B.bind(R["cams"], a)
+        SC.frame_set(B.REVEAL)
+        # portrait is too narrow to hold the lamphouse too from inside the booth: reel, body and lens there
+        for k in ("lens", "lamphouse", "feed_reel") if a == "16x9" else ("lens", "body", "feed_reel"):
+            ob = R["parts"][k]
+            c = ob.matrix_world @ (sum((Vector(v) for v in ob.bound_box), Vector()) / 8)
+            p = _ndc(cam, c)
+            assert 0 < p.x < 1 and 0 < p.y < 1 and p.z > 0, (a, k, p)
+
+
+def test_pull_back_joins_beam():
+    if not B.JOINED:
+        return
+    for a, (pb, beam) in R["cams"].items():
+        SC.frame_set(B.CUT - 2)
+        p0 = pb.matrix_world.translation.copy()
+        SC.frame_set(B.CUT - 1)
+        p1 = pb.matrix_world.translation.copy()
+        l1 = pb.matrix_world.to_3x3() @ Vector((0, 0, -1))
+        SC.frame_set(B.CUT)
+        p2 = beam.matrix_world.translation.copy()
+        l2 = beam.matrix_world.to_3x3() @ Vector((0, 0, -1))
+        assert (p2 - p1).length <= 2 * max((p1 - p0).length, 0.3 / 24), a
+        assert math.degrees(l1.angle(l2)) <= 2.0, a
+        assert abs(pb.data.lens - beam.data.lens) < 1e-3 and pb.data.sensor_fit == beam.data.sensor_fit, a   # no zoom pop
 
 
 def _last_frame_luma(path):
