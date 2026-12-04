@@ -150,6 +150,18 @@ def test_no_brand_names():
     assert not texts, [o.name for o in texts]
 
 
+def test_lamphouse_leaks_light_on_strike():
+    leaks = P.get("leaks") or []
+    assert leaks, "no light leaks"
+    sc = bpy.context.scene
+    m = leaks[0].active_material
+    b = next(n for n in m.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
+    sc.frame_set(60)
+    assert b.inputs["Emission Strength"].default_value == 0
+    sc.frame_set(62)
+    assert b.inputs["Emission Strength"].default_value > 0
+
+
 def test_lamp_starts_dark():
     lamp = P["lamp"]
     m = lamp.active_material

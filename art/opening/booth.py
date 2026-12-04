@@ -20,7 +20,7 @@ LAYOUT = os.path.join(ART, "out", "layout", "grand-cinema.json")
 VENUE = os.path.join(os.path.dirname(ART), "src", "venue", "venues", "grand-cinema.json")
 WALL_T = 0.3
 PORT_W, PORT_H = 1.2, 0.5
-LENS_BEHIND_WALL = 0.25       # lens front, behind the wall's booth face, metres along the beam
+LENS_BEHIND_WALL = 1.2        # lens front, behind the wall's booth face, metres along the beam (room for a visible shaft)
 BOOTH = {"depth": 3.6, "half_width": 3.0, "floor_below_lens": 1.25, "height": 2.9}
 
 

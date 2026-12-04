@@ -1,11 +1,14 @@
-"""The opening's rendered close-ups (spec docs/superpowers/specs/2026-12-03-opening-design.md, plan Task 3).
+"""The opening's rendered film (specs docs/superpowers/specs/2026-12-04-opening-light-transition-design.md,
+2026-12-04-opening-reel-design.md, 2026-12-03-opening-design.md).
 
-72 frames at 24 fps (0-3 s after the press), one timeline, two camera sets:
-  shot 1  f1-48   reel: slider push on the feed reel; the reel slides on (seated f9) and spins up (f12)
-  shot 2  f49-72  beam: the booth work light is off (near silence/dark f49-55), the lamp strikes at f56,
-                  a cable-cam move along the beam out through the port, decelerating to rest exactly on
-                  the live opening's first pose (layout export "opening.portPose"), while the exposure
-                  ramps to a near-white bloom (peak at f72 = the seam).
+One unbroken shot, 103 frames at 24 fps (frame f shows t = (f - 1) / 24 after the press):
+  f1-48    the whole reel face-on; it spins up and the camera pulls back round the operator side (crane)
+  f49      the booth work light goes off; near dark, only the port's spill
+  f61      the lamp strikes: light leaks from the lamphouse, then the lens; the beam forms in the haze
+  f61-96   the camera comes round in front and follows the beam out through the port (cable rig)
+  f97      the seam: exactly the live opening's first pose (layout export "opening.portPose"), moving
+  f98-103  the overlap: the live ride's own samples; the page crossfades the video out over these
+The hall seen through the port is the real venue (art/kit/vignette.py) in its film lighting state.
 Landscape 16:9 and portrait 1:2 are composed separately (portrait is not a crop).
 
 Headless: python art/build.py --opening  (scene build + renders + ffmpeg encode into public/opening/).
@@ -28,11 +31,11 @@ for p in (HERE, os.path.join(ART, "kit"), os.path.join(ART, "tools")):
 from booth import LAYOUT, VENUE, build_booth, to_blender  # noqa: E402
 
 FPS = 24
-FRAMES = 72
-CUT = 49
-STRIKE = 56
-BLOOM_FROM = 60
-PUSH = 0.12
+FRAMES = 103
+SEAM_F = 97          # t = 4.0 s
+LIGHTS_OFF_F = 49    # t = 2.0 s
+STRIKE_F = 61        # t = 2.5 s
+PORT_IN_F = 87       # t = 3.6 s: entering the port
 PORT_VFOV = 40.0
 ASPECTS = {"16x9": (1920, 1080), "portrait": (1080, 2160)}
 OUT_FRAMES = os.path.join(ART, "out", "opening")
@@ -41,10 +44,12 @@ PUBLIC = os.path.join(REPO, "public", "opening")
 
 def beats_ok(lay):
     """The Python side's frame numbers must agree with src/opening/timeline.ts (via the layout export)."""
+    import projector
     b = lay["opening"]["beats"]
-    assert round(b["seam"] * FPS) == FRAMES, b
-    assert round(b["reelRun"] * FPS) + 1 == CUT, b
-    assert round(b["strike"] * FPS) + 1 in (STRIKE - 1, STRIKE, STRIKE + 1), b
+    fr = lambda t: round(t * FPS) + 1          # noqa: E731
+    assert (fr(b["seam"]), fr(b["lightsOff"]), fr(b["strike"]), fr(b["portIn"])) == (SEAM_F, LIGHTS_OFF_F, STRIKE_F, PORT_IN_F), b
+    assert abs(FRAMES / FPS - (b["seam"] + lay["opening"]["overlap"])) < 1 / FPS, lay["opening"]["overlap"]   # video length
+    assert projector.LEAK_STRIKE_F == STRIKE_F
 
 
 def _key(obj, path, frame, value, index=-1, interp="BEZIER"):
@@ -55,29 +60,41 @@ def _key(obj, path, frame, value, index=-1, interp="BEZIER"):
     obj.keyframe_insert(path, index=index, frame=frame)
 
 
-def _far_hall(venue):
-    """The dark auditorium seen through the port: shell + the real screen (size and height from the venue)."""
-    coll = bpy.data.collections.new("COL_OpeningHall")
-    bpy.context.scene.collection.children.link(coll)
-    hall, scr = venue["hall"], venue["screen"]
-    w, back, ceil = hall["width"] / 2, hall["backZ"], hall["height"]
-    shell = bpy.data.materials.new("M_OpHallShell")
-    b = next(n for n in shell.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
-    b.inputs["Base Color"].default_value = (0.02, 0.018, 0.02, 1)
-    b.inputs["Roughness"].default_value = 0.95
-    screen = bpy.data.materials.new("M_OpScreen")
-    b = next(n for n in screen.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
-    b.inputs["Base Color"].default_value = (0.8, 0.8, 0.82, 1)
-    b.inputs["Roughness"].default_value = 0.9
-    import booth
-    booth._slab(coll, "OP_Floor", (-w, -1.5, -0.05), (w, back, 0.0), shell)
-    booth._slab(coll, "OP_Ceiling", (-w, -1.5, ceil), (w, back, ceil + 0.1), shell)
-    booth._slab(coll, "OP_WallL", (-w - 0.1, -1.5, 0), (-w, back, ceil), shell)
-    booth._slab(coll, "OP_WallR", (w, -1.5, 0), (w + 0.1, back, ceil), shell)
-    booth._slab(coll, "OP_ScreenWall", (-w, -1.6, 0), (w, -1.5, ceil), shell)
-    booth._slab(coll, "OP_Screen", (-scr["width"] / 2, -0.05, scr["elevation"]),
-                (scr["width"] / 2, 0.0, scr["elevation"] + scr["height"]), screen)
-    return coll
+def _hall():
+    """The real venue through the port: kit + review hall from the layout export, film lighting, dark
+    screen (the live scene's state at the seam). The kit's source objects are kept out of the render; the
+    hall's own back wall and centre projection port make way for the booth's wall and port."""
+    from hall_modules import build_hall
+    from seat_recliner import build_recliner
+    from seat_standard import build_standard
+    import vignette
+    sc = bpy.context.scene
+    build_standard()
+    build_recliner()
+    build_hall()
+    for c in list(sc.collection.children):               # kit sources: not rendered
+        sc.collection.children.unlink(c)
+    for o in list(sc.collection.objects):
+        sc.collection.objects.unlink(o)
+    vignette.build_vignette(reclined_seats=())
+    vignette.set_lighting("film")
+    for o in list(bpy.data.collections["COL_Vignette"].objects):
+        if o.name == "VG_BackWall" or o.type == "CAMERA" or (o.get("fp_module") == "SM_ProjectionPort" and abs(o.matrix_world.translation.x) < 0.5):
+            bpy.data.objects.remove(o, do_unlink=True)
+    # picture "dark" until the title, like the live hall: the review hall's screen glow and its spill light
+    # are driven by its lighting switch, so the screen gets its own unlit material and the spill goes off
+    dark = bpy.data.materials.new("M_OpScreenDark")
+    b = next(n for n in dark.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
+    b.inputs["Base Color"].default_value = (0.012, 0.012, 0.013, 1)
+    b.inputs["Roughness"].default_value = 1.0
+    scr = bpy.data.objects["VG_Screen"]
+    scr.data.materials.clear()
+    scr.data.materials.append(dark)
+    spill = bpy.data.objects.get("VG_ScreenSpill")
+    if spill is not None:                                  # the dark screen's faint blue bounce, as in the live hall
+        spill.data.driver_remove("energy")
+        spill.data.energy = 1500.0
+    return bpy.data.collections["COL_Vignette"]
 
 
 def _world():
@@ -87,10 +104,8 @@ def _world():
     nt = w.node_tree
     bg = next(n for n in nt.nodes if n.type == "BACKGROUND")
     bg.inputs["Color"].default_value = (0.003, 0.003, 0.004, 1)
-    vol = nt.nodes.new("ShaderNodeVolumePrincipled")
-    vol.inputs["Density"].default_value = 0.0004         # the hall is nearly clear: the lit screen pops
-    out = next(n for n in nt.nodes if n.type == "OUTPUT_WORLD")
-    nt.links.new(vol.outputs["Volume"], out.inputs["Volume"])
+    # no world fog: the live hall has none, and the beam (light linking can't exclude a world volume) would
+    # light it into a white wash as the camera leaves the port
 
 
 def _booth_haze(P):
@@ -103,11 +118,24 @@ def _booth_haze(P):
         if n.type == "BSDF_PRINCIPLED":
             nt.nodes.remove(n)
     vol = nt.nodes.new("ShaderNodeVolumePrincipled")
-    vol.inputs["Density"].default_value = 0.02
+    c = P["port_centre"]
+    # dense at the projector, thinning to nothing just before the port: the shaft reads at the lens and the
+    # camera comes through the port clean, into the live hall's clear air
+    geo = nt.nodes.new("ShaderNodeNewGeometry")
+    xyz = nt.nodes.new("ShaderNodeSeparateXYZ")
+    rng = nt.nodes.new("ShaderNodeMapRange")
+    rng.inputs["From Min"].default_value = c.y + 0.35
+    rng.inputs["From Max"].default_value = c.y + 1.3
+    rng.inputs["To Min"].default_value = 0.0
+    rng.inputs["To Max"].default_value = 0.03
+    rng.clamp = True
+    nt.links.new(geo.outputs["Position"], xyz.inputs["Vector"])
+    nt.links.new(xyz.outputs["Y"], rng.inputs["Value"])
+    nt.links.new(rng.outputs["Result"], vol.inputs["Density"])
     out = next(n for n in nt.nodes if n.type == "OUTPUT_MATERIAL")
     nt.links.new(vol.outputs["Volume"], out.inputs["Volume"])
-    c = P["port_centre"]
-    booth._slab(P["collection"], "OP_Haze", (c.x - 2.5, c.y - 4.0, c.z - 2.0), (c.x + 2.5, c.y + 2.5, c.z + 1.5), m)
+    # booth only, ending at the port's hall face: the camera leaves the haze as it leaves the port
+    booth._slab(P["collection"], "OP_Haze", (c.x - 2.5, c.y + 0.02, c.z - 2.0), (c.x + 2.5, c.y + 3.0, c.z + 1.5), m)
 
 
 def _area(name, loc, at, energy, size, color):
@@ -124,33 +152,37 @@ def _lights(P):
     root = P["root"]
     W = root.matrix_world
     reel = W @ Vector((0.0, 0.40, 0.66))
-    # booth work light: one warm practical above the operator side; switched off at the cut (show time)
+    # booth work light: one warm practical above the operator side; switched off at show time
     work = _area("OP_WorkLight", W @ Vector((0.9, 0.6, 1.5)), W @ Vector((0.05, 0.45, 0.35)), 140.0, 0.8, (1.0, 0.78, 0.55))
-    _key(work.data, "energy", CUT - 1, 140.0)
+    _key(work.data, "energy", LIGHTS_OFF_F - 1, 140.0)
     # low fill on the mechanism (bounce off the booth floor)
     fill = _area("OP_Fill", W @ Vector((1.0, 0.1, -0.6)), W @ Vector((0.1, 0.45, 0.0)), 25.0, 1.0, (1.0, 0.85, 0.7))
-    _key(fill.data, "energy", CUT - 1, 25.0)
-    _key(fill.data, "energy", CUT, 0.0)
+    _key(fill.data, "energy", LIGHTS_OFF_F - 1, 25.0)
+    _key(fill.data, "energy", LIGHTS_OFF_F, 0.0)
     # the dark hall's faint spill through the port: silhouettes the lens and body edges in the dark beat
     _area("OP_PortSpill", W @ Vector((0.0, -0.45, 0.05)), W @ Vector((0.0, 0.6, 0.1)), 10.0, 0.8, (0.55, 0.62, 0.8))
-    _key(work.data, "energy", CUT, 0.0)
+    _key(work.data, "energy", LIGHTS_OFF_F, 0.0)
     # cool rim from the port side so the reel's edge separates from the dark
     _area("OP_Rim", W @ Vector((-0.6, -0.5, 1.1)), reel, 25.0, 0.3, (0.65, 0.75, 1.0))
-    # the lamp: a spot on the lens axis, strike at f56 with a short flicker, plus the lens glow
+    # the lamp: a spot on the lens axis, strike at STRIKE_F with a short flicker (after the leaks), plus the lens glow
     sd = bpy.data.lights.new("OP_Beam", "SPOT")
-    sd.spot_size, sd.spot_blend, sd.color = math.radians(24), 0.25, (1.0, 0.95, 0.86)
+    sd.spot_size, sd.spot_blend, sd.color = math.radians(14), 0.3, (1.0, 0.95, 0.86)   # fits the port, as a real beam does
     sd.shadow_soft_size = 0.02
     beam = bpy.data.objects.new("OP_Beam", sd)
     bpy.context.scene.collection.objects.link(beam)
     beam.parent = root
+    # the beam lights the booth and its haze, not the hall (light linking): the live hall at the seam has a
+    # dark screen and no lit haze to cross-fade into
+    beam.light_linking.receiver_collection = P["collection"]
     beam.location = (0, 0.02, 0)
     beam.rotation_euler = (math.radians(-90), 0, 0)       # spot looks down its -Z: Rx(-90) turns that to local -Y
-    for f, e in ((STRIKE - 1, 0.0), (STRIKE, 40000.0), (STRIKE + 1, 18000.0), (STRIKE + 3, 30000.0), (FRAMES, 30000.0)):
+    for f, e in ((STRIKE_F - 1, 0.0), (STRIKE_F, 22000.0), (STRIKE_F + 1, 6000.0), (STRIKE_F + 2, 26000.0),
+                 (STRIKE_F + 4, 30000.0), (FRAMES, 30000.0)):
         _key(sd, "energy", f, e)
     glow = P["lamp"].active_material
     b = next(n for n in glow.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
     s = b.inputs["Emission Strength"]
-    for f, e in ((STRIKE - 1, 0.0), (STRIKE, 80.0), (STRIKE + 1, 30.0), (STRIKE + 3, 60.0)):
+    for f, e in ((STRIKE_F - 1, 0.0), (STRIKE_F + 1, 0.0), (STRIKE_F + 2, 80.0), (STRIKE_F + 3, 30.0), (STRIKE_F + 5, 60.0)):
         s.default_value = e
         s.keyframe_insert("default_value", frame=f)
 
@@ -178,11 +210,10 @@ def _ease(x):
     return x * x * (3 - 2 * x)
 
 
-JOINED = False     # joined, the last 0.6 s stared at the booth wall in front of the lens; the cut to the dark beat (work light off) reads better
 REVEAL = 34        # by this frame the whole projector (reel, body, lens, lamphouse) is in view
-PULL_ACCEL = 1.4   # m/s^2: eased start and stop within a crane's limits (art/tools/camera_check.py "crane" 1.5)
+PULL_ACCEL = 1.1   # m/s^2 through the reel shot: eased start within a crane's limits (camera_check "crane" 1.5)
 REEL_SPAN = {"16x9": 0.70, "portrait": 0.72}   # reel diameter as a share of frame height / width at frame 1
-END_OUT = {"16x9": 1.6, "portrait": 2.0}    # rest pose: metres out from the lens on the operator side
+END_OUT = {"16x9": 1.6, "portrait": 1.8}    # 3/4 view at frame 48: metres out from the lens on the operator side
 END_UP = {"16x9": 0.40, "portrait": 0.45}
 AIM_UP = {"16x9": 0.12, "portrait": 0.0}     # 16:9 is short: lift the aim so the reel top stays in
 
@@ -192,109 +223,199 @@ def _bezier(p0, c1, c2, p1, t):
     return p0 * u ** 3 + c1 * 3 * u * u * t + c2 * 3 * u * t * t + p1 * t ** 3
 
 
-def _profile(length, frames, accel):
-    """Distance along the path at each of frames+1 samples: from rest, accelerate, cruise, decelerate to
-    rest (trapezoid), sized so it covers length exactly."""
-    T = frames / FPS
-    disc = (accel * T) ** 2 - 4 * accel * length
-    assert disc >= 0, ("path too long for the rig", length)
-    v = (accel * T - math.sqrt(disc)) / 2
-    ta = v / accel
+class _Path:
+    """A polyline sampled densely from a curve, walked by arc length."""
+
+    def __init__(self, pts):
+        self.pts = pts
+        self.acc = [0.0]
+        for a, b in zip(pts, pts[1:]):
+            self.acc.append(self.acc[-1] + (b - a).length)
+        self.length = self.acc[-1]
+
+    def at(self, s):
+        s = max(0.0, min(self.length, s))
+        lo, hi = 0, len(self.acc) - 1
+        while hi - lo > 1:
+            mid = (lo + hi) // 2
+            lo, hi = (mid, hi) if self.acc[mid] <= s else (lo, mid)
+        k = (s - self.acc[lo]) / max(1e-9, self.acc[hi] - self.acc[lo])
+        return self.pts[lo].lerp(self.pts[hi], k)
+
+
+def _catmull(points, per=60):  # noqa: C901
+    """Centripetal Catmull-Rom through points (ends extended linearly), densely sampled."""
+    ext = [points[0] * 2 - points[1]] + list(points) + [points[-1] * 2 - points[-2]]
     out = []
-    for i in range(frames + 1):
-        t = i / FPS
-        if t < ta:
-            s = 0.5 * accel * t * t
-        elif t > T - ta:
-            r = T - t
-            s = length - 0.5 * accel * r * r
-        else:
-            s = 0.5 * accel * ta * ta + v * (t - ta)
+    for i in range(1, len(ext) - 2):
+        p0, p1, p2, p3 = ext[i - 1], ext[i], ext[i + 1], ext[i + 2]
+        t0 = 0.0
+        t1 = t0 + max(1e-6, (p1 - p0).length ** 0.5)
+        t2 = t1 + max(1e-6, (p2 - p1).length ** 0.5)
+        t3 = t2 + max(1e-6, (p3 - p2).length ** 0.5)
+        for j in range(per):
+            t = t1 + (t2 - t1) * j / per
+            a1 = p0 * ((t1 - t) / (t1 - t0)) + p1 * ((t - t0) / (t1 - t0))
+            a2 = p1 * ((t2 - t) / (t2 - t1)) + p2 * ((t - t1) / (t2 - t1))
+            a3 = p2 * ((t3 - t) / (t3 - t2)) + p3 * ((t - t2) / (t3 - t2))
+            b1 = a1 * ((t2 - t) / (t2 - t0)) + a2 * ((t - t0) / (t2 - t0))
+            b2 = a2 * ((t3 - t) / (t3 - t1)) + a3 * ((t - t1) / (t3 - t1))
+            out.append(b1 * ((t2 - t) / (t2 - t1)) + b2 * ((t - t1) / (t2 - t1)))
+    out.append(points[-1].copy())
+    return out
+
+
+SMOOTH_FROM, SMOOTH_TO = 26, 92   # frames whose positions get the rig-inertia smoothing
+ARRIVE_HOLD = 0.3    # s at the ride's start speed before the seam (no speed change at the hand-over)
+REVEAL_SPEED = 0.65  # m/s: the camera slows as the projector is revealed, then moves on when the lamp strikes
+
+
+def _speed_curve(T, a, v0, v1, vc, hold=0.0):
+    """Speed at t on [0, T]: ramps from v0 at accel a up to the cruise vc, and down to v1, held for the
+    last hold seconds."""
+    return lambda t: min(vc, v0 + a * t, v1 + a * max(0.0, T - hold - t))
+
+
+def _integrate(fn, T, n=2000):
+    dt = T / n
+    out, s = [0.0], 0.0
+    for i in range(n):
+        s += 0.5 * (fn(i * dt) + fn((i + 1) * dt)) * dt
         out.append(s)
     return out
 
 
-def _pull_back_shot(P, lay, aspect):
-    """Shot 1 (spec 2026-12-04): the whole reel face-on, then one move that pulls back and swings round the
-    operator side to a 3/4 view of the projector, at rest by the cut (same lens as the beam shot)."""
+def _solve_cruise(T, a, v0, v1, length, hold=0.0):
+    lo, hi = max(v0, v1), 20.0
+    for _ in range(60):
+        vc = (lo + hi) / 2
+        s = _integrate(_speed_curve(T, a, v0, v1, vc, hold), T)[-1]
+        lo, hi = (vc, hi) if s < length else (lo, vc)
+    return (lo + hi) / 2
+
+
+def _speeds(n_pull, n_rest, len_pull, len_rest, v_end):
+    """Distance at each frame 1..SEAM_F. Pull-back: from rest up to a cruise and down to REVEAL_SPEED at its
+    end (crane accel PULL_ACCEL). Then from REVEAL_SPEED up and back down to v_end at the seam (cable rig)."""
+    T1, T2 = n_pull / FPS, n_rest / FPS
+    vc1 = _solve_cruise(T1, PULL_ACCEL, 0.0, REVEAL_SPEED, len_pull)
+    f1 = _speed_curve(T1, PULL_ACCEL, 0.0, REVEAL_SPEED, vc1)
+    a2 = 1.6
+    vc2 = _solve_cruise(T2, a2, REVEAL_SPEED, v_end, len_rest, ARRIVE_HOLD)
+    f2 = _speed_curve(T2, a2, REVEAL_SPEED, v_end, vc2, ARRIVE_HOLD)
+    s1, s2 = _integrate(f1, T1), _integrate(f2, T2)
+    out = []
+    for f in range(1, SEAM_F + 1):
+        t = (f - 1) / FPS
+        if t <= T1:
+            out.append(s1[min(len(s1) - 1, round(t / T1 * (len(s1) - 1)))])
+        else:
+            u = t - T1
+            out.append(len_pull + s2[min(len(s2) - 1, round(u / T2 * (len(s2) - 1)))])
+    return out
+
+
+def _shot(P, lay, aspect):
+    """The whole film's camera for one aspect (see module doc). Same lens as the live port pose throughout."""
     import projector
+    op = lay["opening"]
     reel = P["feed_reel"].matrix_world.translation.copy()
     ax = (P["feed_reel"].matrix_world.to_3x3() @ Vector((1, 0, 0))).normalized()
-    cam = _cam(f"CAM_Reel_{aspect}", vfov=PORT_VFOV)
+    W = P["root"].matrix_world
+    lens = P["lens"].matrix_world.translation.copy()
+    aim = (W.to_3x3() @ Vector((0, -1, 0))).normalized()
+    up = (W.to_3x3() @ Vector((0, 0, 1))).normalized()
+    cam = _cam(f"CAM_Opening_{aspect}", vfov=PORT_VFOV)
     half = math.tan(math.radians(PORT_VFOV) / 2)
     w, h = ASPECTS[aspect]
-    across = half if aspect == "16x9" else half * w / h          # half-extent of the frame the reel must fill
-    d = (projector.REEL_R + 0.002) / (REEL_SPAN[aspect] * across)
-    start = reel + ax * d
-    lens = P["lens"].matrix_world.translation
+    across = half if aspect == "16x9" else half * w / h
+    start = reel + ax * ((projector.REEL_R + 0.002) / (REEL_SPAN[aspect] * across))
     lamp = P["lamphouse"]
     lamp_c = lamp.matrix_world @ (sum((Vector(v) for v in lamp.bound_box), Vector()) / 8)
-    body = (reel + lens + lamp_c) / 3 + Vector((0, 0, AIM_UP[aspect]))   # middle of reel, lens and lamphouse
-    # rest: a 3/4 front view from the operator side, lens nearest, reel above, lamphouse receding
-    end = lens + ax * END_OUT[aspect] + Vector((0, -0.14, END_UP[aspect]))
-    c1 = start.lerp(end, 0.3) + ax * 0.12 - Vector((0, 0.0, 0.03))              # pull back from the reel
-    c2 = start.lerp(end, 0.7) + ax * 0.12 + Vector((0, 0.05, 0.02))               # swing round toward the lens
-    pts = [_bezier(start, c1, c2, end, i / 400) for i in range(401)]
-    acc = [0.0]
-    for a, b in zip(pts, pts[1:]):
-        acc.append(acc[-1] + (b - a).length)
-    dist = _profile(acc[-1], CUT - 2, PULL_ACCEL)
-    j = 0
-    for f in range(1, CUT):
+    body = (reel + lens + lamp_c) / 3 + Vector((0, 0, AIM_UP[aspect]))
+    reveal = lens + ax * END_OUT[aspect] + aim * 0.5 + Vector((0, 0, END_UP[aspect]))   # forward: one arc, no hairpin
+    port = Vector(to_blender(op["portPose"]["position"]))
+    to_port = (port - lens).length
+    # waypoints after the reveal: round in front of the lens, beside and above the beam, onto the axis
+    # before the wall, out through the port to the live pose
+    side = 1.0 if aspect == "16x9" else 0.75
+    w1 = lens + aim * 0.75 + ax * side + up * 0.25         # carry the arc round the front: a gentle turn
+    w2 = lens + aim * 0.85 + ax * 0.18 + up * 0.03
+    w3 = lens + aim * (to_port - 0.6)                      # on the beam axis: the last stretch is straight
+    mid = start.lerp(reveal, 0.5) + ax * 0.12 - Vector((0, 0, 0.04))
+    # one smooth curve through every waypoint (no joints); the reveal splits it into crane and cable parts
+    PER = 60
+    pts = _catmull([start, mid, reveal, w1, w2, w3, port - aim * 0.35, port], PER)
+    whole = _Path(pts)
+    split = whole.acc[2 * PER]
+    pull = _Path(pts[: 2 * PER + 1])
+    rest = _Path(pts[2 * PER:])
+    del whole, split
+    dist = _speeds(47, SEAM_F - 48, pull.length, rest.length, op["startSpeed"])
+    # look: the reel -> the projector (pull-back); the lens as it strikes; then out along the beam
+    look_keys = [(0.0, (reel - start)), (pull.length, (body - reveal))]
+
+    def look_dir(s, pos):
+        if s <= pull.length:
+            u = s / pull.length
+            tgt = reel.lerp(body, _ease(min(1.0, u / 0.8)))
+            return (tgt - pos).normalized()
+        u = (s - pull.length) / rest.length
+        d_body = (body - pos).normalized()
+        d_lens = (lens + up * 0.05 - pos).normalized()
+        if u < 0.25:
+            return d_body.lerp(d_lens, _ease(u / 0.25)).normalized()
+        if u < 0.6:
+            return d_lens.lerp(aim, _ease((u - 0.25) / 0.35)).normalized()
+        return aim.copy()
+
+    del look_keys
+    raw = [pull.at(s) if s <= pull.length else rest.at(s - pull.length) for s in dist]
+    # a rig's inertia: smooth the positions over a few frames through the middle of the move (the reel
+    # framing at the start and the exact port pose at the seam stay pinned)
+    sm = list(raw)
+    sig = 4.0
+    for i in range(SMOOTH_FROM - 1, SMOOTH_TO):
+        wsum, acc = 0.0, Vector()
+        for j in range(max(0, i - 9), min(len(raw), i + 10)):
+            w = math.exp(-((j - i) / sig) ** 2 / 2)
+            wsum += w
+            acc += raw[j] * w
+        k = min(1.0, (i - (SMOOTH_FROM - 1)) / 6, (SMOOTH_TO - 1 - i) / 14)   # blend in and out
+        sm[i] = raw[i].lerp(acc / wsum, _ease(max(0.0, k)))
+    for f in range(1, SEAM_F + 1):
         s = dist[f - 1]
-        while j < 399 and acc[j + 1] < s:
-            j += 1
-        k = (s - acc[j]) / max(1e-9, acc[j + 1] - acc[j])
-        cam.location = pts[j].lerp(pts[j + 1], min(1.0, k))
-        u = s / acc[-1]
-        # look target: the reel, then the whole projector, then out down the beam
-        tgt = reel.lerp(body, _ease(min(1.0, u / 0.8)))          # the reel, then the whole projector
-        _look(cam, tgt)
+        pos = sm[f - 1]
+        cam.location = pos
+        d = look_dir(s, pos)
+        cam.rotation_euler = d.to_track_quat("-Z", "Y").to_euler()
         cam.keyframe_insert("location", frame=f)
         cam.keyframe_insert("rotation_euler", frame=f)
-        foc = (reel - cam.location).length if u < 0.4 else (tgt - cam.location).length
-        cam.data.dof.focus_distance = max(0.1, foc)
+        focus = (reel - pos).length if f < 20 else (lens - pos).length if f < 75 else 12.0
+        cam.data.dof.focus_distance = max(0.1, focus)
         cam.data.dof.keyframe_insert("focus_distance", frame=f)
+    cam.location = port
+    cam.rotation_euler = aim.to_track_quat("-Z", "Y").to_euler()
+    cam.keyframe_insert("location", frame=SEAM_F)
+    cam.keyframe_insert("rotation_euler", frame=SEAM_F)
+    # the overlap: the live ride's own samples (same lens: the ride widens it, too little to see in 0.25 s)
+    ride = op["ride"]
+
+    def ride_at(t):
+        for s0, s1 in zip(ride, ride[1:]):
+            if s0["t"] <= t <= s1["t"]:
+                k = (t - s0["t"]) / (s1["t"] - s0["t"])
+                return (Vector(to_blender(s0["position"])).lerp(Vector(to_blender(s1["position"])), k),
+                        Vector(to_blender(s0["target"])).lerp(Vector(to_blender(s1["target"])), k))
+        return Vector(to_blender(ride[-1]["position"])), Vector(to_blender(ride[-1]["target"]))
+    for f in range(SEAM_F + 1, FRAMES + 1):
+        pos, tgt = ride_at((f - SEAM_F) / FPS)
+        cam.location = pos
+        cam.rotation_euler = (tgt - pos).to_track_quat("-Z", "Y").to_euler()
+        cam.keyframe_insert("location", frame=f)
+        cam.keyframe_insert("rotation_euler", frame=f)
     cam.data.dof.use_dof = True
     cam.data.dof.aperture_fstop = 4.0
-    return cam
-
-
-CREEP = 0.3        # m/s through the dark beat
-ACCEL = 2.6        # m/s^2 from the strike on: under the 3.0 cable-cam limit (art/tools/camera_check.py) with the lift curve
-
-
-def beam_profile():
-    """Distance travelled at each frame CUT..FRAMES: a creep until the strike, then constant acceleration.
-    The camera is still moving on the last frame; that frame is fully white (the bloom), and the live ride
-    starts from rest under the same white, so the speed change is never seen."""
-    out, s, v = [], 0.0, CREEP
-    for f in range(CUT, FRAMES + 1):
-        out.append(s)
-        a = ACCEL if f >= STRIKE else 0.0
-        s += v / FPS + 0.5 * a / FPS ** 2
-        v += a / FPS
-    return out
-
-
-def _beam_shot(P, lay, aspect):
-    """Shot 2: cable cam down the beam, from just above the lens out through the port to portPose."""
-    pose = lay["opening"]["portPose"]
-    end = Vector(to_blender(pose["position"]))
-    aim = (Vector(to_blender(pose["target"])) - end).normalized()
-    up = Vector((0, 0, 1))
-    side = aim.cross(up).normalized()
-    up = side.cross(aim).normalized()
-    prof = beam_profile()
-    total = prof[-1]
-    lift = 0.16                           # starts above the lens barrel, settles onto the axis before the port
-    cam = _cam(f"CAM_Beam_{aspect}", vfov=PORT_VFOV)
-    for i, s in enumerate(prof):
-        back = total - s
-        cam.location = end - aim * back + up * (lift * (back / total) ** 3)
-        _look(cam, cam.location + aim)
-        cam.keyframe_insert("location", frame=CUT + i)
-        cam.keyframe_insert("rotation_euler", frame=CUT + i)
     for fc in _fcurves(cam):
         for k in fc.keyframe_points:
             k.interpolation = "LINEAR"
@@ -305,13 +426,6 @@ def _fcurves(ob):
     from bpy_extras.anim_utils import action_get_channelbag_for_slot
     ad = ob.animation_data
     return action_get_channelbag_for_slot(ad.action, ad.action_slot).fcurves
-
-
-def _exposure():
-    vs = bpy.context.scene.view_settings
-    for f, e in ((BLOOM_FROM, 0.0), (FRAMES, 2.5)):
-        vs.exposure = e
-        vs.keyframe_insert("exposure", frame=f)
 
 
 def build_scene():
@@ -325,13 +439,12 @@ def build_scene():
         sc.render.engine = "BLENDER_EEVEE"
     except TypeError as e:
         print(e)
+    _hall()
     P = build_booth(lay)
-    _far_hall(venue)
     _world()
     _booth_haze(P)
     _lights(P)
-    _exposure()
-    cams = {a: (_pull_back_shot(P, lay, a), _beam_shot(P, lay, a)) for a in ASPECTS}
+    cams = {a: (_shot(P, lay, a),) for a in ASPECTS}
     sc.render.use_motion_blur = True
     sc.render.motion_blur_shutter = 0.5
     sc.eevee.volumetric_end = 40.0
@@ -343,17 +456,12 @@ def build_scene():
 
 
 def bind(cams, aspect):
-    """Camera markers for one aspect: shot 1 from f1, shot 2 from the cut."""
+    """One camera per aspect for the whole film."""
     sc = bpy.context.scene
     sc.timeline_markers.clear()
-    reel, beam = cams[aspect]
-    m1 = sc.timeline_markers.new("reel", frame=1)
-    m1.camera = reel
-    m2 = sc.timeline_markers.new("beam", frame=CUT)
-    m2.camera = beam
     w, h = ASPECTS[aspect]
     sc.render.resolution_x, sc.render.resolution_y = w, h
-    sc.camera = reel
+    sc.camera = cams[aspect][0]
 
 
 def render(aspect, cams, frames=None, scale=100, samples=48):
@@ -375,11 +483,7 @@ def encode(aspect, folder):
     os.makedirs(PUBLIC, exist_ok=True)
     pat = os.path.join(folder, "f%04d.png")
     base = os.path.join(PUBLIC, f"opening-{aspect}")
-    # the bloom: fade to white from BLOOM_FROM, fully white on the last frame (the seam)
-    st = (BLOOM_FROM - 1) / FPS
-    d = (FRAMES - 1) / FPS - st
-    common = ["ffmpeg", "-y", "-loglevel", "error", "-framerate", str(FPS), "-i", pat, "-an",
-              "-vf", f"fade=t=out:st={st:.4f}:d={d:.4f}:color=white"]
+    common = ["ffmpeg", "-y", "-loglevel", "error", "-framerate", str(FPS), "-i", pat, "-an"]
     subprocess.run(common + ["-c:v", "libx264", "-preset", "slow", "-crf", "22", "-pix_fmt", "yuv420p",
                              "-movflags", "+faststart", base + ".mp4"], check=True)
     subprocess.run(common + ["-c:v", "libvpx-vp9", "-b:v", "0", "-crf", "34", "-row-mt", "1", base + ".webm"], check=True)

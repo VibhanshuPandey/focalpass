@@ -19,6 +19,7 @@ SPIN_FROM = 2          # frame 1 is the poster (still); the press starts the spi
 SPIN_REV_S = 0.8       # steady feed speed; real 35 mm on a full reel is ~0.45 rev/s, pushed so the motion reads
 SPIN_UP_TO = 20        # eased up to speed by this frame
 TAKEUP_PACK = 0.09
+LEAK_STRIKE_F = 61     # the lamp strikes on this frame (build_opening.STRIKE_F): light leaks out of the lamphouse first
 
 
 def _mat(name, rgb, rough, metal=0.0, emit=None, transmission=0.0, breakup=True):
@@ -314,6 +315,7 @@ def build_projector(coll):
     for i in range(9):
         _box(f"SM_Proj_Fin{i}", coll, (0.37, 0.012, 0.04), (0, 0.76 + i * 0.055, 0.33), M["steel"], root, 0.002)
     _cyl("SM_Proj_Chimney", coll, 0.075, 0.55, Matrix.Translation((0, 1.02, 0.61)), M["steel"], root, 48)
+    P["leaks"] = _leaks(coll, root)
     # reel arms on the -X side, spindles point +X toward the operator
     for tag, at in (("Feed", FEED_AT), ("Takeup", TAKEUP_AT)):
         z0, z1 = (0.24, at.z) if at.z > 0 else (at.z, -0.24)
@@ -331,6 +333,38 @@ def build_projector(coll):
     P["film_path"] = _film_path(coll, M, root)
     _animate_reels(P)
     return P
+
+
+def _leaks(coll, root):
+    """Light leaking out of the lamphouse when the lamp strikes: thin glowing gaps round the door (operator
+    side), between the cooling fins on top, and the chimney's mouth. Emission is keyed off until
+    LEAK_STRIKE_F, then flickers up (the arc catching) before it settles."""
+    m = bpy.data.materials.get("M_LampLeak") or bpy.data.materials.new("M_LampLeak")
+    b = next(n for n in m.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
+    b.inputs["Base Color"].default_value = (0, 0, 0, 1)
+    b.inputs["Emission Color"].default_value = (1.0, 0.86, 0.62, 1)
+    s = b.inputs["Emission Strength"]
+    for f, e in ((1, 0.0), (LEAK_STRIKE_F - 1, 0.0), (LEAK_STRIKE_F, 45.0), (LEAK_STRIKE_F + 1, 6.0),
+                 (LEAK_STRIKE_F + 2, 38.0), (LEAK_STRIKE_F + 3, 14.0), (LEAK_STRIKE_F + 5, 30.0)):
+        s.default_value = e
+        s.keyframe_insert("default_value", frame=f)
+    from bpy_extras.anim_utils import action_get_channelbag_for_slot
+    ad = m.node_tree.animation_data
+    for fc in action_get_channelbag_for_slot(ad.action, ad.action_slot).fcurves:
+        for k in fc.keyframe_points:
+            k.interpolation = "CONSTANT"                 # a flicker, not a fade
+    out = []
+    # door seam: four slivers just proud of the door edge (door: x 0.186, 0.36 x 0.36 at y 0.98, z 0.0)
+    for name, size, at in (("Top", (0.004, 0.37, 0.006), (0.193, 0.98, 0.183)),
+                           ("Bottom", (0.004, 0.37, 0.006), (0.193, 0.98, -0.183)),
+                           ("Front", (0.004, 0.006, 0.36), (0.193, 0.797, 0.0)),
+                           ("Back", (0.004, 0.006, 0.36), (0.193, 1.163, 0.0))):
+        out.append(_box(f"SM_Proj_Leak{name}", coll, size, at, m, root, 0.0))
+    # vents: glow in the gaps under the fins on top of the lamphouse
+    out.append(_box("SM_Proj_LeakVents", coll, (0.34, 0.5, 0.004), (0, 0.98, 0.312), m, root, 0.0))
+    # chimney mouth
+    out.append(_cyl("SM_Proj_LeakChimney", coll, 0.06, 0.004, Matrix.Translation((0, 1.02, 0.884)), m, root, 32))
+    return out
 
 
 def _film_path(coll, M, root):
