@@ -43,7 +43,7 @@ def test_last_frame_is_the_live_opening_pose():
 
 def test_cameras_move_like_rigs():
     for a, (reel, beam) in R["cams"].items():
-        r1 = camera_check.run(reel.name, "cablecam", 1, B.CUT - 1, clearance=0.08, ignore=("OP_Haze",))
+        r1 = camera_check.run(reel.name, "crane", 1, B.CUT - 1, clearance=0.08, ignore=("OP_Haze",))
         assert r1["ok"], (a, r1)
         r2 = camera_check.run(beam.name, "cablecam", B.CUT, B.FRAMES, clearance=0.05, ignore=("OP_Haze",))
         assert r2["ok"], (a, r2)
@@ -100,6 +100,26 @@ def test_projector_revealed_before_strike():
             c = ob.matrix_world @ (sum((Vector(v) for v in ob.bound_box), Vector()) / 8)
             p = _ndc(cam, c)
             assert 0 < p.x < 1 and 0 < p.y < 1 and p.z > 0, (a, k, p)
+
+
+def test_whole_reel_stays_in_frame():
+    import projector
+    for a, (cam, _b) in R["cams"].items():
+        B.bind(R["cams"], a)
+        for f in range(1, B.CUT):
+            SC.frame_set(f)
+            hub = R["parts"]["feed_reel"].matrix_world
+            ax = (hub.to_3x3() @ Vector((1, 0, 0))).normalized()
+            up = ax.orthogonal().normalized()
+            side = ax.cross(up)
+            pts = [_ndc(cam, hub.translation + (up * math.cos(t) + side * math.sin(t)) * (projector.REEL_R + 0.002))
+                   for t in [i * math.pi / 18 for i in range(36)]]
+            assert all(0.0 <= p.x <= 1.0 and 0.0 <= p.y <= 1.0 for p in pts), (a, f)
+        SC.frame_set(B.CUT - 1)
+        lens = R["parts"]["lens"]
+        c = lens.matrix_world @ (sum((Vector(v) for v in lens.bound_box), Vector()) / 8)
+        p = _ndc(cam, c)
+        assert 0.03 < p.x < 0.97 and 0.03 < p.y < 0.97, (a, "lens at rest", p)
 
 
 def test_pull_back_joins_beam():

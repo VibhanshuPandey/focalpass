@@ -180,11 +180,11 @@ def _ease(x):
 
 JOINED = False     # joined, the last 0.6 s stared at the booth wall in front of the lens; the cut to the dark beat (work light off) reads better
 REVEAL = 34        # by this frame the whole projector (reel, body, lens, lamphouse) is in view
-PULL_ACCEL = 2.4   # m/s^2: a motion-control cable rig (art/tools/camera_check.py "cablecam" allows 3.0)
-REEL_SPAN = {"16x9": 0.70, "portrait": 0.72}
-END_OUT = {"16x9": 1.25, "portrait": 2.0}    # rest pose: metres out from the lens on the operator side
+PULL_ACCEL = 1.4   # m/s^2: eased start and stop within a crane's limits (art/tools/camera_check.py "crane" 1.5)
+REEL_SPAN = {"16x9": 0.70, "portrait": 0.72}   # reel diameter as a share of frame height / width at frame 1
+END_OUT = {"16x9": 1.6, "portrait": 2.0}    # rest pose: metres out from the lens on the operator side
 END_UP = {"16x9": 0.40, "portrait": 0.45}
-AIM_UP = {"16x9": 0.07, "portrait": 0.0}     # 16:9 is short: lift the aim so the reel top stays in   # reel diameter as a share of frame height / width at frame 1
+AIM_UP = {"16x9": 0.12, "portrait": 0.0}     # 16:9 is short: lift the aim so the reel top stays in
 
 
 def _bezier(p0, c1, c2, p1, t):
@@ -232,8 +232,8 @@ def _pull_back_shot(P, lay, aspect):
     body = (reel + lens + lamp_c) / 3 + Vector((0, 0, AIM_UP[aspect]))   # middle of reel, lens and lamphouse
     # rest: a 3/4 front view from the operator side, lens nearest, reel above, lamphouse receding
     end = lens + ax * END_OUT[aspect] + Vector((0, -0.14, END_UP[aspect]))
-    c1 = start + ax * 0.55 - Vector((0, 0.05, 0.1))              # pull back from the reel
-    c2 = end + ax * 0.15 + Vector((0, 0.32, 0.08))               # swing round toward the lens
+    c1 = start.lerp(end, 0.3) + ax * 0.12 - Vector((0, 0.0, 0.03))              # pull back from the reel
+    c2 = start.lerp(end, 0.7) + ax * 0.12 + Vector((0, 0.05, 0.02))               # swing round toward the lens
     pts = [_bezier(start, c1, c2, end, i / 400) for i in range(401)]
     acc = [0.0]
     for a, b in zip(pts, pts[1:]):

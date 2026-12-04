@@ -11,7 +11,7 @@ import bpy
 from mathutils import Matrix, Vector
 
 REEL_R = 0.19          # 15 in (2000 ft) reel
-PACK_R = 0.16          # film wound on it
+PACK_R = 0.176         # film wound on it: a near-full 2000 ft reel, past the window ends
 REEL_W = 0.045         # flange to flange
 FEED_AT = Vector((0.0, 0.40, 0.66))
 TAKEUP_AT = Vector((0.0, 0.40, -0.66))
@@ -81,7 +81,7 @@ def _reel_materials():
     out = nt.nodes.new("ShaderNodeOutputMaterial")
     b = nt.nodes.new("ShaderNodeBsdfPrincipled")
     nt.links.new(b.outputs["BSDF"], out.inputs["Surface"])
-    b.inputs["Base Color"].default_value = (0.72, 0.72, 0.74, 1)
+    b.inputs["Base Color"].default_value = (0.62, 0.62, 0.63, 1)
     b.inputs["Metallic"].default_value = 1.0
     b.inputs["Anisotropic"].default_value = 0.6
     tan = nt.nodes.new("ShaderNodeTangent")
@@ -89,7 +89,7 @@ def _reel_materials():
     nt.links.new(tan.outputs["Tangent"], b.inputs["Tangent"])
     lines = _rings(nt, 420.0, 0.6)                          # fine lathe lines
     rough = nt.nodes.new("ShaderNodeMapRange")
-    rough.inputs["To Min"].default_value, rough.inputs["To Max"].default_value = 0.22, 0.36
+    rough.inputs["To Min"].default_value, rough.inputs["To Max"].default_value = 0.34, 0.5
     smudge = nt.nodes.new("ShaderNodeTexNoise")              # handling marks
     smudge.inputs["Scale"].default_value = 9.0
     mix = nt.nodes.new("ShaderNodeMix")
@@ -364,8 +364,8 @@ def _spin_angle(frame, rev_s):
     w = 2 * math.pi * rev_s / 24.0              # rad per frame at speed
     if f < ramp:
         u = f / ramp                            # speed = w * smoothstep(u); integrate
-        return -w * ramp * (u ** 3 - 0.5 * u ** 4)
-    return -w * (ramp * 0.5 + (f - ramp))
+        return w * ramp * (u ** 3 - 0.5 * u ** 4)
+    return w * (ramp * 0.5 + (f - ramp))
 
 
 def _animate_reels(P):

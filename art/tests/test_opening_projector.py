@@ -78,6 +78,39 @@ def test_flange_has_windows():
         assert runs == projector.WINDOWS, (fl.name, runs)
 
 
+def test_pack_fills_the_windows():
+    import projector
+    # the window ends must show film, not the pack's edge (it read as torn metal on the poster)
+    assert projector.PACK_R >= projector.WIN_OUT[0] + projector.WIN_OUT[1] + 0.002, projector.PACK_R
+    assert projector.PACK_R < projector.REEL_R - 0.006
+
+
+def test_reels_turn_with_the_film():
+    sc, root = bpy.context.scene, P["root"]
+    fwd = (root.matrix_world.to_3x3() @ Vector((0, 1, 0))).normalized()
+    import projector
+
+    up = (root.matrix_world.to_3x3() @ Vector((0, 0, 1))).normalized()
+
+    def surface_motion(reel, offset):
+        """How the material point sitting at hub + offset (world, projector frame) on frame 30 moves by 31."""
+        sc.frame_set(30)
+        at = reel.matrix_world.translation + offset
+        local = reel.matrix_world.inverted() @ at
+        sc.frame_set(31)
+        return (reel.matrix_world @ local) - at
+    # feed: film leaves the bottom of the pack toward the mechanism (+Y): bottom surface moves +Y
+    assert surface_motion(P["feed_reel"], -up * projector.PACK_R).dot(fwd) > 0
+    # take-up: film arrives at the top from +Y and winds in: top surface moves -Y
+    assert surface_motion(P["takeup_reel"], up * projector.TAKEUP_PACK).dot(fwd) < 0
+
+
+def test_flange_is_brushed_not_chrome():
+    alu = bpy.data.materials["M_ReelAlu"]
+    mr = [n for n in alu.node_tree.nodes if n.type == "MAP_RANGE"]
+    assert mr and mr[0].inputs["To Min"].default_value >= 0.3, "flange too glossy (reads as chrome)"
+
+
 def test_reel_materials_read_real():
     alu = bpy.data.materials["M_ReelAlu"]
     b = next(n for n in alu.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
