@@ -10,6 +10,7 @@ Owner on v2: after the projector reveal, "show the proper transition, like light
 - **Open from the final review (owner's call before more renders, ~25 min each):** port pass happens ~0.6 s before the bars open and the beam leaves the frame at ~2.8 s (re-time); beam/haze/leaks look a bit CG (hard cone, crisp leak outline, hotspot on the port edge); beam stops at the port (option: faint beam in the live hall for the first second); drone-speed swing; 2:1 instead of 2.39:1.
 - Check on a real phone: in headless 360 px the video stalls around 3.0-3.8 s.
 - Next after that: the sound redesign.
+- Push: owner asked to push 2026-12-05 but the repo has no remote. Ask whether to create a private GitHub repo (VibhanshuPandey) and push.
 
 
 ## Opening v2: real reel + pull-back (2026-12-04) - DONE
