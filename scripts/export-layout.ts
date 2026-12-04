@@ -12,8 +12,8 @@ import { layoutHall } from "../src/venue/hall";
 import { eyePoint } from "../src/venue/camera";
 import { FLY_ASPECTS, overviewFlyIn, sampleFlyPath, sectionFlyIn, type FlySample } from "../src/venue/flyPath";
 import { pictureRect } from "../src/venue/screen";
-import { beamRide, portPose } from "../src/venue/beamRide";
-import { BEATS, OPENING_SEAT } from "../src/opening/timeline";
+import { RIDE_START_SPEED, beamRide, portPose } from "../src/venue/beamRide";
+import { BEATS, OPENING_SEAT, OVERLAP } from "../src/opening/timeline";
 
 const eyeAt = (seat: Seat, recline: number): Vec3 => eyePoint(seat, recline);
 
@@ -50,13 +50,16 @@ const formats = Object.fromEntries(
   }),
 );
 const screen = { ...venue.screen, formats };
-// The opening (spec 2026-12-03): Blender's close-ups end on portPose; the live ride replays these samples.
+// The opening (spec 2026-12-04 v3): the Blender film passes portPose at the seam moving at startSpeed, then
+// follows these ride samples for the overlap.
 const openingSeat = layout.seats.find((s) => s.id === OPENING_SEAT);
 if (!openingSeat) throw new Error(`no seat ${OPENING_SEAT}`);
 const opening = {
   seat: OPENING_SEAT,
   beats: BEATS,
   portPose: portPose(venue),
+  startSpeed: RIDE_START_SPEED,
+  overlap: OVERLAP,
   ride: sampleFlyPath(beamRide(venue, openingSeat), 30).map(round),
 };
 const out = join(dirname(fileURLToPath(import.meta.url)), "..", "art", "out", "layout", `${venue.id}.json`);

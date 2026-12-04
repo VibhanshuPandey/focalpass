@@ -5,7 +5,7 @@ import { layoutVenue, type Vec3 } from "@/venue/layout";
 import { screenCenter, seatPose, type CameraPose } from "@/venue/camera";
 import { sampleFlyPath } from "@/venue/flyPath";
 import { BEATS, OPENING_SEAT } from "@/opening/timeline";
-import { beamRide, portPose } from "@/venue/beamRide";
+import { RIDE_START_SPEED, beamRide, portPose } from "@/venue/beamRide";
 
 const venue = parseVenue(cinema);
 const layout = layoutVenue(venue);
@@ -66,6 +66,22 @@ describe("beam ride", () => {
   test("follows the beam for the first second", () => {
     for (const s of sampleFlyPath(ride, 30).filter((s) => s.t <= 1)) {
       expect(lineDist(s.position, port.position, screenCenter(venue))).toBeLessThan(0.5);
+    }
+  });
+
+  test("ride starts at the film's speed", () => {
+    const v = dist(ride.at(0).position, ride.at(0.05).position) / 0.05;
+    expect(RIDE_START_SPEED).toBe(1.0);
+    expect(Math.abs(v - RIDE_START_SPEED) / RIDE_START_SPEED).toBeLessThan(0.25);
+  });
+
+  test("never goes backwards along the curve", () => {
+    const toSeat = seatPose(seat, venue).position;
+    let prev = Infinity;
+    for (let i = 0; i <= 200; i++) {
+      const d = dist(ride.at((i / 200) * ride.duration).position, toSeat);
+      expect(d).toBeLessThanOrEqual(prev + 0.02);
+      prev = d;
     }
   });
 

@@ -14,14 +14,21 @@ const DROP = 2;
 
 /**
  * Where the live opening starts: the projector's point of view at the port, looking down the beam at
- * the screen centre. The Blender close-ups end on exactly this pose (art/opening reads it from the
- * layout export), so the hand-over at the bloom has no jump.
+ * the screen centre. The Blender film passes through exactly this pose at the seam (art/opening reads
+ * it from the layout export), so the crossfade into the live hall has no jump.
  */
 export function portPose(venue: Venue): CameraPose {
   return { position: [0, venue.hall.height - 2.1, venue.hall.backZ - PORT_INSET], target: screenCenter(venue), fov: PORT_FOV };
 }
 
-const smootherstep = (x: number) => x * x * x * (x * (x * 6 - 15) + 10);
+/** Metres per second the ride starts at: the rendered film arrives at the port moving this fast. */
+export const RIDE_START_SPEED = 1.0;
+
+/** Quintic ease with k(0)=0, k'(0)=a, k''(0)=0, k(1)=1, k'(1)=k''(1)=0. */
+const easeFrom = (u: number, a: number) => {
+  const u3 = u * u * u;
+  return u3 * (u * (u * 6 - 15) + 10) + a * (u - 6 * u3 + 8 * u3 * u - 3 * u3 * u * u);
+};
 const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
 
 function cubic(p0: Vec3, c1: Vec3, c2: Vec3, p1: Vec3, s: number): Vec3 {
@@ -47,10 +54,12 @@ export function beamRide(venue: Venue, seat: Seat): FlyPath {
   const c1: Vec3 = [p0[0] + (d[0] / n) * BEAM_RUN, p0[1] + (d[1] / n) * BEAM_RUN, p0[2] + (d[2] / n) * BEAM_RUN];
   const c2: Vec3 = [p1[0], p1[1] + DROP, p1[2]];
   const duration = BEATS.rideEnd - BEATS.seam;
+  // speed at the start = |dP/dk at k=0| * k'(0) / duration, and |dP/dk(0)| = 3 * BEAM_RUN
+  const a = Math.min(1.8, (RIDE_START_SPEED * duration) / (3 * BEAM_RUN));
   return {
     duration,
     at(t: number): CameraPose {
-      const k = smootherstep(clamp01(t / duration));
+      const k = easeFrom(clamp01(t / duration), a);
       if (k === 0) return { position: [...p0], target: [...from.target], fov: from.fov };
       if (k === 1) return { position: [...p1], target: [...to.target], fov: to.fov };
       return { position: cubic(p0, c1, c2, p1, k), target: [...sc], fov: from.fov + (to.fov - from.fov) * k };

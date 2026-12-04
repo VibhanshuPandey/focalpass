@@ -1,18 +1,20 @@
 import { describe, expect, test } from "vitest";
-import { BEATS, HOLD_MAX, VIDEO_SECONDS, filmCheck, holdState, phaseAt } from "@/opening/timeline";
+import { BEATS, HOLD_MAX, OVERLAP, VIDEO_SECONDS, barsAt, filmCheck, holdState, phaseAt } from "@/opening/timeline";
 
 describe("opening timeline", () => {
   test("beats match the spec", () => {
-    expect(BEATS).toEqual({ reelRun: 2.0, strike: 2.3, seam: 3.0, rideEnd: 8.0, titleOn: 8.0, end: 10.0 });
+    expect(BEATS).toEqual({ lightsOff: 2.0, strike: 2.5, portIn: 3.6, seam: 4.0, rideEnd: 8.0, titleOn: 8.0, end: 10.0 });
     expect(HOLD_MAX).toBe(1.5);
-    expect(VIDEO_SECONDS).toBe(BEATS.seam);
+    expect(OVERLAP).toBe(0.3);
+    expect(VIDEO_SECONDS).toBeCloseTo(4.3, 9);
   });
 
   test("phase by story time (hold excluded)", () => {
     expect(phaseAt(-1)).toBe("gate");
     expect(phaseAt(0)).toBe("film");
     expect(phaseAt(1)).toBe("film");
-    expect(phaseAt(3)).toBe("ride");
+    expect(phaseAt(3.9)).toBe("film");
+    expect(phaseAt(4)).toBe("ride");
     expect(phaseAt(5)).toBe("ride");
     expect(phaseAt(9)).toBe("title");
     expect(phaseAt(10)).toBe("done");
@@ -31,7 +33,22 @@ describe("opening timeline", () => {
     expect(filmCheck(1.0, 1.5, false, 0)).toBe("resync");
     expect(filmCheck(1.5, 1.0, true, 0.3)).toBe("ok");
     expect(filmCheck(1.5, 1.0, true, 0.7)).toBe("give-up");
-    // near the end the video is white anyway: never resync the last frames
-    expect(filmCheck(2.97, 2.5, false, 0)).toBe("ok");
+    // the last 0.1 s of the film is left alone (it is fading out under the live scene)
+    expect(filmCheck(VIDEO_SECONDS - 0.05, 3.5, false, 0)).toBe("ok");
+    expect(filmCheck(3.0, 2.5, false, 0)).toBe("resync");
+  });
+
+  test("letterbox bars: closed through the booth, open into the hall", () => {
+    expect(barsAt(-1)).toBe(1);
+    expect(barsAt(0)).toBe(1);
+    expect(barsAt(3.59)).toBe(1);
+    expect(barsAt(4.2)).toBe(0);
+    expect(barsAt(9)).toBe(0);
+    let prev = 1;
+    for (let t = 3.6; t <= 4.2; t += 0.01) {
+      const b = barsAt(t);
+      expect(b).toBeLessThanOrEqual(prev + 1e-12);
+      prev = b;
+    }
   });
 });

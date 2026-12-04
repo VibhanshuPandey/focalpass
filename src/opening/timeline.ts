@@ -3,10 +3,24 @@
  * "Story time" excludes the seam hold: while the live scene is still loading at the seam, the story
  * clock stops (the bloom holds and the hum loops) for at most HOLD_MAX seconds.
  */
-export const BEATS = { reelRun: 2.0, strike: 2.3, seam: 3.0, rideEnd: 8.0, titleOn: 8.0, end: 10.0 } as const;
+export const BEATS = { lightsOff: 2.0, strike: 2.5, portIn: 3.6, seam: 4.0, rideEnd: 8.0, titleOn: 8.0, end: 10.0 } as const;
+/** The film runs on past the seam along the live ride, fading out over the live scene (spec 2026-12-04 v3). */
+export const OVERLAP = 0.3;
 export const HOLD_MAX = 1.5;
-/** The rendered close-ups end at the bloom peak, which is the seam. */
-export const VIDEO_SECONDS = BEATS.seam;
+/** The rendered film: up to the seam (camera on the port pose), plus the overlap. */
+export const VIDEO_SECONDS = BEATS.seam + OVERLAP;
+/** Letterbox bars open from portIn until this long after the seam. */
+const BARS_OPEN_AFTER_SEAM = 0.2;
+
+/** Letterbox amount at a story time: 1 = closed (the booth, and the gate), 0 = full screen (the hall). */
+export function barsAt(story: number): number {
+  const a = BEATS.portIn;
+  const b = BEATS.seam + BARS_OPEN_AFTER_SEAM;
+  if (story <= a) return 1;
+  if (story >= b) return 0;
+  const x = (story - a) / (b - a);
+  return 1 - x * x * x * (x * (x * 6 - 15) + 10);
+}
 export const OPENING_SEAT = "stalls-F-9";
 
 export type OpeningPhase = "gate" | "film" | "hold" | "ride" | "title" | "done";
@@ -33,7 +47,7 @@ export const STALL_MAX = 0.6;
 /**
  * Keeps the rendered close-ups on the story clock (the sound runs on it): "resync" seeks the video to
  * the story time, "give-up" ends the opening (never sound over a frozen picture). The last 0.1 s is
- * white anyway and is left alone.
+ * fading out under the live scene and is left alone.
  */
 export function filmCheck(story: number, videoTime: number, buffering: boolean, bufferingFor: number): "ok" | "resync" | "give-up" {
   if (buffering) return bufferingFor > STALL_MAX ? "give-up" : "ok";
