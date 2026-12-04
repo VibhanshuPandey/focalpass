@@ -37,10 +37,11 @@ def test_every_layer_exists_in_both_formats():
 
 def test_durations():
     d = {l: _dur(os.path.join(PUB, l + ".m4a")) for l in A.LAYERS}
-    assert 1.9 <= d["reel"] <= 2.15, d
+    assert 2.4 <= d["reel"] <= 2.6, d
+    assert d["lightsoff"] <= 0.4, d
     assert d["strike"] <= 1.0, d
     assert 2.0 <= d["hum"] <= 4.0, d
-    assert 6.5 <= d["note"] <= 7.2, d
+    assert 5.5 <= d["note"] <= 6.2, d
     assert d["room"] >= 3.5, d
 
 
@@ -58,6 +59,13 @@ def test_loops_have_no_click_at_the_seam():
         jump = abs(s[0] - s[-1])
         typical = sorted(abs(s[i] - s[i - 1]) for i in range(1, len(s), 7))[int(len(s) / 7 * 0.99)]
         assert jump <= max(typical * 2, 200), (l, jump, typical)
+
+
+def test_lightsoff_is_a_click():
+    s = A.read(A.wav("lightsoff"))
+    head = max(abs(x) for x in s[: int(0.06 * A.SR)])
+    tail = max(abs(x) for x in s[int(0.2 * A.SR):]) if len(s) > int(0.2 * A.SR) else 0
+    assert head >= 3 * max(tail, 1), (head, tail)
 
 
 def test_reel_starts_with_click():

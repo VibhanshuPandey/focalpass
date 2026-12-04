@@ -1,6 +1,6 @@
 """Sound layers for the opening (spec 2026-12-03, plan Task 4). Host Python + ffmpeg, no Blender.
 
-python art/opening/build_audio.py  ->  public/opening/audio/{reel,strike,hum,note,room}.{m4a,ogg}
+python art/opening/build_audio.py  ->  public/opening/audio/{reel,lightsoff,strike,hum,note,room}.{m4a,ogg}
                                        art/out/opening/mix-preview.wav (the 10 s mix as the site schedules it)
 
 Sources are CC0 downloads in art/opening/raw/<layer>/ (git-ignored; URLs and licences in SOUNDS.md).
@@ -24,11 +24,11 @@ PUBLIC = os.path.join(REPO, "public", "opening", "audio")
 SR = 48000
 TARGET_LUFS = -22.0
 PEAK_MAX = -1.5          # dBFS per layer and for the mix (AAC adds a little overshoot)
-LAYERS = ["reel", "strike", "hum", "note", "room"]
+LAYERS = ["reel", "lightsoff", "strike", "hum", "note", "room"]
 # seconds after the press, and the relative level of each layer (dB) - mirrors src/opening/audio.ts SCHEDULE
-SCHEDULE = {"reel": 0.0, "strike": 2.3, "hum": 2.3, "note": 3.0, "room": 3.0}
-HUM_UNTIL = 5.0          # projector noise falls away into the room during the ride
-GAIN_DB = {"reel": -6.0, "strike": -3.0, "hum": -12.0, "note": -4.0, "room": -14.0}
+SCHEDULE = {"reel": 0.0, "lightsoff": 2.0, "strike": 2.5, "hum": 2.5, "note": 4.0, "room": 4.0}
+HUM_UNTIL = 6.0          # projector noise falls away into the room during the ride
+GAIN_DB = {"reel": -6.0, "lightsoff": -4.0, "strike": -3.0, "hum": -12.0, "note": -4.0, "room": -14.0}
 
 
 def ff(*args):
@@ -60,13 +60,13 @@ def write(path, samples):
         w.writeframes(samples.tobytes())
 
 
-def cut(layer, start, dur, extra=""):
+def cut(layer, start, dur, extra="", source=None):
     """Mono 48 kHz 16-bit slice of a source with short fades, plus an optional filter chain."""
     chain = f"atrim={start}:{start + dur},asetpts=N/SR/TB,aformat=sample_fmts=s16:channel_layouts=mono,aresample={SR}"
     if extra:
         chain += "," + extra
     out = wav(layer)
-    ff("-i", src(layer), "-af", chain, "-ar", str(SR), "-ac", "1", out)
+    ff("-i", src(source or layer), "-af", chain, "-ar", str(SR), "-ac", "1", out)
     return out
 
 
@@ -87,30 +87,32 @@ def loop_seamless(path, xfade=0.4):
 def build_layers():
     os.makedirs(WORK, exist_ok=True)
     # reel: the projector's own switch click (onset 0.02 s in the recording) = the press, then its motor
-    # spin-up, gone by 2.0 s: the silence beat. The reel is already mounted (spec 2026-12-04): no clack.
-    cut("reel", 0.01, 2.0, "afade=t=in:d=0.08,afade=t=out:st=1.6:d=0.4")
+    # spin-up, down to a faint tick through the 2.0-2.5 s silence beat (spec v3). 5 ms fade-in keeps the snap.
+    cut("reel", 0.01, 2.5, "afade=t=in:d=0.005,afade=t=out:st=1.9:d=0.6,alimiter=limit=0.45:attack=0.5:release=40:level=disabled")
+    # lightsoff: the same kind of switch click, for the booth work light going off at 2.0 s
+    cut("lightsoff", 0.01, 0.3, "afade=t=in:d=0.005,afade=t=out:st=0.15:d=0.15,alimiter=limit=0.45:attack=0.5:release=40:level=disabled", source="reel")
     # strike: the heavy switch click and its body
     cut("strike", 2.42, 0.9, "afade=t=out:st=0.5:d=0.4")
     # hum: a steady stretch, made loopable
     cut("hum", 4.0, 3.4, "highpass=f=40")
     loop_seamless(wav("hum"))
-    # note: the cello's held stretch looped to 5 s (rising), then a soft fifth and octave join for the
-    # closing chord, all fading by 7 s (= 10 s after the press)
+    # note: the cello's held stretch looped (rising), then a soft fifth and octave join for the closing
+    # chord, all fading by 6 s (= 10 s after the press; it starts at the 4.0 s seam)
     sustain = cut("note", 0.35, 1.9)
     loop_seamless(sustain, 0.5)
     held = read(sustain)
     seg = array.array("h")
-    while len(seg) < int(7.0 * SR):
+    while len(seg) < int(6.0 * SR):
         seg.extend(held)
-    seg = seg[: int(7.0 * SR)]
+    seg = seg[: int(6.0 * SR)]
     write(wav("note_base"), seg)
     ff("-i", wav("note_base"), "-af", f"asetrate={SR}*1.5,aresample={SR},atempo=0.6667,volume=-13dB", "-ar", str(SR), wav("note_fifth"))
     ff("-i", wav("note_base"), "-af", f"asetrate={SR}*2,aresample={SR},atempo=0.5,volume=-16dB", "-ar", str(SR), wav("note_octave"))
     ff("-i", wav("note_base"), "-i", wav("note_fifth"), "-i", wav("note_octave"), "-filter_complex",
-       "[1]atrim=0:2,asetpts=N/SR/TB,adelay=5000,afade=t=in:st=5:d=0.8[f];"
-       "[2]atrim=0:2,asetpts=N/SR/TB,adelay=5000,afade=t=in:st=5:d=1.0[o];"
+       "[1]atrim=0:2,asetpts=N/SR/TB,adelay=4000,afade=t=in:st=4:d=0.8[f];"
+       "[2]atrim=0:2,asetpts=N/SR/TB,adelay=4000,afade=t=in:st=4:d=1.0[o];"
        "[0][f][o]amix=inputs=3:normalize=0:duration=first,"
-       "volume='if(lt(t,4.5),0.12+0.88*t/4.5,1)':eval=frame,afade=t=out:st=5.6:d=1.4",
+       "volume='if(lt(t,3.6),0.12+0.88*t/3.6,1)':eval=frame,afade=t=out:st=4.6:d=1.4",
        "-ar", str(SR), "-ac", "1", wav("note"))
     # room: generated, very low brown noise with the top rolled off (an empty hall's air)
     ff("-f", "lavfi", "-i", f"anoisesrc=color=brown:amplitude=0.05:sample_rate={SR}:duration=4.4", "-af",

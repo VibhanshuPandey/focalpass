@@ -4,10 +4,10 @@
  * At the seam the live scene may still be loading: the hum keeps looping and holdUntil() moves the
  * ride's string note and room tone to when the ride really starts.
  */
-export const LAYERS = ["reel", "strike", "hum", "note", "room"] as const;
+export const LAYERS = ["reel", "lightsoff", "strike", "hum", "note", "room"] as const;
 export type Layer = (typeof LAYERS)[number];
 /** Seconds after the press (mirrors SCHEDULE in art/opening/build_audio.py). */
-export const SCHEDULE: Record<Layer, number> = { reel: 0, strike: 2.3, hum: 2.3, note: 3.0, room: 3.0 };
+export const SCHEDULE: Record<Layer, number> = { reel: 0, lightsoff: 2.0, strike: 2.5, hum: 2.5, note: 4.0, room: 4.0 };
 /** The hum falls away into the room over the first 2 s of the ride. */
 const HUM_FADE = { from: 0.5, to: 2.0 };
 const ROOM_FADE_IN = 1.5;
@@ -63,6 +63,7 @@ export function createOpeningAudio(ctx: AudioContext, buffers: Record<Layer, Aud
   return {
     start(at) {
       play("reel", at + SCHEDULE.reel);
+      play("lightsoff", at + SCHEDULE.lightsoff);
       play("strike", at + SCHEDULE.strike);
       hum = play("hum", at + SCHEDULE.hum, humGain, true);
       scheduleRide(at + SCHEDULE.note);

@@ -43,7 +43,7 @@ const starts = (calls: Call[], layer: string) => calls.filter((c) => c.method ==
 
 describe("opening audio", () => {
   test("schedule follows the beats", () => {
-    expect(SCHEDULE).toEqual({ reel: 0, strike: 2.3, hum: 2.3, note: 3.0, room: 3.0 });
+    expect(SCHEDULE).toEqual({ reel: 0, lightsoff: 2.0, strike: 2.5, hum: 2.5, note: 4.0, room: 4.0 });
     expect(LAYERS).not.toContain("clack");
   });
 
@@ -52,10 +52,11 @@ describe("opening audio", () => {
     const a = createOpeningAudio(ctx as unknown as AudioContext, buffers);
     a.start(10);
     expect(starts(calls, "reel")).toEqual([10]);
-    expect(starts(calls, "strike")).toEqual([12.3]);
-    expect(starts(calls, "hum")).toEqual([12.3]);
-    expect(starts(calls, "note")).toEqual([13]);
-    expect(starts(calls, "room")).toEqual([13]);
+    expect(starts(calls, "lightsoff")).toEqual([12]);
+    expect(starts(calls, "strike")).toEqual([12.5]);
+    expect(starts(calls, "hum")).toEqual([12.5]);
+    expect(starts(calls, "note")).toEqual([14]);
+    expect(starts(calls, "room")).toEqual([14]);
   });
 
   test("holdUntil moves the note and room to the new ride start; the hum keeps looping", () => {
@@ -64,8 +65,8 @@ describe("opening audio", () => {
     a.start(0);
     a.holdUntil(4.2);
     expect(calls.some((c) => c.method === "stop:note")).toBe(true);
-    expect(starts(calls, "note")).toEqual([3, 4.2]);
-    expect(starts(calls, "room")).toEqual([3, 4.2]);
+    expect(starts(calls, "note")).toEqual([4, 4.2]);
+    expect(starts(calls, "room")).toEqual([4, 4.2]);
     expect(calls.some((c) => c.method === "stop:hum")).toBe(false);
     expect(a.debug().humLoop).toBe(true);
   });
@@ -97,18 +98,18 @@ describe("opening audio", () => {
     const { ctx, calls } = fakeCtx();
     const a = createOpeningAudio(ctx as unknown as AudioContext, buffers);
     a.start(0);
-    ctx.currentTime = 3.0;
+    ctx.currentTime = 4.0;
     const before = calls.length;
-    a.hold(3.0);
+    a.hold(4.0);
     const after = calls.slice(before);
     expect(after.some((c) => c.method === "stop:note")).toBe(true);
     expect(after.some((c) => c.method === "stop:room")).toBe(true);
     // hum pinned at full: cancel then set 1 at the hold time, no later ramp
     const hum = after.filter((c) => c.method === "cancel" || c.method === "set" || c.method === "ramp");
-    expect(hum.some((c) => c.method === "set" && c.args[0] === 1 && c.args[1] === 3.0)).toBe(true);
+    expect(hum.some((c) => c.method === "set" && c.args[0] === 1 && c.args[1] === 4.0)).toBe(true);
     expect(after.some((c) => c.method === "ramp")).toBe(false);
     a.holdUntil(4.2);
-    expect(starts(calls, "note")).toEqual([3, 4.2]);
+    expect(starts(calls, "note")).toEqual([4, 4.2]);
     expect(calls.filter((c) => c.method === "stop:note").length).toBe(1);
   });
 });
