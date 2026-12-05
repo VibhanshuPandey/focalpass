@@ -42,6 +42,39 @@ test("the beam ride ends exactly on the seat view and hands over without a fly-i
   expect(g.fov).toBeCloseTo(70, 0);
 });
 
+test("a faint beam leaves the port for the first second of the ride: one extra draw call, then gone", async ({ page }) => {
+  await openCinema(page);
+  // held at the port (script waiting to start): the beam is there at its full faint level
+  await page.evaluate(() => (window.__focalpass as unknown as OpeningHooks).playOpening(60_000));
+  await page.waitForTimeout(400);
+  const held = await page.evaluate(() => window.__focalpass!.portBeam());
+  expect(held.meshes).toBe(1);
+  expect(held.opacity).toBeGreaterThan(0.05);
+  expect(held.opacity).toBeLessThanOrEqual(0.2);
+  // same camera, same frame state: the beam costs exactly one draw call, and the total stays inside the cap
+  const withBeam = await page.evaluate(() => window.__focalpass!.renderInfo().calls);
+  await page.evaluate(() => window.__focalpass!.setPortBeamVisible(false));
+  await page.waitForTimeout(300);
+  const without = await page.evaluate(() => window.__focalpass!.renderInfo().calls);
+  expect(withBeam - without).toBe(1);
+  expect(withBeam).toBeLessThanOrEqual(60);
+  await page.evaluate(() => window.__focalpass!.setPortBeamVisible(true));
+  await page.evaluate(() => (window.__focalpass as unknown as OpeningHooks).endOpening());
+  await page.waitForTimeout(300);
+  expect((await page.evaluate(() => window.__focalpass!.portBeam())).meshes).toBe(0);
+  // a running ride: fading in the first second, removed from the scene soon after
+  await page.evaluate(() => (window.__focalpass as unknown as OpeningHooks).playOpening(0));
+  await page.waitForTimeout(250);
+  const early = await page.evaluate(() => window.__focalpass!.portBeam());
+  expect(early.meshes).toBe(1);
+  expect(early.opacity).toBeGreaterThan(0);
+  expect(early.opacity).toBeLessThan(held.opacity);
+  await page.waitForTimeout(1300);
+  expect(await page.evaluate(() => window.__focalpass!.portBeam())).toEqual({ meshes: 0, opacity: 0 });
+  // later calls stay inside the cap with no beam
+  expect(await page.evaluate(() => window.__focalpass!.renderInfo().calls)).toBeLessThanOrEqual(60);
+});
+
 test("ending the ride early cuts straight to the seat", async ({ page }) => {
   await openCinema(page);
   await page.evaluate(() => (window.__focalpass as unknown as OpeningHooks).playOpening(0));

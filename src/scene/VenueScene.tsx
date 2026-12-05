@@ -24,6 +24,7 @@ import { HallLights, type LightingApi } from "./HallLights";
 import type { ScreenApi } from "./Screen";
 import { Audience, type AudienceApi } from "./audience/Audience";
 import { AccessMarkers, type MarkersApi } from "./AccessMarkers";
+import { PortBeam } from "./PortBeam";
 
 type Props = {
   venue: Venue;
@@ -195,6 +196,7 @@ function Scene({ venue, layout, store, occupancy, onReady }: SceneProps) {
           </KitVenue>
         </Suspense>
       </KitBoundary>
+      <PortBeam venue={venue} script={script} />
       <CameraRig pose={pose} lookAround={mode === "seat"} script={script} cut={cut} />
       <TestHooks venue={venue} layout={layout} store={store} occupancy={occupancy} kitRef={kitRef} seatApi={seatApi} hallApi={hallApi} lightApi={lightApi} screenApi={screenApi} audienceApi={audienceApi} markersApi={markersApi} />
     </>
@@ -320,6 +322,23 @@ function TestHooks({ venue, layout, store, kitRef, seatApi, hallApi, lightApi, s
         return { x: rect.left + ((p.x + 1) / 2) * rect.width, y: rect.top + ((1 - p.y) / 2) * rect.height };
       },
       renderInfo: () => ({ calls: gl.info.render.calls, triangles: gl.info.render.triangles }),
+      /** the opening's faint hall beam: meshes in the scene (0 or 1) and the opacity it is drawn with */
+      portBeam: () => {
+        let meshes = 0;
+        let opacity = 0;
+        scene.traverse((o) => {
+          if (o.userData.portBeam) {
+            meshes++;
+            opacity = ((o as unknown as { material: { uniforms: { uOpacity: { value: number } } } }).material.uniforms.uOpacity.value);
+          }
+        });
+        return { meshes, opacity };
+      },
+      /** test only: hide or show the hall beam so a test can count the draw calls it adds */
+      setPortBeamVisible: (v: boolean) =>
+        scene.traverse((o) => {
+          if (o.userData.portBeam) o.visible = v;
+        }),
       hallInstances: () => hallApi.current?.instances() ?? null,
       instancesTotal: () => seatApi.current?.instancesTotal() ?? null,
       heroInstances: () => seatApi.current?.heroInstances() ?? null,

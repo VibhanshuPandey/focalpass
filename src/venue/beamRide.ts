@@ -24,6 +24,64 @@ export function portPose(venue: Venue): CameraPose {
 /** Metres per second the ride starts at: the rendered film arrives at the port moving this fast. */
 export const RIDE_START_SPEED = 1.0;
 
+/**
+ * A faint beam in the live hall for the first second of the ride (v3 fixes): the render's beam carries on past
+ * the port, so the live hall must too, fading to nothing as the camera leaves the port. One mesh, one draw call,
+ * only mounted while it is visible (scene draw calls sit near the 60 cap).
+ */
+export const PORT_BEAM_SECONDS = 1.0;
+/** Opacity of the additive shaft at the port; 0.1 reads as dust in a lit shaft, not a cone. */
+export const PORT_BEAM_PEAK = 0.1;
+/** Half of the render's 14 degree spot. */
+export const PORT_BEAM_HALF_ANGLE = (7 * Math.PI) / 180;
+/** The beam stops this far short of the screen centre: the curved screen's edges bow toward the audience and would hide a cap that reached it. */
+const BEAM_SHORT_OF_SCREEN = 0.6;
+/** The projector's lens sits this far behind the hall face of the back wall (art/opening/booth.py: 0.3 wall + 1.2). */
+const LENS_BEHIND_HALL_FACE = 1.5;
+
+/** Opacity of the hall beam this many seconds into the ride (negative: held at the port before the ride starts). */
+export function portBeamAlpha(elapsed: number): number {
+  if (!(elapsed > 0)) return PORT_BEAM_PEAK;
+  if (elapsed >= PORT_BEAM_SECONDS) return 0;
+  const x = 1 - elapsed / PORT_BEAM_SECONDS;
+  return PORT_BEAM_PEAK * x * x * (3 - 2 * x);
+}
+
+export type PortBeamShape = {
+  /** the lens */
+  apex: Vec3;
+  /** where the beam leaves the port (the hall face of the wall) */
+  mouth: Vec3;
+  /** where the beam stops, just short of the screen centre */
+  end: Vec3;
+  mouthRadius: number;
+  endRadius: number;
+};
+
+/** The cone of the projector's beam between the port and the screen, on the same line as the ride starts on. */
+export function portBeamShape(venue: Venue): PortBeamShape {
+  const from = portPose(venue);
+  const screen = screenCenter(venue);
+  const p = from.position;
+  const d: Vec3 = [screen[0] - p[0], screen[1] - p[1], screen[2] - p[2]];
+  const dl = Math.hypot(d[0], d[1], d[2]);
+  const end: Vec3 = [screen[0] - (d[0] / dl) * BEAM_SHORT_OF_SCREEN, screen[1] - (d[1] / dl) * BEAM_SHORT_OF_SCREEN, screen[2] - (d[2] / dl) * BEAM_SHORT_OF_SCREEN];
+  const at = (z: number): Vec3 => {
+    const k = (z - p[2]) / d[2];
+    return [p[0] + d[0] * k, p[1] + d[1] * k, p[2] + d[2] * k];
+  };
+  const apex = at(venue.hall.backZ + LENS_BEHIND_HALL_FACE);
+  const mouth = at(venue.hall.backZ);
+  const len = (a: Vec3, b: Vec3) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+  return {
+    apex,
+    mouth,
+    end,
+    mouthRadius: len(apex, mouth) * Math.tan(PORT_BEAM_HALF_ANGLE),
+    endRadius: len(apex, end) * Math.tan(PORT_BEAM_HALF_ANGLE),
+  };
+}
+
 /** Quintic ease with k(0)=0, k'(0)=a, k''(0)=0, k(1)=1, k'(1)=k''(1)=0. */
 const easeFrom = (u: number, a: number) => {
   const u3 = u * u * u;

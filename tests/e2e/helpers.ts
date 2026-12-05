@@ -25,6 +25,8 @@ export type Hooks = {
   cameraRest(): boolean;
   hallInstances(): Record<string, number> | null;
   renderInfo(): { calls: number; triangles: number };
+  portBeam(): { meshes: number; opacity: number };
+  setPortBeamVisible(v: boolean): void;
   setLighting(state: "preshow" | "trailers" | "film"): void;
   lighting(): { state: string; settled: boolean };
   worldScreen(p: Vec): { x: number; y: number };

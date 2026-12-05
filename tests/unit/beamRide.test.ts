@@ -5,7 +5,7 @@ import { layoutVenue, type Vec3 } from "@/venue/layout";
 import { screenCenter, seatPose, type CameraPose } from "@/venue/camera";
 import { sampleFlyPath } from "@/venue/flyPath";
 import { BEATS, OPENING_SEAT } from "@/opening/timeline";
-import { RIDE_START_SPEED, beamRide, portPose } from "@/venue/beamRide";
+import { PORT_BEAM_HALF_ANGLE, PORT_BEAM_PEAK, PORT_BEAM_SECONDS, RIDE_START_SPEED, beamRide, portBeamAlpha, portBeamShape, portPose } from "@/venue/beamRide";
 
 const venue = parseVenue(cinema);
 const layout = layoutVenue(venue);
@@ -30,6 +30,45 @@ function lineDist(p: Vec3, a: Vec3, b: Vec3): number {
   const c = [v[1] * d[2] - v[2] * d[1], v[2] * d[0] - v[0] * d[2], v[0] * d[1] - v[1] * d[0]];
   return Math.hypot(c[0], c[1], c[2]) / n;
 }
+
+describe("faint beam in the live hall (v3 fixes 3)", () => {
+  const shape = portBeamShape(venue);
+  const port = portPose(venue);
+  const screen = screenCenter(venue);
+
+  test("fades from the full faint level at the port to nothing after about a second", () => {
+    expect(PORT_BEAM_SECONDS).toBeGreaterThanOrEqual(0.9);
+    expect(PORT_BEAM_SECONDS).toBeLessThanOrEqual(1.2);
+    expect(portBeamAlpha(-5)).toBe(PORT_BEAM_PEAK); // held at the port before the ride starts
+    expect(portBeamAlpha(Number.NEGATIVE_INFINITY)).toBe(PORT_BEAM_PEAK);
+    expect(portBeamAlpha(0)).toBe(PORT_BEAM_PEAK);
+    expect(portBeamAlpha(PORT_BEAM_SECONDS)).toBe(0);
+    expect(portBeamAlpha(PORT_BEAM_SECONDS + 3)).toBe(0);
+    let prev = Infinity;
+    for (let t = 0; t <= PORT_BEAM_SECONDS; t += 0.02) {
+      const a = portBeamAlpha(t);
+      expect(a).toBeLessThanOrEqual(prev + 1e-12);
+      prev = a;
+    }
+    expect(PORT_BEAM_PEAK).toBeGreaterThan(0);
+    expect(PORT_BEAM_PEAK).toBeLessThanOrEqual(0.2); // faint
+  });
+
+  test("is the projector's beam: apex behind the port on the beam line, widening toward the screen", () => {
+    expect(PORT_BEAM_HALF_ANGLE).toBeCloseTo((7 * Math.PI) / 180, 6); // the render's 14 degree spot
+    expect(lineDist(shape.apex, port.position, screen)).toBeLessThan(1e-6);
+    expect(lineDist(shape.mouth, port.position, screen)).toBeLessThan(1e-6);
+    expect(lineDist(shape.end, port.position, screen)).toBeLessThan(1e-6);
+    // the apex (the lens) is 1.5 m behind the hall face of the back wall: z beyond backZ
+    expect(shape.apex[2]).toBeGreaterThan(venue.hall.backZ + 1.2);
+    // the mouth is at the hall face of the wall (it starts where the port is), the end at the screen
+    expect(shape.mouth[2]).toBeCloseTo(venue.hall.backZ, 6);
+    // ...and stops 0.6 m short of the screen centre (the curved screen's edges would hide a cap that reached it)
+    expect(dist(shape.end, screen)).toBeCloseTo(0.6, 6);
+    expect(shape.mouthRadius).toBeCloseTo(dist(shape.apex, shape.mouth) * Math.tan(PORT_BEAM_HALF_ANGLE), 6);
+    expect(shape.endRadius).toBeGreaterThan(shape.mouthRadius * 5);
+  });
+});
 
 describe("beam ride", () => {
   const port = portPose(venue);
