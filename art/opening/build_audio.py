@@ -53,7 +53,7 @@ VIOLINS = {
     "448198": dict(source=448198, start=2.3, dur=5.75, tempo=1.0, shift=-5, tonic_hz=73.42, gain=-6.0,
                    note="wilLOCK baroque line falling D5-C#5-B4 to A4 held (D major)"),
 }
-DEFAULT_VIOLIN = "377258a"   # provisional until the owner picks (plan Task 3)
+DEFAULT_VIOLIN = "377258b"   # picked by the owner (audition, 2026-12-06)
 
 
 LEVEL_DB = -22.0         # mean level every cut-in source is brought to before the relative gains below
@@ -201,8 +201,8 @@ def build_music(vid):
 def build_layers(vid=None):
     os.makedirs(WORK, exist_ok=True)
     # reel: the projector's own switch click (onset 0.02 s in the recording) = the press, then its motor
-    # spin-up, ducked hard to nothing by 2.05 s (the silence beat is 2.0-2.5, plan 2026-12-06). 5 ms fade-in keeps the snap.
-    cut("reel", 0.01, 2.5, "afade=t=in:d=0.005,afade=t=out:st=1.6:d=0.4:curve=qsin,alimiter=limit=0.45:attack=0.5:release=40:level=disabled")
+    # spin-up, ducked hard by 2.0 s to a faint bed 44 dB down that carries through the silence beat (2.0-2.5; near-silence, not a dropout). 5 ms fade-in keeps the snap.
+    cut("reel", 0.01, 2.5, "afade=t=in:d=0.005,volume='if(lt(t,2.0),pow(10,-2.3*max(t-1.6,0)/0.4),0.0063)':eval=frame,alimiter=limit=0.45:attack=0.5:release=40:level=disabled")
     # lightsoff: the same kind of switch click, for the booth work light going off at 2.0 s (a tick, then nothing)
     cut("lightsoff", 0.01, 0.3, "afade=t=in:d=0.005,afade=t=out:st=0.015:d=0.03,alimiter=limit=0.45:attack=0.5:release=40:level=disabled", source="reel")
     # strike: the heavy switch click and its body, with the low boom under it (one file, boom tail fading by 2.9 s)

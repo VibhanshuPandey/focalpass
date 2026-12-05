@@ -97,6 +97,7 @@ def test_music_builds_to_the_title():
 def test_silence_beat():
     quiet, before = _rms_db(PREVIEW, 2.05, 2.45), _rms_db(PREVIEW, 0.3, 1.8)
     assert before - quiet >= 20.0, (before, quiet)
+    assert quiet > -80.0, quiet      # a faint bed, not digital silence (that reads as an audio dropout)
 
 
 def test_whoosh_peaks_half_a_second_in():
