@@ -9,6 +9,7 @@ sys.path.insert(0, os.path.join(HERE, "..", "opening"))
 sys.path.insert(0, HERE)
 import harness  # noqa: E402
 import build_audio as A  # noqa: E402
+import fetch_sounds as FS  # noqa: E402
 
 REPO = A.REPO
 PUB = A.PUBLIC
@@ -73,6 +74,20 @@ def test_reel_starts_with_click():
     head = max(abs(x) for x in s[: int(0.15 * A.SR)])
     body = sorted(abs(x) for x in s[int(0.5 * A.SR): int(1.5 * A.SR)])[-int(0.01 * A.SR)]
     assert head >= body * 1.5, (head, body)    # a transient louder than the running motor
+
+
+def test_new_sources_are_cc0_and_credited():
+    sounds = open(os.path.join(A.HERE, "SOUNDS.md"), encoding="utf-8").read()
+    credits = open(os.path.join(A.HERE, "CREDITS.md"), encoding="utf-8").read()
+    assert set(FS.SOURCES) == {"violin", "swell", "boom", "whoosh"}, FS.SOURCES
+    for key, ids in FS.SOURCES.items():
+        assert ids, key
+        for sid in ids:
+            assert str(sid) in credits, ("CREDITS.md", key, sid)
+            row = [ln for ln in sounds.splitlines() if f"/{sid}/" in ln]
+            assert row, ("SOUNDS.md", key, sid)
+            assert "CC0" in row[0], ("SOUNDS.md row not CC0", key, sid)
+            assert os.path.exists(os.path.join(A.RAW, key, f"{sid}.ogg")), ("not fetched", key, sid)
 
 
 def test_every_source_is_credited():
