@@ -256,6 +256,17 @@ test("bars never hide the controls", async ({ page }) => {
   expect(await onTop("Mute")).toBe(true);
 });
 
+test("landscape bars frame the film at 2.39:1, portrait at 1:1", async ({ page }, info) => {
+  await fresh(page);
+  const m = await page.evaluate(() => {
+    const t = document.querySelector('[data-testid="bars-top"]') as HTMLElement;
+    return { bar: t.getBoundingClientRect().height, w: window.innerWidth, h: window.innerHeight };
+  });
+  const landscape = m.w > m.h;
+  const want = Math.max(0, (m.h - m.w / (landscape ? 2.39 : 1)) / 2);
+  expect(Math.abs(m.bar - want), info.project.name).toBeLessThan(1);
+});
+
 test("bars open into the hall", async ({ page }, info) => {
   test.skip(info.project.name === "phone-360", "timing covered on desktop and 390");
   await fresh(page);
@@ -267,6 +278,9 @@ test("bars open into the hall", async ({ page }, info) => {
   await start(page).click();
   await page.waitForFunction(() => (window.__focalpassOpening?.t() ?? 0) >= 3.0, undefined, { polling: 16, timeout: 8_000 });
   expect(await barH()).toBeGreaterThan(0);
+  // v3 fixes: closed until the camera reaches the port (3.3 s), open again 0.2 s before the seam
+  await page.waitForFunction(() => (window.__focalpassOpening?.t() ?? 0) >= 3.9, undefined, { polling: 16, timeout: 8_000 });
+  expect(await barH()).toBeLessThan(0.5);
   await page.waitForFunction(() => (window.__focalpassOpening?.t() ?? 0) >= 4.5, undefined, { polling: 16, timeout: 8_000 });
   expect(await barH()).toBeLessThan(0.5);
 });

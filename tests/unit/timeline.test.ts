@@ -1,12 +1,19 @@
 import { describe, expect, test } from "vitest";
-import { BEATS, HOLD_MAX, OVERLAP, VIDEO_SECONDS, barsAt, filmCheck, holdState, phaseAt } from "@/opening/timeline";
+import { BARS_OPEN, BEATS, HOLD_MAX, OVERLAP, VIDEO_SECONDS, barsAt, filmCheck, holdState, phaseAt } from "@/opening/timeline";
 
 describe("opening timeline", () => {
   test("beats match the spec", () => {
-    expect(BEATS).toEqual({ lightsOff: 2.0, strike: 2.5, portIn: 3.6, seam: 4.0, rideEnd: 8.0, titleOn: 8.0, end: 10.0 });
+    expect(BEATS).toEqual({ lightsOff: 2.0, strike: 2.5, portIn: 3.3, seam: 4.0, rideEnd: 8.0, titleOn: 8.0, end: 10.0 });
     expect(HOLD_MAX).toBe(1.5);
     expect(OVERLAP).toBe(0.3);
     expect(VIDEO_SECONDS).toBeCloseTo(4.3, 9);
+  });
+
+  test("the bars open while the camera passes through the port (v3 fixes: 3.3-3.8 s, the pass is ~3.33-3.64 s)", () => {
+    expect(BARS_OPEN).toEqual({ from: 3.3, to: 3.8 });
+    // halfway through the pass the bars are about half open, and they are fully open before the seam
+    expect(barsAt(3.55)).toBeCloseTo(0.5, 2);
+    expect(barsAt(BEATS.seam)).toBe(0);
   });
 
   test("phase by story time (hold excluded)", () => {
@@ -41,11 +48,11 @@ describe("opening timeline", () => {
   test("letterbox bars: closed through the booth, open into the hall", () => {
     expect(barsAt(-1)).toBe(1);
     expect(barsAt(0)).toBe(1);
-    expect(barsAt(3.59)).toBe(1);
-    expect(barsAt(4.2)).toBe(0);
+    expect(barsAt(3.29)).toBe(1);
+    expect(barsAt(3.8)).toBe(0);
     expect(barsAt(9)).toBe(0);
     let prev = 1;
-    for (let t = 3.6; t <= 4.2; t += 0.01) {
+    for (let t = 3.3; t <= 3.8; t += 0.01) {
       const b = barsAt(t);
       expect(b).toBeLessThanOrEqual(prev + 1e-12);
       prev = b;

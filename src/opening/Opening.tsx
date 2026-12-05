@@ -20,10 +20,10 @@ const READY_TIMEOUT_MS = 2500;
 /** Scene rendering pauses under the film and restarts this long before the seam (phones decode video and draw 3D on one GPU). */
 const WAKE_BEFORE_SEAM = 0.8;
 /**
- * The film's frame while it plays through the booth (spec v3): 2:1 on landscape screens (2.39:1 clipped the
- * reel on 16:10 laptops), 1:1 on portrait.
+ * The film's frame while it plays through the booth (spec v3): 2.39:1 on landscape screens (shot 1 is framed so
+ * the whole reel fits the band on 16:9 and 16:10, art/opening LETTERBOX), 1:1 on portrait.
  */
-const WINDOW_ASPECT = { "16x9": 2.0, portrait: 1 } as const;
+const WINDOW_ASPECT = { "16x9": 2.39, portrait: 1 } as const;
 
 type Phase = OpeningPhase | "boot";
 type Aspect = "16x9" | "portrait";

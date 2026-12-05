@@ -3,19 +3,23 @@
  * "Story time" excludes the seam hold: while the live scene is still loading at the seam, the story
  * clock stops (the bloom holds and the hum loops) for at most HOLD_MAX seconds.
  */
-export const BEATS = { lightsOff: 2.0, strike: 2.5, portIn: 3.6, seam: 4.0, rideEnd: 8.0, titleOn: 8.0, end: 10.0 } as const;
+export const BEATS = { lightsOff: 2.0, strike: 2.5, portIn: 3.3, seam: 4.0, rideEnd: 8.0, titleOn: 8.0, end: 10.0 } as const;
 /** The film runs on past the seam along the live ride, fading out over the live scene (spec 2026-12-04 v3). */
 export const OVERLAP = 0.3;
 export const HOLD_MAX = 1.5;
 /** The rendered film: up to the seam (camera on the port pose), plus the overlap. */
 export const VIDEO_SECONDS = BEATS.seam + OVERLAP;
-/** Letterbox bars open from portIn until this long after the seam. */
-const BARS_OPEN_AFTER_SEAM = 0.2;
+/**
+ * Letterbox bars open from portIn (the camera enters the port, ~3.33 s) until fully open 0.2 s before the seam
+ * (the camera leaves the port at ~3.64 s): the bars open as the camera passes through the wall (v3 fixes 2026-12-05).
+ */
+const BARS_OPEN_BEFORE_SEAM = 0.2;
+export const BARS_OPEN = { from: BEATS.portIn, to: BEATS.seam - BARS_OPEN_BEFORE_SEAM } as const;
 
 /** Letterbox amount at a story time: 1 = closed (the booth, and the gate), 0 = full screen (the hall). */
 export function barsAt(story: number): number {
-  const a = BEATS.portIn;
-  const b = BEATS.seam + BARS_OPEN_AFTER_SEAM;
+  const a = BARS_OPEN.from;
+  const b = BARS_OPEN.to;
   if (story <= a) return 1;
   if (story >= b) return 0;
   const x = (story - a) / (b - a);
