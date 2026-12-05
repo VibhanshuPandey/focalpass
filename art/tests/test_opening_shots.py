@@ -55,6 +55,20 @@ def test_timeline():
     assert all(len(c) == 1 for c in R["cams"].values())          # one unbroken shot per aspect
 
 
+def test_camera_euler_is_continuous():
+    """Motion blur interpolates the camera's Euler angles between frames: a +180 to -180 flip about Z (plain
+    to_euler() behind the port) smears the frame by 360 degrees (the arcs at the seam in the first v3 fixes render)."""
+    for a in R["cams"]:
+        cam = _cam_of(a)
+        prev = None
+        for f in range(1, B.FRAMES + 1):
+            SC.frame_set(f)
+            e = cam.rotation_euler.copy()
+            if prev is not None:
+                assert max(abs(e[i] - prev[i]) for i in range(3)) < math.radians(30), (a, f, [math.degrees(x) for x in prev], [math.degrees(x) for x in e])
+            prev = e
+
+
 def test_seam_frame_is_the_port_pose():
     for a in R["cams"]:
         cam = _cam_of(a)

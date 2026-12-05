@@ -56,6 +56,7 @@ test("a faint beam leaves the port for the first second of the ride: one extra d
   await page.evaluate(() => window.__focalpass!.setPortBeamVisible(false));
   await page.waitForTimeout(300);
   const without = await page.evaluate(() => window.__focalpass!.renderInfo().calls);
+  console.log(`draw calls at the ride start (held at the port): ${withBeam} with the hall beam, ${without} without`);
   expect(withBeam - without).toBe(1);
   expect(withBeam).toBeLessThanOrEqual(60);
   await page.evaluate(() => window.__focalpass!.setPortBeamVisible(true));

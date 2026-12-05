@@ -42,7 +42,8 @@ BEAM_SPOT_DEG = 10.0   # the lamp's beam, full angle: narrow enough to clear the
                       # src/venue/beamRide.ts PORT_BEAM_HALF_ANGLE is half of this
 HAZE_LENS, HAZE_PORT = 0.045, 0.007   # booth haze density at the lens / at the port
 BLOOM = {"threshold": 1.0, "strength": 0.5, "size": 0.55}   # compositor glow round blown highlights
-HALL_BEAM_DENSITY = 0.0025            # the hall's faint shaft starts at this (about a third of the booth's at the port: faint, like the live hall's)
+HALL_BEAM_DENSITY = 0.0008            # the hall's faint shaft starts at this (an eighth of the booth's at the port): tuned so the film's seam brightness
+                                      # matches the live hall's with its faint beam (opening-seam luma test); 0.0025 was a milky veil
 LETTERBOX = 2.39     # landscape window shape while the film is in the booth (v3 fixes 4b; portrait is 1:1)
 PORT_VFOV = 40.0
 ASPECTS = {"16x9": (1920, 1080), "portrait": (1080, 2160)}
@@ -645,12 +646,21 @@ def _shot(P, lay, aspect):
             acc += raw[j] * w
         k = min(1.0, (i - (SMOOTH_FROM - 1)) / 6, (SMOOTH_TO - 1 - i) / 14)   # blend in and out
         sm[i] = raw[i].lerp(acc / wsum, _ease(max(0.0, k)))
+    last = [None]
+
+    def euler_for(direction):
+        """Camera euler for a look direction, continuous with the previous frame's (a plain to_euler() flips
+        +180 / -180 about Z behind the port, and motion blur then interpolates 360 degrees between two frames)."""
+        e = direction.to_track_quat("-Z", "Y").to_euler("XYZ", last[0]) if last[0] is not None else direction.to_track_quat("-Z", "Y").to_euler()
+        last[0] = e
+        return e
+
     for f in range(1, SEAM_F + 1):
         s = dist[f - 1]
         pos = sm[f - 1]
         cam.location = pos
         d = look_dir(s, pos, f)
-        cam.rotation_euler = d.to_track_quat("-Z", "Y").to_euler()
+        cam.rotation_euler = euler_for(d)
         cam.keyframe_insert("location", frame=f)
         cam.keyframe_insert("rotation_euler", frame=f)
         # sharp on what the shot is about: the reel, the lens, then the shaft; the hall (12 m) as the camera goes through the port
@@ -660,7 +670,7 @@ def _shot(P, lay, aspect):
         cam.data.dof.focus_distance = max(0.1, focus)
         cam.data.dof.keyframe_insert("focus_distance", frame=f)
     cam.location = port
-    cam.rotation_euler = aim.to_track_quat("-Z", "Y").to_euler()
+    cam.rotation_euler = euler_for(aim)
     cam.keyframe_insert("location", frame=SEAM_F)
     cam.keyframe_insert("rotation_euler", frame=SEAM_F)
     # the overlap: the live ride's own samples (same lens: the ride widens it, too little to see in 0.25 s)
@@ -676,7 +686,7 @@ def _shot(P, lay, aspect):
     for f in range(SEAM_F + 1, FRAMES + 1):
         pos, tgt = ride_at((f - SEAM_F) / FPS)
         cam.location = pos
-        cam.rotation_euler = (tgt - pos).to_track_quat("-Z", "Y").to_euler()
+        cam.rotation_euler = euler_for(tgt - pos)
         cam.keyframe_insert("location", frame=f)
         cam.keyframe_insert("rotation_euler", frame=f)
     cam.data.dof.use_dof = True

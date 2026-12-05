@@ -22,8 +22,10 @@ test("opening shots", async ({ page }, info) => {
   await at(1.0, "1-reel");
   await at(2.2, "2-dark");
   await at(3.0, "3-beam");
+  await at(3.5, "3b-port-pass");
   await at(3.8, "4-port");
   await at(4.1, "5-cross");
+  await at(4.3, "5b-seam-plus-0.3-hall-beam");
   await at(6.0, "6-ride");
   await at(9.0, "7-title");
   await page.waitForFunction(() => window.__focalpassOpening?.phase() === "done");
