@@ -53,7 +53,7 @@ test("first visit: one action and Skip, then the film runs to the seat view in a
   expect(await page.evaluate(() => window.__focalpass!.lighting().state)).toBe("preshow");
   await expect.poll(() => page.evaluate(() => (window.__focalpass as unknown as { picture(): { picture: string } }).picture().picture)).toBe("film");
   await expect(page.getByTestId("opening")).toHaveCount(0);
-  // the room tone and note fade out instead of being cut
+  // the room tone and music fade out instead of being cut
   await expect.poll(() => page.evaluate(() => window.__focalpassOpening!.audio().level ?? 0), { timeout: 1500, intervals: [50] }).toBeLessThan(0.02);
 });
 

@@ -1,13 +1,27 @@
 /**
  * The opening's sound (spec 2026-12-03): a few short layers scheduled on one Web Audio clock from the
  * visitor's press. The reel layer opens with the projector's own switch click (the press). Files and levels come from art/opening/build_audio.py (CC0 sources in SOUNDS.md).
- * At the seam the live scene may still be loading: the hum keeps looping and holdUntil() moves the
- * ride's string note and room tone to when the ride really starts.
+ * Sound v2 (spec 2026-12-06): silence before the strike, boom with the strike, a whoosh at the port, the hum
+ * low-passed (muffled) from the port to the seam, then one pre-mixed music layer (violin + swell + chord).
+ * At the seam the live scene may still be loading: the hum keeps looping (muffled) and holdUntil() moves the
+ * ride's music and room tone to when the ride really starts.
  */
-export const LAYERS = ["reel", "lightsoff", "strike", "hum", "note", "room"] as const;
+import { BEATS } from "./timeline";
+
+export const LAYERS = ["reel", "lightsoff", "strike", "hum", "whoosh", "music", "room"] as const;
 export type Layer = (typeof LAYERS)[number];
-/** Seconds after the press (mirrors SCHEDULE in art/opening/build_audio.py). */
-export const SCHEDULE: Record<Layer, number> = { reel: 0, lightsoff: 2.0, strike: 2.5, hum: 2.5, note: 4.0, room: 4.0 };
+/** Seconds after the press, from the picture's beats (mirrors SCHEDULE in art/opening/build_audio.py). */
+export const SCHEDULE: Record<Layer, number> = {
+  reel: 0,
+  lightsoff: BEATS.lightsOff,
+  strike: BEATS.strike,
+  hum: BEATS.strike,
+  whoosh: BEATS.portIn,
+  music: BEATS.seam,
+  room: BEATS.seam,
+};
+/** The hum is low-passed from the port to the seam as the booth falls behind (art/opening/build_audio.py HUM_MUFFLE). */
+export const MUFFLE = { from: 8000, to: 600 } as const;
 /** The hum falls away into the room over the first 2 s of the ride. */
 const HUM_FADE = { from: 0.5, to: 2.0 };
 const ROOM_FADE_IN = 1.5;
@@ -33,10 +47,13 @@ export function createOpeningAudio(ctx: AudioContext, buffers: Record<Layer, Aud
   master.connect(ctx.destination);
   const humGain = ctx.createGain();
   humGain.connect(master);
+  const humFilter = ctx.createBiquadFilter();
+  humFilter.type = "lowpass";
+  humFilter.connect(humGain);
   const roomGain = ctx.createGain();
   roomGain.connect(master);
   const live: Src[] = [];
-  let ride: { note: Src; room: Src } | null = null;
+  let ride: { music: Src; room: Src } | null = null;
   let hum: Src | null = null;
   let muted = false;
 
@@ -51,7 +68,7 @@ export function createOpeningAudio(ctx: AudioContext, buffers: Record<Layer, Aud
   };
 
   const scheduleRide = (at: number) => {
-    ride = { note: play("note", at), room: play("room", at, roomGain, true) };
+    ride = { music: play("music", at), room: play("room", at, roomGain, true) };
     roomGain.gain.cancelScheduledValues(0);
     roomGain.gain.setValueAtTime(0, at);
     roomGain.gain.linearRampToValueAtTime(1, at + ROOM_FADE_IN);
@@ -65,12 +82,17 @@ export function createOpeningAudio(ctx: AudioContext, buffers: Record<Layer, Aud
       play("reel", at + SCHEDULE.reel);
       play("lightsoff", at + SCHEDULE.lightsoff);
       play("strike", at + SCHEDULE.strike);
-      hum = play("hum", at + SCHEDULE.hum, humGain, true);
-      scheduleRide(at + SCHEDULE.note);
+      hum = play("hum", at + SCHEDULE.hum, humFilter, true);
+      // bright in the booth, muffled by the seam; never reset (a held seam keeps it muffled)
+      humFilter.frequency.cancelScheduledValues(0);
+      humFilter.frequency.setValueAtTime(MUFFLE.from, at + SCHEDULE.whoosh);
+      humFilter.frequency.exponentialRampToValueAtTime(MUFFLE.to, at + SCHEDULE.music);
+      play("whoosh", at + SCHEDULE.whoosh);
+      scheduleRide(at + SCHEDULE.music);
     },
     hold(at) {
       if (ride) {
-        ride.note.stop(0);
+        ride.music.stop(0);
         ride.room.stop(0);
         ride = null;
       }
@@ -79,7 +101,7 @@ export function createOpeningAudio(ctx: AudioContext, buffers: Record<Layer, Aud
     },
     holdUntil(rideStart) {
       if (ride) {
-        ride.note.stop(0);
+        ride.music.stop(0);
         ride.room.stop(0);
       }
       scheduleRide(rideStart);

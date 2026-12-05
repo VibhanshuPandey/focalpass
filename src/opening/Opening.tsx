@@ -115,7 +115,7 @@ export function OpeningHome() {
       if (c.audio) {
         const a = c.audio;
         const ctx = c.ctx;
-        // the note and room tone fade out at the natural end too: a cut would click
+        // the music and room tone fade out at the natural end too: a cut would click
         a.fadeOut(natural ? 900 : 300);
         setTimeout(
           () => {

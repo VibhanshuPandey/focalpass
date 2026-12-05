@@ -1,6 +1,8 @@
 # FocalPass: where we are
 
-Updated 2026-12-05. **Resume here.**
+Updated 2026-12-06. **Resume here.**
+
+**2026-12-06 opening sound v2 DONE (owner picked violin 377258b): silence beat at 2.0-2.5 s (faint bed, not digital silence), boom with the strike, whoosh at the port, hum low-passed 8000 to 600 Hz port to seam, one `music` layer (violin + swell + chord + low hit) from the seam. Rebuild: `pnpm art:audio` (`-- --audition` rebuilds the 4 audition mixes in art/out/opening/audition; `--violin <id>` picks another phrase; sources via `python art/opening/fetch_sounds.py`, needs FREESOUND_API_KEY). Open: nobody has listened on a real phone; boom 150550 and the Casio-synth pad under the violin were chosen by measurement only; the pad is a synth under a real violin. Ledger: .superpowers/sdd/2026-12-06-opening-sound/progress.md.**
 
 **2026-12-05 owner watched v3 + fixes: "looks fine for now". Parked (later, if needed): port pass at ~3.5 s is a blurred whip past the side wall (should look down the beam), hall beam too faint to see, flaky desktop seam e2e under load, real-phone check, push needs a remote. Next: sound redesign.**
 
