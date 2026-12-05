@@ -31,7 +31,7 @@ export const RIDE_START_SPEED = 1.0;
  */
 export const PORT_BEAM_SECONDS = 1.0;
 /** Opacity of the additive shaft at the port; ~0.1 reads as dust in a lit shaft, not a cone (tuned against the film's seam brightness). */
-export const PORT_BEAM_PEAK = 0.12;
+export const PORT_BEAM_PEAK = 0.06;
 /** Half of the render's 10 degree spot (art/opening/build_opening.py BEAM_SPOT_DEG; the layout export carries it). */
 export const PORT_BEAM_HALF_ANGLE = (5 * Math.PI) / 180;
 /** The beam stops this far short of the screen centre: the curved screen's edges bow toward the audience and would hide a cap that reached it. */

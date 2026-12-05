@@ -267,6 +267,17 @@ def test_leaks_glow_softly_and_the_film_has_bloom():
     assert SC.render.use_compositing
 
 
+def test_hall_exposure_eases_down_through_the_port():
+    """v3 fixes: the render's hall is a little brighter than the live hall (the seam luma test), so the exposure
+    eases down by HALL_EV through the wall; the booth shots (before the camera reaches the port) are untouched."""
+    vs = SC.view_settings
+    SC.frame_set(B.PORT_IN_F)
+    assert abs(vs.exposure) < 1e-6
+    SC.frame_set(B.SEAM_F)
+    assert abs(vs.exposure - B.HALL_EV) < 1e-6 and -0.6 <= vs.exposure <= -0.2, vs.exposure
+    SC.frame_set(1)
+
+
 def test_lamp_strikes_at_61():
     beam = bpy.data.lights["OP_Beam"]
     SC.frame_set(B.STRIKE_F - 1)

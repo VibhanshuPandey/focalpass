@@ -42,8 +42,9 @@ BEAM_SPOT_DEG = 10.0   # the lamp's beam, full angle: narrow enough to clear the
                       # src/venue/beamRide.ts PORT_BEAM_HALF_ANGLE is half of this
 HAZE_LENS, HAZE_PORT = 0.045, 0.007   # booth haze density at the lens / at the port
 BLOOM = {"threshold": 1.0, "strength": 0.5, "size": 0.55}   # compositor glow round blown highlights
-HALL_BEAM_DENSITY = 0.0008            # the hall's faint shaft starts at this (an eighth of the booth's at the port): tuned so the film's seam brightness
-                                      # matches the live hall's with its faint beam (opening-seam luma test); 0.0025 was a milky veil
+HALL_EV = -0.35                       # exposure of the hall seen from the port, relative to the booth shots (see _hall_exposure)
+HALL_BEAM_DENSITY = 0.0004            # the hall's faint shaft starts at this (a seventeenth of the booth's at the port): tuned so the film's seam brightness
+                                      # stays near the live hall's (opening-seam luma test); 0.0025 was a milky veil, 0.0008 still too bright
 LETTERBOX = 2.39     # landscape window shape while the film is in the booth (v3 fixes 4b; portrait is 1:1)
 PORT_VFOV = 40.0
 ASPECTS = {"16x9": (1920, 1080), "portrait": (1080, 2160)}
@@ -343,6 +344,19 @@ def _lights(P, hall_beam):
     for f, e in ((STRIKE_F - 1, 0.0), (STRIKE_F + 1, 0.0), (STRIKE_F + 2, 80.0), (STRIKE_F + 3, 30.0), (STRIKE_F + 5, 60.0)):
         s.default_value = e
         s.keyframe_insert("default_value", frame=f)
+
+
+def _hall_exposure():
+    """The hall seen from the port is a touch brighter in the render than in the live hall (its walls are lifted by the
+    render's bounce and the faint beam), which showed as a step at the crossfade: ease the exposure down by
+    HALL_EV as the camera passes through the wall (v3 fixes; the booth shots keep their exposure)."""
+    vs = bpy.context.scene.view_settings
+    vs.exposure = 0.0
+    vs.keyframe_insert("exposure", frame=PORT_IN_F + 2)
+    vs.exposure = HALL_EV
+    vs.keyframe_insert("exposure", frame=PORT_IN_F + 12)
+    vs.exposure = 0.0
+    bpy.context.scene.frame_set(1)
 
 
 def _bloom():
@@ -721,6 +735,7 @@ def build_scene():
     hall_beam = _hall_beam(P, lay)
     _lights(P, hall_beam)
     _bloom()
+    _hall_exposure()
     cams = {a: (_shot(P, lay, a),) for a in ASPECTS}
     sc.render.use_motion_blur = True
     sc.render.motion_blur_shutter = 0.5
