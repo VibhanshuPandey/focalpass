@@ -17,6 +17,7 @@ import camera_check  # noqa: E402
 from booth import to_blender  # noqa: E402
 
 R = B.build_scene()
+VOLUMES = ("OP_Haze", "OP_HallBeam")        # the dust volumes: not geometry the camera can bump into or be blocked by
 SC = bpy.context.scene
 POSE = R["layout"]["opening"]["portPose"]
 END = Vector(to_blender(POSE["position"]))
@@ -98,7 +99,7 @@ def test_no_wall_stare():
             o, d = _pos(cam, f), _look_dir(cam, f)
             deps = bpy.context.evaluated_depsgraph_get()
             hit, loc, _n, _i, obj, _m = SC.ray_cast(deps, o, d, distance=1.5)
-            wall = hit and not obj.name.startswith(("SM_Proj", "SM_Reel", "OP_Haze"))
+            wall = hit and not obj.name.startswith(("SM_Proj", "SM_Reel") + VOLUMES)
             run = run + 1 if wall else 0
             assert run < 6, (a, f, obj.name, round((loc - o).length, 2))
 
@@ -140,7 +141,7 @@ def _visible(cam, p, region, min_z=0.05):
         hit, loc, _n, _i, obj, _m = SC.ray_cast(deps, start, d.normalized(), distance=dist - 0.02)
         if not hit:
             return True
-        if not obj.name.startswith(("OP_Haze", "SM_Proj_Lens")):          # haze is a volume, the lens barrel is what we look at
+        if not obj.name.startswith(VOLUMES + ("SM_Proj_Lens",)):          # haze is a volume, the lens barrel is what we look at
             return False
         left = dist - (loc - start).length - 0.001
         start, dist = loc + d.normalized() * 0.001, left
@@ -178,6 +179,80 @@ def test_beam_stays_in_frame_from_the_strike_to_the_port():
             assert seen >= 6, ("the lens is in shot for only", seen, "of the first 13 frames after the strike")
 
 
+def test_beam_clears_the_port_and_is_soft():
+    """v3 fixes 2: the spot's cone passes through the port without touching its edges (a 14 deg cone lit the
+    port's top edge: the hotspot), and its edge is a soft falloff, not a cone."""
+    sd = bpy.data.lights["OP_Beam"]
+    assert abs(math.degrees(sd.spot_size) - B.BEAM_SPOT_DEG) < 1e-6
+    assert sd.spot_blend >= 0.8, sd.spot_blend
+    root = R["parts"]["root"]
+    o = R["parts"]["lens"].matrix_world.translation
+    ax = (root.matrix_world.to_3x3() @ Vector((0, -1, 0))).normalized()
+    half = sd.spot_size / 2
+    import booth
+    c = R["parts"]["port_centre"]
+    for plane_y in (R["parts"]["port_plane_y"], c.y):                     # the booth face and the hall face of the wall
+        t = (plane_y - o.y) / ax.y
+        centre = o + ax * t
+        r = t * math.tan(half)
+        assert abs(centre.x - c.x) + r < booth.PORT_W / 2 - 0.05, (plane_y, centre.x, r)
+        assert abs(centre.z - c.z) + r < booth.PORT_H / 2 - 0.005, (plane_y, centre.z - c.z, r)
+
+
+def test_haze_is_dusty_and_brightest_at_the_lens():
+    haze = bpy.data.materials["M_BoothHaze"]
+    assert any(n.type == "TEX_NOISE" for n in haze.node_tree.nodes), "no dust texture in the shaft"
+    mr = [n for n in haze.node_tree.nodes if n.type == "MAP_RANGE" and n.inputs["To Max"].default_value > 0.02]
+    assert mr and mr[0].inputs["To Max"].default_value > 2.5 * mr[0].inputs["To Min"].default_value, "haze not denser at the lens than at the port"
+    hall = bpy.data.materials["M_HallBeam"]
+    assert any(n.type == "TEX_NOISE" for n in hall.node_tree.nodes)
+    # the dust drifts: the noise's W is driven by the frame
+    noise = next(n for n in haze.node_tree.nodes if n.type == "TEX_NOISE")
+    assert any(d.data_path.endswith('inputs[2].default_value') or "default_value" in d.data_path for d in haze.node_tree.animation_data.drivers), "dust does not drift"
+
+
+def test_beam_carries_on_past_the_port_into_the_hall_only_as_a_volume():
+    """v3 fixes 3: the render's beam continues past the port as a faint shaft; the projector spot lights the booth
+    and that volume, never the hall (seats, screen), and the shaft is a cone from the port to short of the screen."""
+    ob = bpy.data.objects["OP_HallBeam"]
+    sd = bpy.data.objects["OP_Beam"]
+    recv = sd.light_linking.receiver_collection
+    names = {o.name for o in recv.all_objects}
+    assert "OP_HallBeam" in names and "OP_Haze" in names, names
+    assert "VG_Screen" not in names and not any(n.startswith(("VG_", "SM_Seat")) for n in names), [n for n in names if n.startswith("VG_")][:5]
+    vols = [n for n in ob.data.materials[0].node_tree.nodes if n.type == "PRINCIPLED_VOLUME"]
+    assert vols, "the hall beam must be a volume"
+    assert not ob.data.materials[0].node_tree.nodes["Material Output"].inputs["Surface"].is_linked   # no surface: it casts and blocks nothing
+    zlo, zhi = min(v[2] for v in ob.bound_box), max(v[2] for v in ob.bound_box)        # the cone's axis is its local Z
+    mouth, end = ob.matrix_world @ Vector((0, 0, zlo)), ob.matrix_world @ Vector((0, 0, zhi))
+    c = R["parts"]["port_centre"]
+    assert abs(mouth.y - c.y) < 0.02, (mouth.y, c.y)                     # starts at the hall face of the wall
+    screen = Vector(to_blender(OP["portPose"]["target"]))
+    assert abs((end - screen).length - 0.6) < 0.02, (end, screen)        # ends 0.6 m short of the screen centre
+    ys = [(ob.matrix_world @ Vector(v)).y for v in ob.bound_box]
+    zs = [(ob.matrix_world @ Vector(v)).x for v in ob.bound_box]
+    assert max(zs) - min(zs) < 9, (min(zs), max(zs))                    # a 10 degree cone from 2 m: a few metres wide at the screen
+    # the haze box stays in the booth (it ends at the wall's hall face) and the hall beam is fainter than the booth's at the port
+    hz = bpy.data.objects["OP_Haze"]
+    assert min((hz.matrix_world @ Vector(v)).y for v in hz.bound_box) >= c.y
+
+
+def test_leaks_glow_softly_and_the_film_has_bloom():
+    """v3 fixes 2: the lamphouse leaks are no longer blown-out white outlines: lower emission, soft spill
+    light onto the enamel, and a compositor bloom round anything that is still bright."""
+    import projector
+    assert max(projector.LEAK_LEVELS) <= 8.0, projector.LEAK_LEVELS
+    for name in ("OP_LeakSpillDoor", "OP_LeakSpillTop"):
+        lt = bpy.data.lights[name]
+        SC.frame_set(B.STRIKE_F - 1)
+        assert lt.energy == 0
+        SC.frame_set(B.STRIKE_F + 2)
+        assert lt.energy > 0 and lt.size >= 0.4, (name, lt.energy, lt.size)
+    ng = SC.compositing_node_group
+    assert ng is not None and any(n.bl_idname == "CompositorNodeGlare" for n in ng.nodes), "no bloom"
+    assert SC.render.use_compositing
+
+
 def test_lamp_strikes_at_61():
     beam = bpy.data.lights["OP_Beam"]
     SC.frame_set(B.STRIKE_F - 1)
@@ -199,9 +274,9 @@ def test_cameras_move_like_rigs():
     beam and out through the port is a cable / long-arm move, <= 2 m/s^2 (it was drone class, ~4 m/s^2)."""
     for a in R["cams"]:
         cam = _cam_of(a)
-        r1 = camera_check.run(cam.name, "crane", 1, 40, clearance=0.08, ignore=("OP_Haze",))
+        r1 = camera_check.run(cam.name, "crane", 1, 40, clearance=0.08, ignore=VOLUMES)
         assert r1["ok"], (a, r1)
-        r2 = camera_check.run(cam.name, "swing", 40, B.SEAM_F, clearance=0.05, ignore=("OP_Haze",))
+        r2 = camera_check.run(cam.name, "swing", 40, B.SEAM_F, clearance=0.05, ignore=VOLUMES)
         assert r2["ok"], (a, r2)
 
 
@@ -244,7 +319,7 @@ def test_hall_is_the_real_venue():
     lens = R["parts"]["lens"].matrix_world.translation
     d = END - lens
     hit, _l, _n, _i, obj, _m = SC.ray_cast(deps, lens + d.normalized() * 0.1, d.normalized(), distance=d.length - 0.1)   # past the lens hood
-    assert not hit or obj.name == "OP_Haze", obj.name if hit else None
+    assert not hit or obj.name in VOLUMES, obj.name if hit else None
 
 
 def test_portrait_is_recomposed():

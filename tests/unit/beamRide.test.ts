@@ -55,7 +55,7 @@ describe("faint beam in the live hall (v3 fixes 3)", () => {
   });
 
   test("is the projector's beam: apex behind the port on the beam line, widening toward the screen", () => {
-    expect(PORT_BEAM_HALF_ANGLE).toBeCloseTo((7 * Math.PI) / 180, 6); // the render's 14 degree spot
+    expect(PORT_BEAM_HALF_ANGLE).toBeCloseTo((5 * Math.PI) / 180, 6); // the render's 10 degree spot
     expect(lineDist(shape.apex, port.position, screen)).toBeLessThan(1e-6);
     expect(lineDist(shape.mouth, port.position, screen)).toBeLessThan(1e-6);
     expect(lineDist(shape.end, port.position, screen)).toBeLessThan(1e-6);

@@ -32,8 +32,8 @@ export const RIDE_START_SPEED = 1.0;
 export const PORT_BEAM_SECONDS = 1.0;
 /** Opacity of the additive shaft at the port; 0.1 reads as dust in a lit shaft, not a cone. */
 export const PORT_BEAM_PEAK = 0.1;
-/** Half of the render's 14 degree spot. */
-export const PORT_BEAM_HALF_ANGLE = (7 * Math.PI) / 180;
+/** Half of the render's 10 degree spot (art/opening/build_opening.py BEAM_SPOT_DEG; the layout export carries it). */
+export const PORT_BEAM_HALF_ANGLE = (5 * Math.PI) / 180;
 /** The beam stops this far short of the screen centre: the curved screen's edges bow toward the audience and would hide a cap that reached it. */
 const BEAM_SHORT_OF_SCREEN = 0.6;
 /** The projector's lens sits this far behind the hall face of the back wall (art/opening/booth.py: 0.3 wall + 1.2). */

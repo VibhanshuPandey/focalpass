@@ -19,6 +19,7 @@ SPIN_FROM = 2          # frame 1 is the poster (still); the press starts the spi
 SPIN_REV_S = 0.8       # steady feed speed; real 35 mm on a full reel is ~0.45 rev/s, pushed so the motion reads
 SPIN_UP_TO = 20        # eased up to speed by this frame
 TAKEUP_PACK = 0.09
+LEAK_LEVELS = (6.0, 1.0, 5.0, 2.0, 4.0)   # emission at the strike frame and the flicker after it (was 45, 6, 38, 14, 30: blown-out white lines)
 LEAK_STRIKE_F = 61     # the lamp strikes on this frame (build_opening.STRIKE_F): light leaks out of the lamphouse first
 
 
@@ -344,8 +345,8 @@ def _leaks(coll, root):
     b.inputs["Base Color"].default_value = (0, 0, 0, 1)
     b.inputs["Emission Color"].default_value = (1.0, 0.86, 0.62, 1)
     s = b.inputs["Emission Strength"]
-    for f, e in ((1, 0.0), (LEAK_STRIKE_F - 1, 0.0), (LEAK_STRIKE_F, 45.0), (LEAK_STRIKE_F + 1, 6.0),
-                 (LEAK_STRIKE_F + 2, 38.0), (LEAK_STRIKE_F + 3, 14.0), (LEAK_STRIKE_F + 5, 30.0)):
+    for f, e in ((1, 0.0), (LEAK_STRIKE_F - 1, 0.0), (LEAK_STRIKE_F, LEAK_LEVELS[0]), (LEAK_STRIKE_F + 1, LEAK_LEVELS[1]),
+                 (LEAK_STRIKE_F + 2, LEAK_LEVELS[2]), (LEAK_STRIKE_F + 3, LEAK_LEVELS[3]), (LEAK_STRIKE_F + 5, LEAK_LEVELS[4])):
         s.default_value = e
         s.keyframe_insert("default_value", frame=f)
     from bpy_extras.anim_utils import action_get_channelbag_for_slot

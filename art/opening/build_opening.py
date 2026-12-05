@@ -20,6 +20,7 @@ import os
 import subprocess
 import sys
 
+import bmesh
 import bpy
 from mathutils import Vector
 
@@ -37,6 +38,11 @@ SEAM_F = 97          # t = 4.0 s
 LIGHTS_OFF_F = 49    # t = 2.0 s
 STRIKE_F = 61        # t = 2.5 s
 PORT_IN_F = 80       # t = 3.3 s: the camera enters the port and the letterbox bars start to open (v3 fixes)
+BEAM_SPOT_DEG = 10.0   # the lamp's beam, full angle: narrow enough to clear the port's top edge (a 14 deg one lit it: the hotspot);
+                      # src/venue/beamRide.ts PORT_BEAM_HALF_ANGLE is half of this
+HAZE_LENS, HAZE_PORT = 0.045, 0.007   # booth haze density at the lens / at the port
+BLOOM = {"threshold": 1.0, "strength": 0.5, "size": 0.55}   # compositor glow round blown highlights
+HALL_BEAM_DENSITY = 0.0025            # the hall's faint shaft starts at this (about a third of the booth's at the port: faint, like the live hall's)
 LETTERBOX = 2.39     # landscape window shape while the film is in the booth (v3 fixes 4b; portrait is 1:1)
 PORT_VFOV = 40.0
 ASPECTS = {"16x9": (1920, 1080), "portrait": (1080, 2160)}
@@ -66,6 +72,7 @@ def beats_ok(lay):
     bars = lay["opening"]["bars"]
     assert abs(bars["from"] - b["portIn"]) < 1e-9 and 0 < b["seam"] - bars["to"] < 0.5, bars
     assert projector.LEAK_STRIKE_F == STRIKE_F
+    assert abs(lay["opening"]["beamHalfAngleDeg"] * 2 - BEAM_SPOT_DEG) < 1e-9, (lay["opening"]["beamHalfAngleDeg"], BEAM_SPOT_DEG)   # the live hall's shaft matches the render's
 
 
 def _key(obj, path, frame, value, index=-1, interp="BEZIER"):
@@ -127,9 +134,57 @@ def _world():
     # light it into a white wash as the camera leaves the port
 
 
+def _dust(nt, vec, scale, lo, hi, drift=0.02):
+    """Dust in the shaft: a 4D noise (drifting with the frame) mapped to a density factor lo..hi, so the haze is
+    patchy and shimmers instead of a flat fog."""
+    noise = nt.nodes.new("ShaderNodeTexNoise")
+    noise.noise_dimensions = "4D"
+    noise.inputs["Scale"].default_value = scale
+    noise.inputs["Detail"].default_value = 3.0
+    noise.inputs["Roughness"].default_value = 0.65
+    drv = noise.inputs["W"].driver_add("default_value").driver
+    drv.type = "SCRIPTED"
+    drv.expression = f"frame*{drift}"
+    nt.links.new(vec, noise.inputs["Vector"])
+    mr = nt.nodes.new("ShaderNodeMapRange")
+    mr.inputs["From Min"].default_value, mr.inputs["From Max"].default_value = 0.3, 0.7
+    mr.inputs["To Min"].default_value, mr.inputs["To Max"].default_value = lo, hi
+    mr.clamp = True
+    nt.links.new(noise.outputs["Fac"], mr.inputs["Value"])
+    return mr.outputs["Result"]
+
+
+def _math(nt, op, a=None, b=None):
+    n = nt.nodes.new("ShaderNodeMath")
+    n.operation = op
+    for i, v in enumerate((a, b)):
+        if v is None:
+            continue
+        if isinstance(v, (int, float)):
+            n.inputs[i].default_value = v
+        else:
+            nt.links.new(v, n.inputs[i])
+    return n.outputs["Value"]
+
+
+def _vmath(nt, op, a, b=None):
+    n = nt.nodes.new("ShaderNodeVectorMath")
+    n.operation = op
+    for i, v in enumerate((a, b)):
+        if v is None:
+            continue
+        if isinstance(v, (tuple, list, Vector)):
+            n.inputs[i].default_value = tuple(v)
+        else:
+            nt.links.new(v, n.inputs[i])
+    return n
+
+
 def _booth_haze(P):
-    """Projection-booth haze (dust in the lamp's light): a volume box from the projector through the port
-    and a few metres into the hall, so the beam reads as a shaft without greying the whole hall."""
+    """Projection-booth haze (dust in the lamp's light): a volume box from the projector through the port, so
+    the beam reads as a shaft. Densest at the lens (the beam is brightest there), thinning toward the port but
+    not to nothing: the hall beam (_hall_beam) takes over at the same density, so the shaft carries on through
+    the wall. Patchy: dust drifts through it."""
     import booth
     m = bpy.data.materials.new("M_BoothHaze")
     nt = m.node_tree
@@ -138,23 +193,90 @@ def _booth_haze(P):
             nt.nodes.remove(n)
     vol = nt.nodes.new("ShaderNodeVolumePrincipled")
     c = P["port_centre"]
-    # dense at the projector, thinning to nothing just before the port: the shaft reads at the lens and the
-    # camera comes through the port clean, into the live hall's clear air
     geo = nt.nodes.new("ShaderNodeNewGeometry")
     xyz = nt.nodes.new("ShaderNodeSeparateXYZ")
     rng = nt.nodes.new("ShaderNodeMapRange")
-    rng.inputs["From Min"].default_value = c.y + 0.35
-    rng.inputs["From Max"].default_value = c.y + 1.3
-    rng.inputs["To Min"].default_value = 0.0
-    rng.inputs["To Max"].default_value = 0.03
+    rng.inputs["From Min"].default_value = c.y
+    rng.inputs["From Max"].default_value = c.y + 1.6
+    rng.inputs["To Min"].default_value = HAZE_PORT
+    rng.inputs["To Max"].default_value = HAZE_LENS
     rng.clamp = True
     nt.links.new(geo.outputs["Position"], xyz.inputs["Vector"])
     nt.links.new(xyz.outputs["Y"], rng.inputs["Value"])
-    nt.links.new(rng.outputs["Result"], vol.inputs["Density"])
+    dust = _dust(nt, geo.outputs["Position"], 7.0, 0.35, 1.7)
+    nt.links.new(_math(nt, "MULTIPLY", rng.outputs["Result"], dust), vol.inputs["Density"])
+    vol.inputs["Anisotropy"].default_value = 0.35            # dust forward-scatters the lamp's light
     out = next(n for n in nt.nodes if n.type == "OUTPUT_MATERIAL")
     nt.links.new(vol.outputs["Volume"], out.inputs["Volume"])
-    # booth only, ending at the port's hall face: the camera leaves the haze as it leaves the port
+    # booth only, ending at the port's hall face
     booth._slab(P["collection"], "OP_Haze", (c.x - 2.5, c.y + 0.02, c.z - 2.0), (c.x + 2.5, c.y + 3.0, c.z + 1.5), m)
+
+
+def _hall_beam(P, lay):
+    """The beam carries on past the port into the hall as a faint shaft (v3 fixes 3), the same 'dust in the
+    light' volume: a cone from the port to just short of the screen, density continuous with the booth's at the
+    port and falling off along the beam and toward the cone's edge (no hard cone). Lit by the projector's spot
+    (light linking, see _lights), never the hall's seats or screen. The live hall has a matching faint shaft
+    for the first second of the ride (src/scene/PortBeam.tsx)."""
+    op = lay["opening"]
+    cam = Vector(to_blender(op["portPose"]["position"]))
+    screen = Vector(to_blender(op["portPose"]["target"]))
+    aim = (screen - cam).normalized()
+    lens = P["lens"].matrix_world.translation.copy()
+    c = P["port_centre"]
+    t_m = (c.y - cam.y) / aim.y                       # the hall face of the back wall, on the beam line
+    mouth = cam + aim * t_m
+    end = screen - aim * 0.6
+    length = (end - mouth).length
+    a0 = (mouth - lens).length
+    half = math.radians(BEAM_SPOT_DEG / 2)
+    me = bpy.data.meshes.new("OP_HallBeam")
+    bm = bmesh.new()
+    bmesh.ops.create_cone(bm, cap_ends=True, segments=48, radius1=a0 * math.tan(half) * 1.05, radius2=(a0 + length) * math.tan(half) * 1.05, depth=length)
+    bm.to_mesh(me)
+    bm.free()
+    ob = bpy.data.objects.new("OP_HallBeam", me)
+    ob.location = (mouth + end) / 2
+    ob.rotation_euler = aim.to_track_quat("Z", "Y").to_euler()
+    m = bpy.data.materials.new("M_HallBeam")
+    nt = m.node_tree
+    for n in list(nt.nodes):
+        if n.type == "BSDF_PRINCIPLED":
+            nt.nodes.remove(n)
+    vol = nt.nodes.new("ShaderNodeVolumePrincipled")
+    geo = nt.nodes.new("ShaderNodeNewGeometry")
+    rel = _vmath(nt, "SUBTRACT", geo.outputs["Position"], tuple(lens))
+    dirn = tuple(aim)
+    a = _vmath(nt, "DOT_PRODUCT", rel.outputs["Vector"], dirn).outputs["Value"]
+    proj = _vmath(nt, "SCALE", dirn, None)
+    nt.links.new(a, proj.inputs["Scale"])
+    perp = _vmath(nt, "SUBTRACT", rel.outputs["Vector"], proj.outputs["Vector"])
+    r = _vmath(nt, "LENGTH", perp.outputs["Vector"]).outputs["Value"]
+    R = _math(nt, "MULTIPLY", a, math.tan(half))
+    u = _math(nt, "DIVIDE", r, _math(nt, "MAXIMUM", R, 1e-3))
+    edge = nt.nodes.new("ShaderNodeMapRange")                # soft falloff toward the cone's edge
+    edge.interpolation_type = "SMOOTHSTEP"
+    edge.inputs["From Min"].default_value, edge.inputs["From Max"].default_value = 0.15, 1.0
+    edge.inputs["To Min"].default_value, edge.inputs["To Max"].default_value = 1.0, 0.0
+    edge.clamp = True
+    nt.links.new(u, edge.inputs["Value"])
+    along = nt.nodes.new("ShaderNodeMapRange")               # brightest near the lens, gone by the screen
+    along.inputs["From Min"].default_value, along.inputs["From Max"].default_value = a0, a0 + length
+    along.inputs["To Min"].default_value, along.inputs["To Max"].default_value = 1.0, 0.0
+    along.clamp = True
+    nt.links.new(a, along.inputs["Value"])
+    dens = _math(nt, "MULTIPLY", _math(nt, "POWER", edge.outputs["Result"], 2.0), _math(nt, "POWER", along.outputs["Result"], 1.5))
+    dust = _dust(nt, geo.outputs["Position"], 7.0, 0.35, 1.7)
+    dens = _math(nt, "MULTIPLY", _math(nt, "MULTIPLY", dens, dust), HALL_BEAM_DENSITY)
+    nt.links.new(dens, vol.inputs["Density"])
+    vol.inputs["Anisotropy"].default_value = 0.35
+    outn = next(n for n in nt.nodes if n.type == "OUTPUT_MATERIAL")
+    nt.links.new(vol.outputs["Volume"], outn.inputs["Volume"])
+    me.materials.append(m)
+    ob.visible_shadow = False
+    coll = bpy.data.collections.new("COL_HallBeam")
+    coll.objects.link(ob)
+    return coll
 
 
 def _area(name, loc, at, energy, size, color):
@@ -167,7 +289,7 @@ def _area(name, loc, at, energy, size, color):
     return o
 
 
-def _lights(P):
+def _lights(P, hall_beam):
     root = P["root"]
     W = root.matrix_world
     reel = W @ Vector((0.0, 0.40, 0.66))
@@ -185,25 +307,65 @@ def _lights(P):
     _area("OP_Rim", W @ Vector((-0.6, -0.5, 1.1)), reel, 25.0, 0.3, (0.65, 0.75, 1.0))
     # the lamp: a spot on the lens axis, strike at STRIKE_F with a short flicker (after the leaks), plus the lens glow
     sd = bpy.data.lights.new("OP_Beam", "SPOT")
-    sd.spot_size, sd.spot_blend, sd.color = math.radians(14), 0.3, (1.0, 0.95, 0.86)   # fits the port, as a real beam does
+    sd.spot_size, sd.spot_blend, sd.color = math.radians(BEAM_SPOT_DEG), 0.95, (1.0, 0.95, 0.86)   # fits the port; almost all blend: a soft falloff, not a cone
     sd.shadow_soft_size = 0.02
     beam = bpy.data.objects.new("OP_Beam", sd)
     bpy.context.scene.collection.objects.link(beam)
     beam.parent = root
-    # the beam lights the booth and its haze, not the hall (light linking): the live hall at the seam has a
-    # dark screen and no lit haze to cross-fade into
-    beam.light_linking.receiver_collection = P["collection"]
+    # the beam lights the booth, its haze and the hall's own faint beam volume, never the hall's seats or screen
+    # (light linking): the live hall at the seam has a dark screen and only a faint shaft to cross-fade into
+    receivers = bpy.data.collections.new("COL_BeamReceivers")
+    receivers.children.link(P["collection"])
+    receivers.children.link(hall_beam)
+    bpy.context.scene.collection.children.link(receivers)
+    beam.light_linking.receiver_collection = receivers
     beam.location = (0, 0.02, 0)
     beam.rotation_euler = (math.radians(-90), 0, 0)       # spot looks down its -Z: Rx(-90) turns that to local -Y
     for f, e in ((STRIKE_F - 1, 0.0), (STRIKE_F, 22000.0), (STRIKE_F + 1, 6000.0), (STRIKE_F + 2, 26000.0),
                  (STRIKE_F + 4, 30000.0), (FRAMES, 30000.0)):
         _key(sd, "energy", f, e)
+    # the leaks spill onto the lamphouse's surroundings: soft warm light from the door seams and the vents, so the
+    # slivers read as light escaping a box (a glow on the enamel), not as neon outlines
+    import projector
+    spill_door = _area("OP_LeakSpillDoor", W @ Vector((0.34, 0.98, 0.04)), W @ Vector((0.0, 0.98, 0.0)), 1.0, 0.5, (1.0, 0.8, 0.55))
+    spill_top = _area("OP_LeakSpillTop", W @ Vector((0.05, 0.98, 0.50)), W @ Vector((0.0, 0.98, 0.30)), 1.0, 0.5, (1.0, 0.8, 0.55))
+    for lt, scale in ((spill_door, 9.0), (spill_top, 5.0)):
+        for f, e in ((STRIKE_F - 1, 0.0), (STRIKE_F, projector.LEAK_LEVELS[0]), (STRIKE_F + 1, projector.LEAK_LEVELS[1]),
+                     (STRIKE_F + 2, projector.LEAK_LEVELS[2]), (STRIKE_F + 3, projector.LEAK_LEVELS[3]), (STRIKE_F + 5, projector.LEAK_LEVELS[4])):
+            _key(lt.data, "energy", f, e * scale)
+        for fc in _fcurves(lt.data):
+            for k in fc.keyframe_points:
+                k.interpolation = "CONSTANT"
     glow = P["lamp"].active_material
     b = next(n for n in glow.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
     s = b.inputs["Emission Strength"]
     for f, e in ((STRIKE_F - 1, 0.0), (STRIKE_F + 1, 0.0), (STRIKE_F + 2, 80.0), (STRIKE_F + 3, 30.0), (STRIKE_F + 5, 60.0)):
         s.default_value = e
         s.keyframe_insert("default_value", frame=f)
+
+
+def _bloom():
+    """A little film glow round anything brighter than the picture can hold (the lens glow, the leaks, the beam's
+    core): the compositor's bloom. Skipped, with a message, if this Blender has no compositor node group API."""
+    sc = bpy.context.scene
+    try:
+        ng = bpy.data.node_groups.new("OP_Comp", "CompositorNodeTree")
+        ng.interface.new_socket(name="Image", in_out="OUTPUT", socket_type="NodeSocketColor")
+        rl = ng.nodes.new("CompositorNodeRLayers")
+        gl = ng.nodes.new("CompositorNodeGlare")
+        out = ng.nodes.new("NodeGroupOutput")
+        gl.inputs["Type"].default_value = "Bloom"
+        gl.inputs["Quality"].default_value = "High"
+        gl.inputs["Threshold"].default_value = BLOOM["threshold"]
+        gl.inputs["Strength"].default_value = BLOOM["strength"]
+        gl.inputs["Size"].default_value = BLOOM["size"]
+        gl.inputs["Smoothness"].default_value = 0.5
+        ng.links.new(rl.outputs["Image"], gl.inputs["Image"])
+        ng.links.new(gl.outputs["Image"], out.inputs["Image"])
+        sc.compositing_node_group = ng
+        sc.render.use_compositing = True
+    except (AttributeError, KeyError, TypeError, RuntimeError) as e:        # pragma: no cover
+        print("@@WARN bloom skipped:", e)
 
 
 def _cam(name, lens=None, vfov=None, aspect="16x9"):
@@ -546,7 +708,9 @@ def build_scene():
     P = build_booth(lay)
     _world()
     _booth_haze(P)
-    _lights(P)
+    hall_beam = _hall_beam(P, lay)
+    _lights(P, hall_beam)
+    _bloom()
     cams = {a: (_shot(P, lay, a),) for a in ASPECTS}
     sc.render.use_motion_blur = True
     sc.render.motion_blur_shutter = 0.5

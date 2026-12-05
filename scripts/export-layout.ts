@@ -12,7 +12,7 @@ import { layoutHall } from "../src/venue/hall";
 import { eyePoint } from "../src/venue/camera";
 import { FLY_ASPECTS, overviewFlyIn, sampleFlyPath, sectionFlyIn, type FlySample } from "../src/venue/flyPath";
 import { pictureRect } from "../src/venue/screen";
-import { RIDE_START_SPEED, beamRide, portPose } from "../src/venue/beamRide";
+import { PORT_BEAM_HALF_ANGLE, RIDE_START_SPEED, beamRide, portPose } from "../src/venue/beamRide";
 import { BARS_OPEN, BEATS, OPENING_SEAT, OVERLAP } from "../src/opening/timeline";
 
 const eyeAt = (seat: Seat, recline: number): Vec3 => eyePoint(seat, recline);
@@ -61,6 +61,7 @@ const opening = {
   startSpeed: RIDE_START_SPEED,
   overlap: OVERLAP,
   bars: BARS_OPEN,
+  beamHalfAngleDeg: (PORT_BEAM_HALF_ANGLE * 180) / Math.PI,
   ride: sampleFlyPath(beamRide(venue, openingSeat), 30).map(round),
 };
 const out = join(dirname(fileURLToPath(import.meta.url)), "..", "art", "out", "layout", `${venue.id}.json`);
