@@ -1,4 +1,5 @@
 """Opening sound layers (plan Task 4). Runs in Blender's Python via art/run_tests.py, but needs only ffmpeg."""
+import math
 import os
 import re
 import subprocess
@@ -40,10 +41,81 @@ def test_durations():
     d = {l: _dur(os.path.join(PUB, l + ".m4a")) for l in A.LAYERS}
     assert 2.4 <= d["reel"] <= 2.6, d
     assert d["lightsoff"] <= 0.4, d
-    assert d["strike"] <= 1.0, d
+    assert d["strike"] <= 3.0, d
+    assert d["whoosh"] <= 1.2, d
     assert 2.0 <= d["hum"] <= 4.0, d
-    assert 5.5 <= d["note"] <= 6.2, d
+    assert 5.9 <= d["music"] <= 6.1, d
     assert d["room"] >= 3.5, d
+    assert "note" not in A.LAYERS
+
+
+def test_layers_and_schedule_follow_the_plan():
+    assert A.LAYERS == ["reel", "lightsoff", "strike", "hum", "whoosh", "music", "room"], A.LAYERS
+    assert A.SCHEDULE == {"reel": 0.0, "lightsoff": 2.0, "strike": 2.5, "hum": 2.5, "whoosh": 3.3, "music": 4.0, "room": 4.0}, A.SCHEDULE
+    assert A.DEFAULT_VIOLIN in A.VIOLINS and len(A.VIOLINS) >= 3, list(A.VIOLINS)
+    for vid, v in A.VIOLINS.items():
+        assert {"source", "start", "dur", "shift", "gain"} <= set(v), (vid, v)
+
+
+def _beats():
+    """BEATS from src/opening/timeline.ts: the single source of the picture's beat times."""
+    text = open(os.path.join(REPO, "src", "opening", "timeline.ts"), encoding="utf-8").read()
+    body = re.search(r"export const BEATS = \{([^}]*)\}", text).group(1)
+    return {k: float(v) for k, v in re.findall(r"(\w+):\s*([\d.]+)", body)}
+
+
+def test_schedule_mirrors_the_beats():
+    b = _beats()
+    want = {"reel": 0.0, "lightsoff": b["lightsOff"], "strike": b["strike"], "hum": b["strike"],
+            "whoosh": b["portIn"], "music": b["seam"], "room": b["seam"]}
+    assert A.SCHEDULE == want, (A.SCHEDULE, want)
+    # The site side (src/opening/audio.ts) is compared once Task 4 has moved it to the new layers: until then it
+    # still schedules the old cello 'note', so this half is deliberately gated, not skipped silently.
+    ts = open(os.path.join(REPO, "src", "opening", "audio.ts"), encoding="utf-8").read()
+    if "whoosh" in ts:
+        body = re.search(r"SCHEDULE[^=]*=\s*\{([^}]*)\}", ts).group(1)
+        site = {}
+        for k, v in re.findall(r"(\w+):\s*([\w.]+)", body):
+            site[k] = b[v.split(".")[1]] if v.startswith("BEATS.") else float(v)
+        assert site == A.SCHEDULE, (site, A.SCHEDULE)
+
+
+def _rms_db(path, a, b):
+    s = A.read(path)
+    seg = s[int(a * A.SR): int(b * A.SR)]
+    ms = sum(x * x for x in seg) / max(len(seg), 1)
+    return 10 * math.log10(max(ms, 1e-3) / (32768.0 ** 2))
+
+
+def test_music_builds_to_the_title():
+    m = A.wav("music")
+    start, peak, end = _rms_db(m, 0.0, 1.0), _rms_db(m, 3.6, 4.4), _rms_db(m, 5.8, 6.0)
+    assert peak - start >= 20 * math.log10(1.5), (start, peak)       # RMS ratio >= 1.5
+    assert end - peak <= -20.0, (peak, end)                          # RMS ratio < 0.1 by the end
+
+
+def test_silence_beat():
+    quiet, before = _rms_db(PREVIEW, 2.05, 2.45), _rms_db(PREVIEW, 0.3, 1.8)
+    assert before - quiet >= 20.0, (before, quiet)
+
+
+def test_whoosh_peaks_half_a_second_in():
+    s = A.read(A.wav("whoosh"))
+    step = int(0.05 * A.SR)
+    env = [max(abs(x) for x in s[i:i + step]) for i in range(0, len(s) - step, step)]
+    t_peak = env.index(max(env)) * 0.05
+    assert 0.3 <= t_peak <= 0.8, t_peak
+
+
+def test_audition_mixes_exist():
+    d = os.path.join(A.ART, "out", "opening", "audition")
+    for vid in A.VIOLINS:
+        p = os.path.join(d, f"mix-{vid}.wav")
+        assert os.path.exists(p), p
+        assert abs(_dur(p) - 10.0) <= 0.05, (vid, _dur(p))
+        lufs = float(re.findall(r"I:\s+(-?[\d.]+) LUFS", _probe(p, "ebur128"))[-1])
+        assert abs(lufs - A.TARGET_LUFS) <= 1.0, (vid, lufs)
+        assert _peak(p) <= -1.0, (vid, _peak(p))
 
 
 def test_mix_loudness_and_peaks():
@@ -92,7 +164,7 @@ def test_new_sources_are_cc0_and_credited():
 
 def test_every_source_is_credited():
     credits = open(os.path.join(A.HERE, "SOUNDS.md"), encoding="utf-8").read()
-    for l in ("reel", "strike", "hum", "note"):
+    for l in ("reel", "strike", "hum"):
         name = sorted(os.listdir(os.path.join(A.RAW, l)))[0]
         sid = os.path.splitext(name)[0].replace("bigsoundbank-", "")
         assert sid in credits, (l, sid)
