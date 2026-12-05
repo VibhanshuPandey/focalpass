@@ -2,6 +2,8 @@
 
 Updated 2026-12-05. **Resume here.**
 
+**2026-12-05 owner watched v3 + fixes: "looks fine for now". Parked (later, if needed): port pass at ~3.5 s is a blurred whip past the side wall (should look down the beam), hall beam too faint to see, flaky desktop seam e2e under load, real-phone check, push needs a remote. Next: sound redesign.**
+
 ## Opening v3: one unbroken shot led by the light (2026-12-04/05) - BUILT + 4 fixes done 2026-12-05, owner to watch
 
 Owner on v2: after the projector reveal, "show the proper transition, like light going, cinematic like Nolan". Spec `docs/superpowers/specs/2026-12-04-opening-light-transition-design.md`, plan `docs/superpowers/plans/2026-12-04-opening-light-transition.md`, ledgers `.superpowers/sdd/2026-12-04-opening-light-transition/progress.md` and `.superpowers/sdd/2026-12-05-opening-v3-fixes/progress.md` (every ruling, measured numbers, review stills in its `stills/`).
