@@ -50,7 +50,7 @@ def _ride_at(t):
 
 def test_timeline():
     assert (SC.render.fps, SC.frame_start, SC.frame_end) == (24, 1, 103)
-    assert (B.SEAM_F, B.LIGHTS_OFF_F, B.STRIKE_F, B.PORT_IN_F) == (97, 49, 61, 87)
+    assert (B.SEAM_F, B.LIGHTS_OFF_F, B.STRIKE_F, B.PORT_IN_F) == (97, 49, 61, 80)
     assert all(len(c) == 1 for c in R["cams"].values())          # one unbroken shot per aspect
 
 
@@ -103,6 +103,81 @@ def test_no_wall_stare():
             assert run < 6, (a, f, obj.name, round((loc - o).length, 2))
 
 
+def _cross_t(cam, y_plane):
+    """Time (s) the camera crosses the plane y = y_plane (heading to the hall: y falls), linear between frames."""
+    prev = _pos(cam, 1)
+    for f in range(2, B.FRAMES + 1):
+        p = _pos(cam, f)
+        if prev.y >= y_plane >= p.y:
+            return ((f - 2) + (prev.y - y_plane) / max(1e-9, prev.y - p.y)) / 24
+        prev = p
+    raise AssertionError("camera never crosses y=%s" % y_plane)
+
+
+def test_port_pass_coincides_with_the_bars_opening():
+    """v3 fixes 1: the camera goes through the wall as the letterbox bars open (not 0.6 s before them)."""
+    bars = OP["bars"]
+    for a in R["cams"]:
+        cam = _cam_of(a)
+        t_in = _cross_t(cam, R["parts"]["port_plane_y"])          # booth face of the wall
+        t_out = _cross_t(cam, R["parts"]["port_centre"].y)        # hall face
+        assert 0.15 < t_out - t_in < 0.6, (a, t_in, t_out)
+        assert abs((t_in + t_out) / 2 - (bars["from"] + bars["to"]) / 2) <= 0.12, (a, t_in, t_out, bars)
+        assert bars["from"] - 0.1 <= t_in and t_out <= bars["to"], (a, t_in, t_out, bars)
+
+
+def _visible(cam, p, region, min_z=0.05):
+    """p is in the visible window region (NDC, y up) and not hidden behind a wall (the haze box does not block)."""
+    ndc = _ndc(cam, p)
+    x0, x1, y0, y1 = region
+    if ndc.z < min_z or not (x0 < ndc.x < x1 and y0 < ndc.y < y1):
+        return False
+    o = cam.matrix_world.translation
+    d = p - o
+    deps = bpy.context.evaluated_depsgraph_get()
+    dist, start = d.length, o.copy()
+    for _ in range(4):
+        hit, loc, _n, _i, obj, _m = SC.ray_cast(deps, start, d.normalized(), distance=dist - 0.02)
+        if not hit:
+            return True
+        if not obj.name.startswith(("OP_Haze", "SM_Proj_Lens")):          # haze is a volume, the lens barrel is what we look at
+            return False
+        left = dist - (loc - start).length - 0.001
+        start, dist = loc + d.normalized() * 0.001, left
+        if left <= 0.02:
+            return True
+    return True
+
+
+def _beam_pts(max_d=4.0, step=0.1):
+    lens = R["parts"]["lens"].matrix_world.translation
+    aim = (R["parts"]["root"].matrix_world.to_3x3() @ Vector((0, -1, 0))).normalized()
+    return [lens + aim * (0.08 + i * step) for i in range(int(max_d / step))]
+
+
+def test_beam_stays_in_frame_from_the_strike_to_the_port():
+    """v3 fixes 1: from the strike (2.5 s) to the seam the shaft is in the visible window every frame
+    (letterboxed, on 16:10 and 16:9), and the lens is in it for most of the half second after the strike: the
+    camera follows the light, the light never leaves the shot."""
+    pts = _beam_pts()
+    for a in R["cams"]:
+        cam = _cam_of(a)
+        region = B.window_region(a)
+        need = {"16x9": 4, "portrait": 1}[a]                # 0.4 m of shaft (portrait's window is only 20 deg wide: it must cross it)
+        for f in range(B.STRIKE_F, B.SEAM_F + 1):
+            SC.frame_set(f)
+            n = sum(1 for p in pts if _visible(cam, p, region))
+            assert n >= need, (a, f, round((f - 1) / 24, 2), n)
+        if a == "16x9":
+            lens = R["parts"]["lens"]
+            c = lens.matrix_world.translation + _beam_pts()[0] - lens.matrix_world.translation + Vector((0, 0, 0))   # front of the lens
+            seen = 0
+            for f in range(B.STRIKE_F, B.STRIKE_F + 13):
+                SC.frame_set(f)
+                seen += _visible(cam, c, region)
+            assert seen >= 6, ("the lens is in shot for only", seen, "of the first 13 frames after the strike")
+
+
 def test_lamp_strikes_at_61():
     beam = bpy.data.lights["OP_Beam"]
     SC.frame_set(B.STRIKE_F - 1)
@@ -120,13 +195,43 @@ def test_work_light_off_at_49():
 
 
 def test_cameras_move_like_rigs():
+    """v3 fixes 4a: the reel pull-back is a crane move (<= 1.5 m/s^2); the swing round the projector onto the
+    beam and out through the port is a cable / long-arm move, <= 2 m/s^2 (it was drone class, ~4 m/s^2)."""
     for a in R["cams"]:
         cam = _cam_of(a)
         r1 = camera_check.run(cam.name, "crane", 1, 40, clearance=0.08, ignore=("OP_Haze",))
         assert r1["ok"], (a, r1)
-        # the flight from the reveal through the port: an FPV-style drone move (owner chose fast flights; spec v3)
-        r2 = camera_check.run(cam.name, "drone", 40, B.SEAM_F, clearance=0.05, ignore=("OP_Haze",))
+        r2 = camera_check.run(cam.name, "swing", 40, B.SEAM_F, clearance=0.05, ignore=("OP_Haze",))
         assert r2["ok"], (a, r2)
+
+
+def _peak(vals, f_from):
+    i = max(range(f_from, len(vals)), key=lambda k: vals[k])
+    return vals[i], i + 1
+
+
+def test_swing_peak_acceleration_is_at_most_2():
+    """Measured the way camera_check does (second difference at 24 fps) from the reveal to the seam, and no
+    corner: no frame's acceleration is more than 0.9 m/s^2 off both neighbours'."""
+    for a in R["cams"]:
+        cam = _cam_of(a)
+        pos = [_pos(cam, f) for f in range(1, B.SEAM_F + 1)]
+        acc = [((pos[i + 1] - pos[i]) - (pos[i] - pos[i - 1])).length * 576 for i in range(1, len(pos) - 1)]
+        peak, at = _peak(acc, 28)
+        assert peak <= 2.0, (a, peak, at)
+        for i in range(30, len(acc) - 1):
+            assert abs(acc[i] - (acc[i - 1] + acc[i + 1]) / 2) < 0.9, (a, i + 2, acc[i - 1:i + 2])
+
+
+def test_look_swings_smoothly():
+    """The pan from the lens round to the shaft is eased: at most 150 deg/s and no jerk (angular
+    velocity changes by < 1000 deg/s^2), so it reads as a swing, not a whip."""
+    for a in R["cams"]:
+        cam = _cam_of(a)
+        d = [_look_dir(cam, f) for f in range(1, B.SEAM_F + 1)]
+        w = [math.degrees(d[i].angle(d[i - 1])) * 24 for i in range(1, len(d))]
+        assert max(w) <= 150, (a, max(w), w.index(max(w)) + 2)
+        assert max(abs(w[i] - w[i - 1]) * 24 for i in range(1, len(w))) <= 1000, a
 
 
 def test_hall_is_the_real_venue():
@@ -175,6 +280,28 @@ def test_reel_fills_frame_upright():
         assert abs(roll) < 2, (a, roll)
 
 
+def test_reel_fits_the_letterbox():
+    """v3 fixes 4b: on landscape the film sits in a 2.39:1 band; the whole reel is inside it at the start of
+    shot 1, on a 16:9 window and on a 16:10 laptop (where 2.39 clipped the reel at 2.39 with the old framing)."""
+    import projector
+    cam = _cam_of("16x9")
+    B.bind(R["cams"], "16x9")
+    SC.frame_set(1)
+    hub = R["parts"]["feed_reel"].matrix_world
+    ax = (hub.to_3x3() @ Vector((1, 0, 0))).normalized()
+    up = ax.orthogonal().normalized()
+    side = ax.cross(up)
+    pts = [_ndc(cam, hub.translation + (up * math.cos(t) + side * math.sin(t)) * (projector.REEL_R + 0.002)) for t in [i * math.pi / 36 for i in range(72)]]
+    assert B.LETTERBOX == 2.39
+    for win in (16 / 9, 1.6):
+        x0, x1, y0, y1 = B.window_region("16x9", win)
+        for p in pts:
+            assert x0 + 0.02 < p.x < x1 - 0.02 and y0 + 0.02 < p.y < y1 - 0.02, (round(win, 2), (x0, x1, y0, y1), tuple(p))
+    # and it is still the hero of the frame (not a speck)
+    span = max(p.y for p in pts) - min(p.y for p in pts)
+    assert 0.5 <= span <= 0.66, span
+
+
 def test_projector_revealed_before_strike():
     for a, (cam,) in R["cams"].items():
         B.bind(R["cams"], a)
@@ -191,7 +318,10 @@ def test_whole_reel_stays_in_frame():
     import projector
     for a, (cam,) in R["cams"].items():
         B.bind(R["cams"], a)
-        for f in range(1, 49):
+        # the reel is the hero until the camera starts closing in on the projector (v3 fixes: the swing starts earlier
+        # and the camera leaves the reel's plane from ~f41: 16:9 keeps the whole reel to f43, portrait's narrow
+        # window to f26)
+        for f in range(1, {"16x9": 44, "portrait": 27}[a]):
             SC.frame_set(f)
             hub = R["parts"]["feed_reel"].matrix_world
             ax = (hub.to_3x3() @ Vector((1, 0, 0))).normalized()

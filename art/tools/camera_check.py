@@ -9,12 +9,14 @@ Prints one JSON line: per-frame-range failures for speed, acceleration, focal ch
 Rig limits are rough real-world maxima (metres, seconds):
   tripod: no travel; dolly: 1.5 m/s, 1.0 m/s^2; crane: 2.5 m/s, 1.5 m/s^2;
   cablecam: 8 m/s, 3 m/s^2; drone: 15 m/s, 6 m/s^2; handheld: 1.5 m/s, 2.5 m/s^2.
+Local addition (FocalPass opening v3 fixes 2026-12-05): swing: 2.5 m/s, 2.0 m/s^2 (a cable rig or long crane
+arm carrying a camera round an object: crane speed, a little more accel; not in the global skill's copy).
 """
 import bpy, json, sys
 from mathutils import Vector
 
 RIGS = {"tripod": (0.05, 0.2), "dolly": (1.5, 1.0), "crane": (2.5, 1.5),
-        "cablecam": (8.0, 3.0), "drone": (15.0, 6.0), "handheld": (1.5, 2.5)}
+        "cablecam": (8.0, 3.0), "swing": (2.5, 2.0), "drone": (15.0, 6.0), "handheld": (1.5, 2.5)}
 
 def run(camera="", rig="dolly", start=None, end=None, clearance=0.25, ignore=()):
     sc = bpy.context.scene

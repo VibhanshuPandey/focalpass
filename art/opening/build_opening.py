@@ -2,10 +2,11 @@
 2026-12-04-opening-reel-design.md, 2026-12-03-opening-design.md).
 
 One unbroken shot, 103 frames at 24 fps (frame f shows t = (f - 1) / 24 after the press):
-  f1-48    the whole reel face-on; it spins up and the camera pulls back round the operator side (crane)
+  f1-48    the whole reel face-on (inside the 2.39:1 band); it spins up and the camera pulls back round the operator side
   f49      the booth work light goes off; near dark, only the port's spill
   f61      the lamp strikes: light leaks from the lamphouse, then the lens; the beam forms in the haze
-  f61-96   the camera comes round in front and follows the beam out through the port (cable rig)
+  f61-96   the camera swings on along the beam, the look turning from the lens round to the shaft, and follows
+           it out through the port (f80-89, as the letterbox bars open); one C2 spline, <= 2 m/s^2 (v3 fixes)
   f97      the seam: exactly the live opening's first pose (layout export "opening.portPose"), moving
   f98-103  the overlap: the live ride's own samples; the page crossfades the video out over these
 The hall seen through the port is the real venue (art/kit/vignette.py) in its film lighting state.
@@ -35,11 +36,24 @@ FRAMES = 103
 SEAM_F = 97          # t = 4.0 s
 LIGHTS_OFF_F = 49    # t = 2.0 s
 STRIKE_F = 61        # t = 2.5 s
-PORT_IN_F = 87       # t = 3.6 s: entering the port
+PORT_IN_F = 80       # t = 3.3 s: the camera enters the port and the letterbox bars start to open (v3 fixes)
+LETTERBOX = 2.39     # landscape window shape while the film is in the booth (v3 fixes 4b; portrait is 1:1)
 PORT_VFOV = 40.0
 ASPECTS = {"16x9": (1920, 1080), "portrait": (1080, 2160)}
 OUT_FRAMES = os.path.join(ART, "out", "opening")
 PUBLIC = os.path.join(REPO, "public", "opening")
+
+
+def window_region(aspect, win=None):
+    """The part of the film frame (camera NDC x0, x1, y0, y1; y up) that stays visible in the narrowest
+    windows the page letterboxes it into (src/opening/Opening.tsx: object-cover video, bars over it).
+    Landscape: a 16:10 laptop window (the tightest of the common ones) under the 2.39:1 bars; portrait: a
+    390x844 phone under the 1:1 window."""
+    win = win or (1.6 if aspect == "16x9" else 390 / 844)
+    vid = 16 / 9 if aspect == "16x9" else 0.5
+    x = min(1.0, win / vid)                                    # cover on a narrower window crops the sides
+    band = win / LETTERBOX if aspect == "16x9" else win        # bars leave this share of the window height
+    return ((1 - x) / 2, (1 + x) / 2, (1 - band) / 2, (1 + band) / 2)
 
 
 def beats_ok(lay):
@@ -49,6 +63,8 @@ def beats_ok(lay):
     fr = lambda t: round(t * FPS) + 1          # noqa: E731
     assert (fr(b["seam"]), fr(b["lightsOff"]), fr(b["strike"]), fr(b["portIn"])) == (SEAM_F, LIGHTS_OFF_F, STRIKE_F, PORT_IN_F), b
     assert abs(FRAMES / FPS - (b["seam"] + lay["opening"]["overlap"])) < 1 / FPS, lay["opening"]["overlap"]   # video length
+    bars = lay["opening"]["bars"]
+    assert abs(bars["from"] - b["portIn"]) < 1e-9 and 0 < b["seam"] - bars["to"] < 0.5, bars
     assert projector.LEAK_STRIKE_F == STRIKE_F
 
 
@@ -214,11 +230,15 @@ def _ease(x):
 
 
 REVEAL = 34        # by this frame the whole projector (reel, body, lens, lamphouse) is in view
-PULL_ACCEL = 1.1   # m/s^2 through the reel shot: eased start within a crane's limits (camera_check "crane" 1.5)
-REEL_SPAN = {"16x9": 0.70, "portrait": 0.72}   # reel diameter as a share of frame height / width at frame 1
-END_OUT = {"16x9": 1.6, "portrait": 1.8}    # 3/4 view at frame 48: metres out from the lens on the operator side
+PULL_ACCEL = 0.8   # m/s^2 of the speed ramps (start, and the closing ramp to the ride's speed): well inside a crane's 1.5
+REEL_SPAN = {"16x9": 0.58, "portrait": 0.72}   # 16x9: the whole reel fits the 2.39:1 band on a 16:10 window (v3 fixes 4b)   # reel diameter as a share of frame height / width at frame 1
+END_OUT = {"16x9": 1.3, "portrait": 1.5}    # 3/4 view at frame 48: metres out from the lens on the operator side
 END_UP = {"16x9": 0.40, "portrait": 0.45}
-AIM_UP = {"16x9": 0.12, "portrait": 0.0}     # 16:9 is short: lift the aim so the reel top stays in
+END_FWD = {"16x9": 0.4, "portrait": 0.5}    # reveal point: metres ahead of the lens along the beam
+# swing waypoints after the reveal: (metres along the beam from the lens, toward the operator side, up)
+SWING = {"16x9": [(1.0, 0.6, 0.1), (1.4, 0.1, 0.01), (1.6, 0.02, 0.0)], "portrait": [(1.0, 0.6, 0.1), (1.4, 0.1, 0.01), (1.6, 0.02, 0.0)]}
+LOOK_BLEND = 0.8    # share of the pull-back over which the aim moves from the reel to the projector body
+AIM_UP = {"16x9": 0.12, "portrait": 0.1}     # 16:9 is short: lift the aim so the reel top stays in
 
 
 def _bezier(p0, c1, c2, p1, t):
@@ -246,6 +266,45 @@ class _Path:
         return self.pts[lo].lerp(self.pts[hi], k)
 
 
+def _spline(points, end_tangent, per=60):
+    """C2 cubic spline through points (chord-length parameter): natural at the start (no curvature), the given
+    unit tangent at the end. Densely sampled. Curvature is continuous, so a camera on it has no corner."""
+    n = len(points) - 1
+    h = [max(1e-6, (points[i + 1] - points[i]).length) for i in range(n)]
+    d_end = end_tangent.normalized()
+    M = []
+    for c in range(3):
+        y = [p[c] for p in points]
+        A = [[0.0] * (n + 1) for _ in range(n + 1)]
+        b = [0.0] * (n + 1)
+        A[0][0] = 1.0
+        for i in range(1, n):
+            A[i][i - 1], A[i][i], A[i][i + 1] = h[i - 1], 2 * (h[i - 1] + h[i]), h[i]
+            b[i] = 6 * ((y[i + 1] - y[i]) / h[i] - (y[i] - y[i - 1]) / h[i - 1])
+        A[n][n - 1], A[n][n] = h[n - 1], 2 * h[n - 1]
+        b[n] = 6 * (d_end[c] * 1.0 - (y[n] - y[n - 1]) / h[n - 1])    # clamped: dy/ds = d_end (chord-length parameter ~ arc length)
+        for i in range(n + 1):                                          # Gaussian elimination (tiny system)
+            p = max(range(i, n + 1), key=lambda r: abs(A[r][i]))
+            A[i], A[p], b[i], b[p] = A[p], A[i], b[p], b[i]
+            for r in range(i + 1, n + 1):
+                f = A[r][i] / A[i][i]
+                for k in range(i, n + 1):
+                    A[r][k] -= f * A[i][k]
+                b[r] -= f * b[i]
+        m = [0.0] * (n + 1)
+        for i in range(n, -1, -1):
+            m[i] = (b[i] - sum(A[i][k] * m[k] for k in range(i + 1, n + 1))) / A[i][i]
+        M.append(m)
+    out = []
+    for i in range(n):
+        for j in range(per):
+            t = j / per
+            a_, b_ = 1 - t, t
+            out.append(Vector([a_ * points[i][c] + b_ * points[i + 1][c] + ((a_ ** 3 - a_) * M[c][i] + (b_ ** 3 - b_) * M[c][i + 1]) * h[i] ** 2 / 6 for c in range(3)]))
+    out.append(points[-1].copy())
+    return out
+
+
 def _catmull(points, per=60):  # noqa: C901
     """Centripetal Catmull-Rom through points (ends extended linearly), densely sampled."""
     ext = [points[0] * 2 - points[1]] + list(points) + [points[-1] * 2 - points[-2]]
@@ -268,15 +327,25 @@ def _catmull(points, per=60):  # noqa: C901
     return out
 
 
-SMOOTH_FROM, SMOOTH_TO = 26, 92   # frames whose positions get the rig-inertia smoothing
-ARRIVE_HOLD = 0.3    # s at the ride's start speed before the seam (no speed change at the hand-over)
-REVEAL_SPEED = 0.65  # m/s: the camera slows as the projector is revealed, then moves on when the lamp strikes
+# per aspect: frame the look starts to turn from the lens round to the shaft, frame it lands on it, and how far
+# ahead of the camera's own station along the beam it settles, metres (portrait's window is 20 deg wide: it
+# keeps the shaft crossing the window instead of holding the lens)
+TURN = {"16x9": (54, 96, 2.0), "portrait": (52, 96, 1.0)}
+               # frames over which the look turns from side-on to ahead along the shaft
+SMOOTH_FROM, SMOOTH_TO = 9999, 0   # (the rig-inertia smoothing of v3 is off: the camera path is a C2 spline now)
+ARRIVE_HOLD = 0.8    # s at the ride's start speed before the seam: no speed change as the camera goes through the port (enters ~0.67 s before)
 
 
 def _speed_curve(T, a, v0, v1, vc, hold=0.0):
-    """Speed at t on [0, T]: ramps from v0 at accel a up to the cruise vc, and down to v1, held for the
-    last hold seconds."""
-    return lambda t: min(vc, v0 + a * t, v1 + a * max(0.0, T - hold - t))
+    """Speed at t on [0, T]: from v0 at accel a up to the cruise vc, held, then (a ramp up or down at accel a)
+    to v1 by T - hold, and v1 for the last hold seconds."""
+    t_ramp = T - hold - abs(v1 - vc) / a              # where the closing ramp starts
+    def v(t):
+        up = min(vc, v0 + a * t)
+        if t < t_ramp:
+            return up
+        return min(up, v1 + a * max(0.0, T - hold - t)) if vc >= v1 else min(v1, vc + a * (t - t_ramp))
+    return v
 
 
 def _integrate(fn, T, n=2000):
@@ -289,7 +358,7 @@ def _integrate(fn, T, n=2000):
 
 
 def _solve_cruise(T, a, v0, v1, length, hold=0.0):
-    lo, hi = max(v0, v1), 20.0
+    lo, hi = 0.2, 20.0
     for _ in range(60):
         vc = (lo + hi) / 2
         s = _integrate(_speed_curve(T, a, v0, v1, vc, hold), T)[-1]
@@ -297,24 +366,40 @@ def _solve_cruise(T, a, v0, v1, length, hold=0.0):
     return (lo + hi) / 2
 
 
-def _speeds(n_pull, n_rest, len_pull, len_rest, v_end):
-    """Distance at each frame 1..SEAM_F. Pull-back: from rest up to a cruise and down to REVEAL_SPEED at its
-    end (crane accel PULL_ACCEL). Then from REVEAL_SPEED up and back down to v_end at the seam (cable rig)."""
-    T1, T2 = n_pull / FPS, n_rest / FPS
-    vc1 = _solve_cruise(T1, PULL_ACCEL, 0.0, REVEAL_SPEED, len_pull)
-    f1 = _speed_curve(T1, PULL_ACCEL, 0.0, REVEAL_SPEED, vc1)
-    a2 = 1.6
-    vc2 = _solve_cruise(T2, a2, REVEAL_SPEED, v_end, len_rest, ARRIVE_HOLD)
-    f2 = _speed_curve(T2, a2, REVEAL_SPEED, v_end, vc2, ARRIVE_HOLD)
-    s1, s2 = _integrate(f1, T1), _integrate(f2, T2)
+def _profile(T, a, vA, tS, v1, hold):
+    """Speed at t on [0, T]: up to the slow dwell speed vA at accel a (the reveal and the dark beat: the camera
+    is unhurried until the lamp strikes at tS), held, then up to the ride's speed v1 at accel a, held for the
+    last 'hold' seconds. (If the ramp does not fit before T - hold, the speed is cut off at v1 there.)"""
+    t1 = vA / a
+    t3 = tS + abs(v1 - vA) / a
+
+    def v(t):
+        if t < t1:
+            return a * t
+        if t < tS:
+            return vA
+        if t < t3:
+            return vA + math.copysign(a, v1 - vA) * (t - tS)
+        return v1
+    return v
+
+
+def _speeds(n_frames, length, v_end):
+    """Distance along the path at each frame 1..SEAM_F: the speed profile above, with the dwell speed solved
+    so the camera covers the whole path (to the port pose) by the seam, at the ride's start speed v_end."""
+    T = n_frames / FPS
+    tS = (STRIKE_F - 1) / FPS
+    lo, hi = 0.15, 1.6
+    for _ in range(60):
+        vA = (lo + hi) / 2
+        s = _integrate(_profile(T, PULL_ACCEL, vA, tS, v_end, ARRIVE_HOLD), T)[-1]
+        lo, hi = (vA, hi) if s < length else (lo, vA)
+    s = _integrate(_profile(T, PULL_ACCEL, vA, tS, v_end, ARRIVE_HOLD), T)
     out = []
     for f in range(1, SEAM_F + 1):
-        t = (f - 1) / FPS
-        if t <= T1:
-            out.append(s1[min(len(s1) - 1, round(t / T1 * (len(s1) - 1)))])
-        else:
-            u = t - T1
-            out.append(len_pull + s2[min(len(s2) - 1, round(u / T2 * (len(s2) - 1)))])
+        x = (f - 1) / FPS / T * (len(s) - 1)               # interpolate: rounding to the table is a 1 mm jitter = 1 m/s^2 of noise
+        i = min(len(s) - 2, int(x))
+        out.append(s[i] + (s[i + 1] - s[i]) * (x - i))
     return out
 
 
@@ -336,44 +421,56 @@ def _shot(P, lay, aspect):
     lamp = P["lamphouse"]
     lamp_c = lamp.matrix_world @ (sum((Vector(v) for v in lamp.bound_box), Vector()) / 8)
     body = (reel + lens + lamp_c) / 3 + Vector((0, 0, AIM_UP[aspect]))
-    reveal = lens + ax * END_OUT[aspect] + aim * 0.5 + Vector((0, 0, END_UP[aspect]))   # forward: one arc, no hairpin
+    reveal = lens + ax * END_OUT[aspect] + aim * END_FWD[aspect] + Vector((0, 0, END_UP[aspect]))   # forward: one arc, no hairpin
     port = Vector(to_blender(op["portPose"]["position"]))
     to_port = (port - lens).length
-    # waypoints after the reveal: round in front of the lens, beside and above the beam, onto the axis
-    # before the wall, out through the port to the live pose
-    side = 1.0 if aspect == "16x9" else 0.75
-    w1 = lens + aim * 0.75 + ax * side + up * 0.25         # carry the arc round the front: a gentle turn
-    w2 = lens + aim * 0.85 + ax * 0.18 + up * 0.03
-    w3 = lens + aim * (to_port - 0.6)                      # on the beam axis: the last stretch is straight
+    # waypoints after the reveal (beam frame: metres along the beam from the lens, out toward the operator
+    # side, up): a wide, gentle arc that comes in onto the beam axis before the wall, then straight out through
+    # the port to the live pose. Radii stay above ~0.7 m so the swing is cablecam/crane class (<= 2 m/s^2).
+    SW = SWING[aspect]
+    wp = [lens + aim * a + ax * l + up * h for (a, l, h) in SW]
     mid = start.lerp(reveal, 0.5) + ax * 0.12 - Vector((0, 0, 0.04))
-    # one smooth curve through every waypoint (no joints); the reveal splits it into crane and cable parts
+    # one smooth curve through every waypoint (no joints); the reveal marks where the look changes
     PER = 60
-    pts = _catmull([start, mid, reveal, w1, w2, w3, port - aim * 0.35, port], PER)
-    whole = _Path(pts)
-    split = whole.acc[2 * PER]
-    pull = _Path(pts[: 2 * PER + 1])
-    rest = _Path(pts[2 * PER:])
-    del whole, split
-    dist = _speeds(47, SEAM_F - 48, pull.length, rest.length, op["startSpeed"])
+    # the spline runs on a little way past the port so its curvature dies away before the port pose
+    way = [start, mid, reveal] + wp + [port, port + aim * 0.8]
+    pts = _spline(way, aim, PER)
+    path = _Path(pts)
+    pull_len = path.acc[2 * PER]
+    s_port = path.acc[(len(way) - 2) * PER]
+    dist = _speeds(SEAM_F - 1, s_port, op["startSpeed"])
+    pull = type("Pull", (), {"length": pull_len})
+    rest = type("Rest", (), {"length": s_port - pull_len})
     # look: the reel -> the projector (pull-back); the lens as it strikes; then out along the beam
     look_keys = [(0.0, (reel - start)), (pull.length, (body - reveal))]
 
-    def look_dir(s, pos):
+    focus_at = {}
+
+    def look_dir(s, pos, frame):
+        focus_at["d"] = None
         if s <= pull.length:
             u = s / pull.length
-            tgt = reel.lerp(body, _ease(min(1.0, u / 0.8)))
+            tgt = reel.lerp(body, _ease(min(1.0, u / LOOK_BLEND)))
             return (tgt - pos).normalized()
         u = (s - pull.length) / rest.length
         d_body = (body - pos).normalized()
         d_lens = (lens + up * 0.05 - pos).normalized()
         if u < 0.25:
             return d_body.lerp(d_lens, _ease(u / 0.25)).normalized()
-        if u < 0.6:
-            return d_lens.lerp(aim, _ease((u - 0.25) / 0.35)).normalized()
-        return aim.copy()
+        # the light leads: the look turns from the lens (the strike) round to the shaft ahead along the beam
+        # axis on a schedule of its own (frames TURN[aspect], eased), so the pan stays a smooth swing
+        # (the camera is moving past the lens, a look aimed at a point would whip as it went by)
+        a_cam = (pos - lens).dot(aim)
+        ahead_pt = lens + aim * (a_cam + TURN[aspect][2]) - pos
+        focus_at["d"] = max(0.3, ahead_pt.length)
+        d_ahead = ahead_pt.normalized()
+        f0, f1, ahead = TURN[aspect]
+        k = _ease(min(1.0, max(0.0, (frame - f0) / (f1 - f0))))
+        d_back = d_body.lerp(d_lens, _ease(min(1.0, u / 0.25))).normalized()
+        return d_back.slerp(d_ahead, k).normalized()
 
     del look_keys
-    raw = [pull.at(s) if s <= pull.length else rest.at(s - pull.length) for s in dist]
+    raw = [path.at(s) for s in dist]
     # a rig's inertia: smooth the positions over a few frames through the middle of the move (the reel
     # framing at the start and the exact port pose at the seam stay pinned)
     sm = list(raw)
@@ -390,11 +487,14 @@ def _shot(P, lay, aspect):
         s = dist[f - 1]
         pos = sm[f - 1]
         cam.location = pos
-        d = look_dir(s, pos)
+        d = look_dir(s, pos, f)
         cam.rotation_euler = d.to_track_quat("-Z", "Y").to_euler()
         cam.keyframe_insert("location", frame=f)
         cam.keyframe_insert("rotation_euler", frame=f)
-        focus = (reel - pos).length if f < 20 else (lens - pos).length if f < 75 else 12.0
+        # sharp on what the shot is about: the reel, the lens, then the shaft; the hall (12 m) as the camera goes through the port
+        focus = (reel - pos).length if f < 20 else focus_at["d"] if (f >= 50 and focus_at["d"]) else (lens - pos).length
+        k_hall = min(1.0, max(0.0, (f - (PORT_IN_F - 4)) / 8))
+        focus = focus + (12.0 - focus) * _ease(k_hall)
         cam.data.dof.focus_distance = max(0.1, focus)
         cam.data.dof.keyframe_insert("focus_distance", frame=f)
     cam.location = port
