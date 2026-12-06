@@ -9,7 +9,7 @@ import type { Layout, Seat } from "@/venue/layout";
 import type { Venue } from "@/venue/schema";
 import { overviewPose, seatPose, sectionPose, type CameraPose } from "@/venue/camera";
 import { hallInterior } from "@/venue/bounds";
-import type { ViewStore } from "@/state/view";
+import type { ScreenPicture, ViewStore } from "@/state/view";
 import type { Occupancy } from "@/state/occupancy";
 import { CameraRig, lastFly, lastScript } from "./CameraRig";
 import { beamRide } from "@/venue/beamRide";
@@ -310,7 +310,7 @@ function TestHooks({ venue, layout, store, kitRef, seatApi, hallApi, lightApi, s
       },
       endOpening: () => store.getState().endScript(OPENING_SEAT),
       script: () => ({ ...lastScript.current, active: !!store.getState().script }),
-      setPicture: (p: "film" | "title" | "dark") => store.getState().setPicture(p),
+      setPicture: (p: ScreenPicture) => store.getState().setPicture(p),
       picture: () => screenApi.current?.picture() ?? null,
       setFormat: (f: "scope" | "flat") => store.getState().setFormat(f),
       format: () => screenApi.current?.format() ?? null,

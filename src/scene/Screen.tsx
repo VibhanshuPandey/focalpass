@@ -10,6 +10,8 @@ import { SCREEN_BASE, SCREEN_MATERIAL } from "./HallLights";
 export const PICTURE_URL = "/pictures/screen.webp";
 /** The opening's title card (art/opening/title_card.py); until it exists the film picture stands in. */
 export const TITLE_URL = "/pictures/title.webp";
+/** A screen card's file: the title, and the showcase's scroll / facts / yourturn (art/opening/screen_cards.py). */
+export const cardUrl = (p: ScreenPicture) => (p === "title" ? TITLE_URL : `/pictures/${p}.webp`);
 /** Seconds for a picture to fade out (or in) when the screen switches between dark, title and film. */
 const FADE = 0.4;
 /** The picture file is 2.39:1; Flat shows its centre. */
@@ -43,7 +45,8 @@ export function Screen({ venue, store, apiRef }: { venue: Venue; store: ViewStor
   const { width, height, curveRadius, elevation } = venue.screen;
   const arc = width / curveRadius;
   const [picture, setPicture] = useState<Texture | null>(null);
-  const [title, setTitle] = useState<Texture | null>(null);
+  // the title card and the showcase cards (public/pictures/<name>.webp), each loaded the first time it is asked for
+  const [cards, setCards] = useState<Partial<Record<ScreenPicture, Texture>>>({});
   const filmDone = useRef(false);
 
   useEffect(() => {
@@ -62,23 +65,23 @@ export function Screen({ venue, store, apiRef }: { venue: Venue; store: ViewStor
         console.warn("FocalPass: screen picture failed to load, showing a plain screen");
       },
     );
-    // the title card is only for the opening: load it the first time the screen is asked for it
-    let asked = false;
-    const askTitle = (p: ScreenPicture) => {
-      if (asked || p !== "title") return;
-      asked = true;
+    // cards (the opening's title, the showcase's scroll / facts / your-turn) load the first time they are asked for
+    const asked = new Set<ScreenPicture>();
+    const askCard = (p: ScreenPicture) => {
+      if (p === "film" || p === "dark" || asked.has(p)) return;
+      asked.add(p);
       loader.load(
-        TITLE_URL,
+        cardUrl(p),
         (t) => {
           t.colorSpace = SRGBColorSpace;
-          if (alive) setTitle(t);
+          if (alive) setCards((c) => ({ ...c, [p]: t }));
         },
         undefined,
-        () => console.info("FocalPass: no title card yet, the film picture stands in"),
+        () => console.info(`FocalPass: no ${p} card, the film picture stands in`),
       );
     };
-    askTitle(store.getState().picture);
-    const unsub = store.subscribe((s) => askTitle(s.picture));
+    askCard(store.getState().picture);
+    const unsub = store.subscribe((s) => askCard(s.picture));
     return () => {
       alive = false;
       unsub();
@@ -96,7 +99,7 @@ export function Screen({ venue, store, apiRef }: { venue: Venue; store: ViewStor
   }, []);
 
   useEffect(() => {
-    material.map = (fade.current.shown === "title" && title) || picture;
+    material.map = cards[fade.current.shown] || picture;
     material.onBeforeCompile = (shader) => {
       shader.uniforms.picRect = rect;
       shader.uniforms.picLevel = level;
@@ -125,7 +128,7 @@ uniform vec3 screenSize;`,
         );
     };
     material.needsUpdate = true;
-  }, [material, picture, title, rect, level, width, height, elevation]);
+  }, [material, picture, cards, rect, level, width, height, elevation]);
 
   const anim = useRef({ from: rectOf(store.getState().format, venue.screen), to: rectOf(store.getState().format, venue.screen), start: -1, format: store.getState().format, settled: true });
   useEffect(
@@ -152,7 +155,7 @@ uniform vec3 screenSize;`,
       f.level = Math.max(0, f.level - step);
       if (f.level === 0 && want !== "dark" && want !== f.shown) {
         f.shown = want;
-        const next = (want === "title" && title) || picture;
+        const next = cards[want] || picture;
         if (next && material.map !== next) material.map = next;
       }
     } else {

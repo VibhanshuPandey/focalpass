@@ -4,8 +4,11 @@ import type { LightingState } from "@/venue/lighting";
 import type { PictureFormat } from "@/venue/screen";
 import type { FlyPath } from "@/venue/flyPath";
 
-/** What the screen shows: our film picture, the opening's title card, or nothing (unlit cloth). */
-export type ScreenPicture = "film" | "title" | "dark";
+/**
+ * What the screen shows: our film picture, the opening's title card, nothing (unlit cloth), or one of the home
+ * page's cards (scroll prompt, the three figures, your turn).
+ */
+export type ScreenPicture = "film" | "title" | "dark" | "scroll" | "facts" | "yourturn";
 /** A camera move the page drives (the opening's beam ride); startMs is performance.now() time, later = hold at the start. */
 export type CameraScript = { path: FlyPath; startMs: number };
 
