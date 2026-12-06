@@ -23,6 +23,7 @@
 - Copy: short, plain, no hype words ("revolutionize", "seamless", "next-gen", "unlock"), no em dashes, no emoji.
 - Not generic AI styling: no gradient blobs, no emoji icons, no centered hero with two buttons. Big Shoulders (already loaded in Opening.tsx) for display type.
 - Every UI change is checked in the browser at 1440x900, 360x640 and 390x664 before its commit; commit messages and code comments name the UX law behind each UI decision.
+- The free camera never leaves the hall: inset box x in [-width/2 + 0.4, width/2 - 0.4], y in [0.3, height - 0.4], z in [1.0, backZ - 0.4] (grand-cinema: width 19.2, height 11, backZ 21.5; the screen is at z ~0). Scripts (the opening's ride) are exempt; they are already inside.
 - Commits: author email pandeyvibhanshu007@gmail.com, no AI co-author trailer. Push only when the owner asks.
 
 ## Review Focus
@@ -34,6 +35,25 @@
 5. Keyboard-only visitor: "Your turn" is reachable by Tab and, after it, focus lands on the stage's controls (the view bar's first control). Test in Task 3.
 
 ---
+
+### Task 0: The camera stays inside the theatre
+
+**Files:**
+- Create: `src/venue/bounds.ts`
+- Modify: `src/venue/camera.ts` (`overviewPose`, `sectionPose`), `src/scene/CameraRig.tsx` (wall colliders, target boundary), `src/scene/VenueScene.tsx` (pass the hall box to CameraRig)
+- Test: `tests/unit/bounds.test.ts`, `tests/e2e/inside-hall.spec.ts`
+
+**Interfaces:**
+- Produces: `type Box = { min: Vec3; max: Vec3 }`; `function hallInterior(venue: Venue): Box` (the inset box above); `function clampInside(p: Vec3, box: Box): Vec3`; `function insidePose(pose: CameraPose, venue: Venue, aspect: number): CameraPose` (moves the eye along the view ray toward the target until it is inside the box, then widens fov, capped at 85, so the screen's full width still fits at that aspect).
+- `overviewPose` and `sectionPose` return `insidePose(...)` of today's fit. CameraRig gets `bounds?: Box`: in free orbit (not seat view, not a script, not a flight) it sets `colliderMeshes` to one invisible box mesh of the hall interior (BackSide, not rendered, `visible=false` but raycastable) and `setBoundary` on the target to the same box.
+
+- [ ] **Step 1: Failing unit tests:** `hallInterior(grand)` equals `{min:[-9.2,0.3,1.0], max:[9.2,10.6,21.1]}`; for every aspect in [0.46, 0.56, 1.0, 1.6, 1.78, 2.2]: `overviewPose` and every `sectionPose` position is inside the box (`clampInside(p) === p`), the screen centre is in front of the camera, and the screen's two edges project inside the frame horizontally.
+- [ ] **Step 2: Failing e2e (`inside-hall.spec.ts`, desktop + phone-390):** on /cinema and on / (opening seen): at overview, `mouse.wheel(0, 5000)` 20 times (zoom out) then drag-orbit 600 px left and up: `camera().position` stays inside the box (0.05 m tolerance); same in a section view. Two-finger pinch-out on phone-390 via CDP: still inside.
+- [ ] **Step 3: Run both**, expect FAIL (overview is outside today).
+- [ ] **Step 4: Implement.** Then `pnpm export:layout` (the fly-in samples start from the new poses) and commit the layout export if tracked.
+- [ ] **Step 5: Run `pnpm test`, `pnpm exec playwright test inside-hall flypath cinema minimap scores hall-kit`**, expect PASS. Fix expectations that hard-coded the old outside overview only when the new pose is the reason, and say so in the commit.
+- [ ] **Step 6: Browser check** /cinema overview, a section and a seat at 1440x900, 390x664, 360x640 (walls visible, nothing cut away, seats readable); stills to the stills folder.
+- [ ] **Step 7: Commit** `feat(camera): the camera stays inside the theatre` (UX: Jakob's law, a real room has walls; Tesler's law, the limit is the room's, not a setting).
 
 ### Task 1: Tour beats, tour state and facts (pure)
 

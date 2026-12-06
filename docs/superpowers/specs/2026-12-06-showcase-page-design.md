@@ -54,6 +54,10 @@ How it was built (tools, Blender, the inspector, tech stack, test counts), prici
 
 Phones: same order, same full-height stage (see "How the hall behaves"). The phone seat-map thumbnail and dock stay hidden during the beats (they belong to "your turn").
 
+## Camera stays inside the theatre (owner, 2026-12-06)
+
+Visitors can never move or zoom the camera beyond the hall's walls, ceiling or screen wall, anywhere on the site (home and /cinema). Today the overview and section views look in from outside through cut-away walls; they move inside (high at the back of the hall, and above/behind each section, both inside the walls), and orbit and zoom stop at the walls. Seat views and the opening's scripted camera are already inside and do not change.
+
 ## Constraints
 
 - Existing stack and components only: Next.js App Router, React Three Fiber scene in OpeningHome / CinemaView, the view store (selectSeat, playScript, setRecline, setLighting), Tailwind, Big Shoulders for display type. No new 3D library, no scroll library unless the builder shows it is needed (IntersectionObserver is enough for "card reached the middle").
