@@ -40,8 +40,13 @@ export function useTour(
       const b = TOUR[i];
       const st = store.getState();
       window.clearTimeout(timer.current);
-      st.setPicture("film");
+      st.setPicture(b.picture);
       st.setLighting(b.lighting);
+      // stops 3-5 share Row L: the camera stays and the recline holds; only a new seat flies in upright first
+      if (st.mode === "seat" && st.seatId === b.seatId) {
+        st.setRecline(b.recline);
+        return;
+      }
       st.selectSeat(b.seatId);
       st.setRecline(0);
       if (b.recline)

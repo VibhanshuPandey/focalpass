@@ -456,19 +456,14 @@ export function OpeningHome() {
     return () => window.removeEventListener("scroll", on);
   }, [phase]);
 
-  // Your turn: back to the top in free mode, without replaying the tour on the way up, focus on the stage controls
-  const yourTurn = useCallback(() => {
+  // the last stop gives the controls back (showcase v2); Back takes the visitor out of the tour to the overview
+  const stop = tour.beat !== null ? TOUR[tour.beat] : null;
+  const touring = tour.mode === "tour" && !stop?.controls;
+  const leaveTour = useCallback(() => {
     tourRef.current.disarm();
     window.scrollTo({ top: 0, behavior: prefersReducedMotion() ? "auto" : "smooth" });
-    const t0 = performance.now();
-    const land = () => {
-      // the bar itself, not its Back button (a second Enter on Back would leave the seat view)
-      const bar = document.querySelector<HTMLElement>('[data-testid="view-bar"]');
-      if (window.scrollY <= 1 && bar) return bar.focus();
-      if (performance.now() - t0 < 4000) requestAnimationFrame(land);
-    };
-    requestAnimationFrame(land);
-  }, []);
+    backToOverview();
+  }, [backToOverview]);
 
   const toggleMute = () => {
     const m = !muted;
@@ -484,17 +479,17 @@ export function OpeningHome() {
       <CinemaView
         stage="full"
         initialSeat={OPENING_SEAT}
-        uiHidden={phase !== "done" || tour.mode === "tour"}
+        uiHidden={phase !== "done" || touring}
         onReady={onReady}
         store={store}
         paused={paused || !stageVisible}
         onFallback={onFallback}
         stickyStage
         touch="scroll"
-        inputOff={tour.mode === "tour"}
+        inputOff={touring}
         onStageVisible={setStageVisible}
         overlay={<TourCards beats={TOUR} cardRefs={cardRefs} scores={cinema.scores} display={display.className} webgl={webglOk} />}
-        after={<Sections display={display.className} onTurn={yourTurn} />}
+        after={<Sections />}
       />
       {phase === "done" && (
         <p
@@ -503,8 +498,19 @@ export function OpeningHome() {
           className={`${display.className} pointer-events-none fixed inset-x-0 bottom-[9.5rem] z-20 text-center text-sm font-medium tracking-[0.3em] text-white/70 uppercase transition-opacity duration-500 ${scrolled ? "opacity-0" : "opacity-100"}`}
           style={{ visibility: scrolled ? "hidden" : "visible", transitionProperty: "opacity, visibility" }}
         >
-          Scroll
+          Scroll for the tour
+          <span aria-hidden className="mt-1 block motion-safe:animate-bounce">↓</span>
         </p>
+      )}
+      {phase === "done" && touring && (
+        <button
+          type="button"
+          data-testid="tour-back"
+          onClick={leaveTour}
+          className="fixed top-3 left-3 z-20 h-11 min-w-11 rounded-full bg-white/10 px-4 text-sm font-medium text-white backdrop-blur transition hover:bg-white/20"
+        >
+          Back
+        </button>
       )}
       {phase === "boot" && <div className="fixed inset-0 z-50 bg-black" aria-hidden />}
       {overlay && (

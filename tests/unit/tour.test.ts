@@ -8,10 +8,13 @@ import { FACTS } from "@/showcase/facts";
 const layout = layoutVenue(parseVenue(cinema));
 
 describe("showcase tour", () => {
-  test("three beats in story order on real seats", () => {
-    expect(TOUR.map((b) => b.seatId)).toEqual(["stalls-F-9", "stalls-A-11", "recliners-L-6"]);
-    expect(TOUR.map((b) => b.recline)).toEqual([0, 0, 1]);
-    expect(TOUR.map((b) => b.lighting)).toEqual(["preshow", "preshow", "film"]);
+  test("five stops in story order on real seats (showcase v2)", () => {
+    expect(TOUR.map((b) => b.seatId)).toEqual(["stalls-F-9", "stalls-A-11", "recliners-L-6", "recliners-L-6", "recliners-L-6"]);
+    expect(TOUR.map((b) => b.recline)).toEqual([0, 0, 1, 1, 1]);
+    expect(TOUR.map((b) => b.lighting)).toEqual(["preshow", "preshow", "film", "film", "film"]);
+    // the figures and "Your turn" are on the cinema screen; the last stop gives the controls back
+    expect(TOUR.map((b) => b.picture)).toEqual(["film", "film", "film", "facts", "yourturn"]);
+    expect(TOUR.map((b) => b.controls)).toEqual([false, false, false, false, true]);
     for (const b of TOUR) expect(layout.seats.some((s) => s.id === b.seatId)).toBe(true);
     expect(RECLINE_DELAY_MS).toBe(1400);
   });

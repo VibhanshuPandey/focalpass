@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { TOUR } from "../../src/showcase/tour";
+import { FACTS } from "../../src/showcase/facts";
 
 type Tour = { mode: "free" | "tour"; beat: number | null };
 const tour = (page: Page) => page.evaluate(() => (window as unknown as { __focalpassOpening: { tour(): Tour } }).__focalpassOpening.tour());
@@ -202,4 +203,74 @@ test("a stage shorter than the window (mobile address bar hidden) is still free 
   await page.evaluate(() => window.scrollTo(0, 0));
   await page.waitForTimeout(300);
   expect(await tour(page)).toEqual({ mode: "free", beat: null });
+});
+
+const pic = (page: Page) => page.evaluate(() => (window.__focalpass as unknown as { picture(): { picture: string } }).picture().picture);
+const inputOff = (page: Page) => page.getByTestId("venue-canvas").evaluate((el) => getComputedStyle(el).pointerEvents === "none");
+
+test("the scroll cue says what scrolling does", async ({ page }) => {
+  await openHome(page);
+  await expect(page.getByTestId("scroll-hint")).toContainText("Scroll for the tour");
+});
+
+test("stop 4 puts the figures on the cinema screen; its card links the three sources", async ({ page }) => {
+  await openHome(page);
+  await cardAt(page, 3);
+  await expect.poll(() => pic(page), { timeout: 5_000 }).toBe("facts");
+  expect(await seatId(page)).toBe("recliners-L-6");
+  const card = page.getByTestId("tour-card-facts");
+  await expect(card).toContainText("other view-from-seat products");
+  for (const f of FACTS) {
+    const a = card.locator(`a[href="${f.url}"]`);
+    await expect(a).toHaveCount(1);
+    await expect(a).toHaveAttribute("target", "_blank");
+    expect(await a.getAttribute("rel")).toContain("noopener");
+  }
+});
+
+test("stop 5: Your turn on the screen and the controls come back by themselves", async ({ page }, info) => {
+  await openHome(page);
+  await cardAt(page, 4);
+  await expect.poll(() => pic(page), { timeout: 5_000 }).toBe("yourturn");
+  await expect.poll(() => inputOff(page)).toBe(false);
+  await expect(page.getByTestId("tour-back")).toHaveCount(0);
+  await expect(page.getByTestId("view-bar")).toBeVisible();
+  if (info.project.name === "desktop") await expect(page.getByTestId("minimap")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Pick any seat" })).toHaveCount(0);
+});
+
+test("scrolling up from stop 5 to stop 4 hides the controls again and keeps Row L", async ({ page }) => {
+  await openHome(page);
+  await cardAt(page, 4);
+  await expect.poll(() => inputOff(page), { timeout: 5_000 }).toBe(false);
+  await cardAt(page, 3);
+  await expect.poll(() => inputOff(page)).toBe(true);
+  await expect.poll(() => pic(page)).toBe("facts");
+  expect(await seatId(page)).toBe("recliners-L-6");
+});
+
+test("a seat picked at stop 5, then back to the top: the overview", async ({ page }) => {
+  await openHome(page);
+  await cardAt(page, 4);
+  await expect.poll(() => inputOff(page), { timeout: 5_000 }).toBe(false);
+  await page.evaluate(() => window.__focalpass!.selectSeat("stalls-C-10"));
+  await expect.poll(() => seatId(page)).toBe("stalls-C-10");
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await expect.poll(() => page.evaluate(() => window.__focalpass!.view().mode), { timeout: 5_000 }).toBe("overview");
+  await expect.poll(() => pic(page)).toBe("scroll");
+});
+
+test("Back during the tour returns to the overview, with no flight after it", async ({ page }) => {
+  await openHome(page);
+  await cardAt(page, 1);
+  await page.waitForTimeout(300); // the stop has started flying
+  await page.getByTestId("tour-back").click();
+  await expect.poll(() => page.evaluate(() => window.scrollY), { timeout: 5_000 }).toBe(0);
+  await expect.poll(() => page.evaluate(() => window.__focalpass!.view().mode)).toBe("overview");
+  await page.waitForTimeout(400);
+  const fly = await page.evaluate(() => window.__focalpass!.fly()?.startMs ?? null);
+  await page.waitForTimeout(800);
+  expect(await page.evaluate(() => window.__focalpass!.fly()?.startMs ?? null)).toBe(fly);
+  expect(await page.evaluate(() => window.__focalpass!.view().mode)).toBe("overview");
+  await expect.poll(() => pic(page)).toBe("scroll");
 });
