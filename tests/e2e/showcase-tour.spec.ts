@@ -145,3 +145,47 @@ test("phone: one finger on the stage scrolls the page", async ({ page }, info) =
   await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(50);
 });
+
+test("a real wheel flick past every card flies only to the last seat", async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop", "mouse wheel");
+  await openHome(page);
+  await page.evaluate(() => {
+    const w = window as unknown as { __seats: string[] };
+    w.__seats = [];
+    const tick = () => {
+      const s = window.__focalpass!.view().seatId ?? "";
+      if (w.__seats[w.__seats.length - 1] !== s) w.__seats.push(s);
+      requestAnimationFrame(tick);
+    };
+    tick();
+  });
+  await page.mouse.move(700, 450);
+  for (let i = 0; i < 14; i++) {
+    await page.mouse.wheel(0, 250);
+    await page.waitForTimeout(16);
+  }
+  await page.waitForTimeout(1500);
+  const seen = await page.evaluate(() => (window as unknown as { __seats: string[] }).__seats);
+  expect(seen).toEqual(["stalls-F-9", "recliners-L-6"]);
+});
+
+test("the tour shows the 3D hall even if the visitor switched to the seat grid at the top", async ({ page }, info) => {
+  test.skip(info.project.name === "desktop", "the 3D/Seats toggle on phones");
+  await openHome(page);
+  await page.getByRole("button", { name: "Seats" }).click();
+  await expect(page.getByTestId("seat-grid")).toBeVisible();
+  await cardAt(page, 0);
+  await expect.poll(() => tour(page)).toEqual({ mode: "tour", beat: 0 });
+  await expect(page.getByTestId("seat-grid")).toBeHidden();
+  await expect(page.getByTestId("venue-canvas")).toBeVisible();
+});
+
+test("a stage shorter than the window (mobile address bar hidden) is still free mode at the top", async ({ page }) => {
+  await openHome(page);
+  // svh < innerHeight, as on a phone whose URL bar has collapsed
+  await page.addStyleTag({ content: "section.sticky { height: calc(100svh - 120px) !important; }" });
+  await page.evaluate(() => window.scrollTo(0, 1));
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.waitForTimeout(300);
+  expect(await tour(page)).toEqual({ mode: "free", beat: null });
+});

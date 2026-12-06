@@ -83,7 +83,9 @@ export function CinemaView({
     if (initialSeat) st.getState().selectSeat(initialSeat);
     return st;
   });
-  const [display, setDisplay] = useState<Display>("3d");
+  const [chosen, setDisplay] = useState<Display>("3d");
+  // the tour drives the 3D camera: never run it behind the seat grid (the visitor may have picked Seats at the top)
+  const display: Display = inputOff ? "3d" : chosen;
   const canWebGL = useSyncExternalStore(noop, hasWebGL, () => true);
   const [sceneFailed, setSceneFailed] = useState(false);
   const webgl = canWebGL && !sceneFailed;

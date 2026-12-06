@@ -6,6 +6,9 @@ import { RECLINE_DELAY_MS, TOUR, tourState, type CardRect } from "./tour";
 
 export type TourView = { mode: "free" | "tour"; beat: number | null };
 
+/** The scroll must rest this long before a new beat's flight starts: a flick through the cards flies once, to where it stops. */
+export const BEAT_SETTLE_MS = 150;
+
 const reducedMotion = () => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /**
@@ -18,6 +21,8 @@ export function useTour(store: ViewStore, cards: RefObject<(HTMLElement | null)[
   const armed = useRef(true);
   const beat = useRef<number | null>(null);
   const timer = useRef(0);
+  const settle = useRef(0);
+  const applied = useRef<number | null>(null);
 
   const apply = useCallback(
     (i: number) => {
@@ -48,11 +53,22 @@ export function useTour(store: ViewStore, cards: RefObject<(HTMLElement | null)[
         const r = el?.getBoundingClientRect();
         return r ? { top: r.top, bottom: r.bottom } : { top: Infinity, bottom: Infinity };
       });
-      const h = window.innerHeight;
+      // the stage's own height (the cards start right below it), not the window's: on phones the window grows
+      // past 100svh when the address bar collapses, which would put card 1 "on screen" at the very top
+      const stageH = cards.current?.[0]?.parentElement?.offsetTop || window.innerHeight;
+      const h = Math.min(window.innerHeight, stageH);
       if (!armed.current && tourState(rects, h, true).mode === "free") armed.current = true;
       const s = tourState(rects, h, armed.current);
-      if (s.beat !== null && s.beat !== beat.current) apply(s.beat);
       beat.current = s.beat;
+      // every scroll restarts the wait; once the page rests, fly to the beat it rests on (if it is a new one)
+      window.clearTimeout(settle.current);
+      settle.current = window.setTimeout(() => {
+        const b = beat.current;
+        if (b !== null && b !== applied.current) {
+          applied.current = b;
+          apply(b);
+        } else if (b === null) applied.current = null;
+      }, BEAT_SETTLE_MS);
       setView((v) => (v.mode === s.mode && v.beat === s.beat ? v : s));
     };
     const on = () => {
@@ -66,12 +82,16 @@ export function useTour(store: ViewStore, cards: RefObject<(HTMLElement | null)[
       window.removeEventListener("scroll", on);
       window.removeEventListener("resize", on);
       window.clearTimeout(timer.current);
+      window.clearTimeout(settle.current);
     };
   }, [enabled, cards, apply]);
 
   const disarm = useCallback(() => {
+    window.clearTimeout(settle.current);
+    window.clearTimeout(timer.current);
     armed.current = false;
     beat.current = null;
+    applied.current = null;
     setView({ mode: "free", beat: null });
   }, []);
 

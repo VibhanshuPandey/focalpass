@@ -52,9 +52,16 @@ test("Your turn hands the hall back without replaying the tour", async ({ page }
 test("keyboard: Your turn is reachable and lands focus on the stage controls", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop", "keyboard");
   await openHome(page);
-  const btn = page.getByRole("button", { name: "Pick any seat" });
-  await btn.scrollIntoViewIfNeeded();
-  await btn.focus();
+  // reach it with Tab from the last source link, as a keyboard visitor would
+  const last = page.getByTestId("fact").nth(2).getByRole("link");
+  await last.scrollIntoViewIfNeeded();
+  await last.focus();
+  let found = false;
+  for (let i = 0; i < 4 && !found; i++) {
+    await page.keyboard.press("Tab");
+    found = await page.evaluate(() => document.activeElement?.textContent === "Pick any seat");
+  }
+  expect(found).toBe(true);
   await page.keyboard.press("Enter");
   await expect.poll(() => page.evaluate(() => window.scrollY), { timeout: 5_000 }).toBe(0);
   await expect.poll(() => page.evaluate(() => !!document.activeElement?.closest('[data-testid="view-bar"]'))).toBe(true);
