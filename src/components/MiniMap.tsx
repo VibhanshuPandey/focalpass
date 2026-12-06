@@ -26,7 +26,7 @@ type Props = {
 };
 
 /** Top-down seat dots in hall metres (x across, z away from the screen, so the screen sits on top). */
-export function MiniMapSvg({ venue, layout, store, occupancy, scores, onPick, hover = true, className = "" }: Props & { hover?: boolean; className?: string }) {
+export function MiniMapSvg({ venue, layout, store, occupancy, scores, onPick, hover = true, className = "", onHot }: Props & { hover?: boolean; className?: string; onHot?: (seat: Seat | null) => void }) {
   const mode = useStore(store, (s) => s.mode);
   const sectionId = useStore(store, (s) => s.sectionId);
   const seatId = useStore(store, (s) => s.seatId);
@@ -34,7 +34,11 @@ export function MiniMapSvg({ venue, layout, store, occupancy, scores, onPick, ho
   const box = useMemo(() => mapBox(layout), [layout]);
   const top = useMemo(() => (scores ? topSeatIds(scores) : null), [scores]);
   const svg = useRef<SVGSVGElement>(null);
-  const [hot, setHot] = useState<Seat | null>(null);
+  const [hot, setHotState] = useState<Seat | null>(null);
+  const setHot = (s: Seat | null) => {
+    setHotState(s);
+    onHot?.(s);
+  };
 
   const toHall = (e: React.PointerEvent | React.MouseEvent) => {
     const m = svg.current?.getScreenCTM();
@@ -88,11 +92,6 @@ export function MiniMapSvg({ venue, layout, store, occupancy, scores, onPick, ho
       {hot && hot.id !== seatId && (
         <circle cx={hot.position[0]} cy={hot.position[2]} r={0.4} fill="none" stroke="#ffffff" strokeWidth={0.12} pointerEvents="none" />
       )}
-      {hover && hot && (
-        <text x={box.minX + 0.3} y={box.maxZ - 0.3} fontSize={0.8} fill="#ffffff" pointerEvents="none">
-          {`Row ${hot.row} · Seat ${hot.number}${scores?.seats[hot.id] ? ` · view ${scores.seats[hot.id].score}` : ""}`}
-        </text>
-      )}
     </svg>
   );
 }
@@ -107,6 +106,7 @@ const chip = (on: boolean) =>
  */
 export function MiniMap(props: Props) {
   const [open, setOpen] = useState(true);
+  const [hot, setHot] = useState<Seat | null>(null);
   const bestOnly = useStore(props.store, (s) => s.bestOnly);
   if (!open)
     return (
@@ -140,8 +140,13 @@ export function MiniMap(props: Props) {
       {/* Height capped to the stage: below the view bar and above the dock + toggle (~19rem in all), so short
           screens (landscape phones, 600 px laptops) shrink the map instead of running it into the dock. */}
       <div className="mt-2">
-        <MiniMapSvg {...props} className="max-h-[calc(100svh-19rem)]" />
+        <MiniMapSvg {...props} onHot={setHot} className="max-h-[calc(100svh-21rem)]" />
       </div>
+      {/* The hovered seat's readout sits on its own line under the map (it used to be drawn inside the map, over the
+          back rows); the line is always there so the panel does not jump as the pointer moves (Proximity). */}
+      <p data-testid="minimap-hot" aria-live="polite" className="mt-1 h-5 truncate pl-1 text-xs text-white/85">
+        {hot ? `Row ${hot.row} · Seat ${hot.number}${props.scores?.seats[hot.id] ? ` · view ${props.scores.seats[hot.id].score}` : ""}` : <span className="text-white/45">Point at a seat</span>}
+      </p>
     </div>
   );
 }
