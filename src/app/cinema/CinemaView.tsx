@@ -52,6 +52,8 @@ type CinemaViewProps = {
   inputOff?: boolean;
   /** The pinned stage scrolled fully out of view, or back (sticky stage only). */
   onStageVisible?: (visible: boolean) => void;
+  /** At the top level, Back leaves for this page (the full cinema page passes the home page). */
+  homeHref?: string;
 };
 
 export function CinemaView({
@@ -68,6 +70,7 @@ export function CinemaView({
   touch = "default",
   inputOff = false,
   onStageVisible,
+  homeHref,
 }: CinemaViewProps = {}) {
   const pinRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLElement>(null);
@@ -162,7 +165,7 @@ export function CinemaView({
             <MiniMapPhone venue={venue} layout={layout} store={store} occupancy={occupancy} scores={scores} onPick={(seat) => store.getState().selectSeat(seat.id)} />
           </>
         )}
-        {!uiHidden && <ViewBar venue={venue} layout={layout} store={store} in3d={webgl && display === "3d"} scores={scores} lookHint={lookHint} />}
+        {!uiHidden && <ViewBar venue={venue} layout={layout} store={store} in3d={webgl && display === "3d"} scores={scores} lookHint={lookHint} homeHref={homeHref} />}
         {uiHidden ? null : webgl ? (
           <div className="pointer-events-none absolute inset-x-0 bottom-4 z-10 flex flex-col items-center gap-2">
             {showDock && <SeatDock layout={layout} store={store} />}

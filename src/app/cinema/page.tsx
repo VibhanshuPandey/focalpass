@@ -4,5 +4,5 @@ import { CinemaView } from "./CinemaView";
 export const metadata: Metadata = { title: "Grand Cinema · FocalPass" };
 
 export default function CinemaPage() {
-  return <CinemaView />;
+  return <CinemaView homeHref="/" />;
 }

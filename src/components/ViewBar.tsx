@@ -12,9 +12,10 @@ const titleCase = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 /** Top bar: Back on the left (thumb/mouse start point), what you are looking at in the middle. */
 /** lookHint: how to look around in a seat view, worded for the input that does it there. */
-type Props = { venue: Venue; layout: Layout; store: ViewStore; in3d: boolean; scores?: Scores | null; lookHint?: string };
+/** homeHref: at the top level (the whole hall), Back leaves for this page instead of hiding (the full cinema -> home). */
+type Props = { venue: Venue; layout: Layout; store: ViewStore; in3d: boolean; scores?: Scores | null; lookHint?: string; homeHref?: string };
 
-export function ViewBar({ venue, layout, store, in3d, scores, lookHint = "drag to look around" }: Props) {
+export function ViewBar({ venue, layout, store, in3d, scores, lookHint = "drag to look around", homeHref }: Props) {
   const mode = useStore(store, (s) => s.mode);
   const sectionId = useStore(store, (s) => s.sectionId);
   const seatId = useStore(store, (s) => s.seatId);
@@ -45,14 +46,21 @@ export function ViewBar({ venue, layout, store, in3d, scores, lookHint = "drag t
       tabIndex={-1}
       className="pointer-events-none absolute inset-x-0 top-0 z-10 flex items-center gap-3 bg-gradient-to-b from-black/80 via-black/50 to-transparent p-3 pb-8"
     >
-      <button
-        type="button"
-        onClick={back}
-        disabled={mode === "overview"}
-        className="pointer-events-auto h-11 min-w-11 rounded-full bg-white/10 px-4 text-sm font-medium text-white backdrop-blur transition hover:bg-white/20 disabled:opacity-0"
-      >
-        Back
-      </button>
+      {mode === "overview" && homeHref ? (
+        // the top of this page: Back goes to where the visitor came from (Jakob's law: Back is always top-left)
+        <a href={homeHref} className="pointer-events-auto flex h-11 min-w-11 items-center rounded-full bg-white/10 px-4 text-sm font-medium text-white backdrop-blur transition hover:bg-white/20">
+          Back
+        </a>
+      ) : (
+        <button
+          type="button"
+          onClick={back}
+          disabled={mode === "overview"}
+          className="pointer-events-auto h-11 min-w-11 rounded-full bg-white/10 px-4 text-sm font-medium text-white backdrop-blur transition hover:bg-white/20 disabled:opacity-0"
+        >
+          Back
+        </button>
+      )}
       <div className="min-w-0 flex-1 text-white" aria-live="polite">
         <p className="truncate text-base font-semibold [text-shadow:0_1px_3px_rgba(0,0,0,0.9)]">{title}</p>
         {/* sits over a bright ceiling in seat view: near-white plus a soft shadow keeps it readable */}

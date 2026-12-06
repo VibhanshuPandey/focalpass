@@ -47,7 +47,8 @@ test("Back goes seat -> section -> overview", async ({ page }) => {
   expect(await page.evaluate(() => window.__focalpass!.view().mode)).toBe("section");
   await back.click();
   expect(await page.evaluate(() => window.__focalpass!.view().mode)).toBe("overview");
-  await expect(back).toBeDisabled();
+  // the top of the full cinema: Back now leaves for the home page (owner 2026-12-06)
+  await expect(page.getByTestId("view-bar").getByRole("link", { name: "Back" })).toHaveAttribute("href", "/");
 });
 
 test("clicking a section then a seat with the mouse works", async ({ page }) => {
