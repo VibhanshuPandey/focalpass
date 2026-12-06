@@ -1,0 +1,55 @@
+import type { RefObject } from "react";
+import type { Scores } from "@/venue/scores";
+import type { TourBeat } from "./tour";
+
+type Props = {
+  beats: readonly TourBeat[];
+  cardRefs: RefObject<(HTMLElement | null)[]>;
+  scores: Scores | null;
+  /** class name of the display face (Big Shoulders, loaded by the opening) */
+  display: string;
+};
+
+/**
+ * The caption cards that scroll over the pinned hall, one screen tall each. Text sits low and to the left on
+ * desktop and at the bottom on phones, under the seat's view of the screen (the screen fills the upper part of a
+ * seat view), so the card never covers what it is talking about. Proximity: number, seat and line in one block;
+ * Von Restorff: only the bad seat carries a warning line.
+ */
+export function TourCards({ beats, cardRefs, scores, display }: Props) {
+  return (
+    <div className="pointer-events-none relative z-10">
+      {beats.map((b, i) => {
+        const s = scores?.seats[b.seatId];
+        return (
+          <section
+            key={b.id}
+            data-testid={`tour-card-${b.id}`}
+            ref={(el) => {
+              if (cardRefs.current) cardRefs.current[i] = el;
+            }}
+            className="flex min-h-svh items-end px-4 pb-28 md:items-center md:px-16 md:pb-0"
+          >
+            <div className="pointer-events-auto w-full max-w-sm rounded-2xl bg-[#0b0d12]/75 p-5 text-white ring-1 ring-white/10 backdrop-blur-md md:mt-[28svh]">
+              <p className="text-xs font-medium tracking-[0.2em] text-white/55 uppercase">
+                {i + 1} / {beats.length}
+              </p>
+              <h2 className={`${display} mt-1 text-3xl font-extrabold tracking-wide uppercase md:text-4xl`}>{b.title}</h2>
+              <p className="mt-2 text-base leading-6 text-white/85">{b.body}</p>
+              {s && b.id === "too-close" && (
+                <p data-testid="tour-score" className="mt-3 text-sm font-semibold text-[#f5a142]">
+                  View {s.score} · {s.flags.join(" · ")}
+                </p>
+              )}
+              {s && b.id === "best-seat" && (
+                <p data-testid="tour-score" className="mt-3 text-sm font-semibold text-[#f5c542]">
+                  View {s.score} · best in the house
+                </p>
+              )}
+            </div>
+          </section>
+        );
+      })}
+    </div>
+  );
+}

@@ -11,9 +11,10 @@ import type { Scores } from "@/venue/scores";
 const titleCase = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 /** Top bar: Back on the left (thumb/mouse start point), what you are looking at in the middle. */
-type Props = { venue: Venue; layout: Layout; store: ViewStore; in3d: boolean; scores?: Scores | null };
+/** lookHint: how to look around in a seat view, worded for the input that does it there. */
+type Props = { venue: Venue; layout: Layout; store: ViewStore; in3d: boolean; scores?: Scores | null; lookHint?: string };
 
-export function ViewBar({ venue, layout, store, in3d, scores }: Props) {
+export function ViewBar({ venue, layout, store, in3d, scores, lookHint = "drag to look around" }: Props) {
   const mode = useStore(store, (s) => s.mode);
   const sectionId = useStore(store, (s) => s.sectionId);
   const seatId = useStore(store, (s) => s.seatId);
@@ -33,7 +34,7 @@ export function ViewBar({ venue, layout, store, in3d, scores }: Props) {
     title = `${titleCase(seat.category)} · Row ${seat.row} · Seat ${seat.number}`;
     const price = cat ? `₹${cat.price}` : "";
     const notes = accessNotes(seat);
-    hint = (in3d ? [price, ...notes, "drag to look around"] : [price, ...notes]).filter(Boolean).join(" · ");
+    hint = (in3d ? [price, ...notes, lookHint] : [price, ...notes]).filter(Boolean).join(" · ");
   }
   const sc = mode === "seat" && seat ? scores?.seats[seat.id] : undefined;
   const scoreLine = sc ? [`View score ${sc.score}`, ...flagWords(sc.flags)].join(" · ") : null;

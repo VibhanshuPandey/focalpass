@@ -38,6 +38,8 @@ type Props = {
   onReady?: () => void;
   /** Stop drawing (the view is covered). */
   paused?: boolean;
+  /** "scroll": one finger always scrolls the page and two fingers look around in seat view (the home page). */
+  touch?: "default" | "scroll";
 };
 type SceneProps = Omit<Props, "className" | "onFail" | "paused">;
 type Refs = {
@@ -86,11 +88,11 @@ export function VenueScene(props: Props) {
   );
 }
 
-function VenueCanvas({ venue, layout, store, occupancy, className, onFail, onReady, paused = false }: Props) {
+function VenueCanvas({ venue, layout, store, occupancy, className, onFail, onReady, paused = false, touch = "default" }: Props) {
   const mode = useStore(store, (s) => s.mode);
   return (
     // data-touch drives touch-action in globals.css: one-finger swipes scroll the page except in seat view.
-    <div className={className} data-testid="venue-canvas" data-touch={mode === "seat" ? "look" : "scroll"}>
+    <div className={className} data-testid="venue-canvas" data-touch={mode === "seat" && touch === "default" ? "look" : "scroll"}>
       <Canvas
         dpr={[1, 2]}
         frameloop={paused ? "never" : "always"}
@@ -109,14 +111,14 @@ function VenueCanvas({ venue, layout, store, occupancy, className, onFail, onRea
         }
       >
         <color attach="background" args={["#0b0d12"]} />
-        <Scene venue={venue} layout={layout} store={store} occupancy={occupancy} onReady={onReady} />
+        <Scene venue={venue} layout={layout} store={store} occupancy={occupancy} onReady={onReady} touch={touch} />
         <DevTools />
       </Canvas>
     </div>
   );
 }
 
-function Scene({ venue, layout, store, occupancy, onReady }: SceneProps) {
+function Scene({ venue, layout, store, occupancy, onReady, touch = "default" }: SceneProps) {
   const mode = useStore(store, (s) => s.mode);
   const script = useStore(store, (s) => s.script);
   const cut = useStore(store, (s) => s.cut);
@@ -199,7 +201,7 @@ function Scene({ venue, layout, store, occupancy, onReady }: SceneProps) {
         </Suspense>
       </KitBoundary>
       <PortBeam venue={venue} script={script} />
-      <CameraRig pose={pose} lookAround={mode === "seat"} script={script} cut={cut} bounds={bounds} />
+      <CameraRig pose={pose} lookAround={mode === "seat"} script={script} cut={cut} bounds={bounds} touch={touch} />
       <TestHooks venue={venue} layout={layout} store={store} occupancy={occupancy} kitRef={kitRef} seatApi={seatApi} hallApi={hallApi} lightApi={lightApi} screenApi={screenApi} audienceApi={audienceApi} markersApi={markersApi} />
     </>
   );

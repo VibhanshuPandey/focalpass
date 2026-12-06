@@ -11,7 +11,7 @@ import type { Box } from "@/venue/bounds";
 type CameraControlsImpl = CameraControls;
 
 /** bounds: where the free camera may be (hallInterior); orbit and zoom stop at its walls (owner 2026-12-06). */
-type Props = { pose: CameraPose; lookAround: boolean; script?: CameraScript | null; cut?: number; bounds?: Box };
+type Props = { pose: CameraPose; lookAround: boolean; script?: CameraScript | null; cut?: number; bounds?: Box; touch?: "default" | "scroll" };
 
 const LOOK_AHEAD = 0.1;
 /** Metres between the views' box (hallInterior) and the collider walls; less than every inset in bounds.ts. */
@@ -36,7 +36,7 @@ type Flight = { record: FlyRecord; end: [number, number, number, number, number,
  * path. In seat view the orbit target sits just ahead of the eye, so dragging turns the head instead of
  * circling the screen.
  */
-export function CameraRig({ pose, lookAround, script = null, cut = 0, bounds }: Props) {
+export function CameraRig({ pose, lookAround, script = null, cut = 0, bounds, touch = "default" }: Props) {
   // The hall's inside as one invisible collider: camera-controls casts from the target to the camera and stops
   // the camera at the first wall it meets (BackSide: seen from inside, the faces point inward). Never rendered.
   const walls = useMemo(() => {
@@ -114,10 +114,14 @@ export function CameraRig({ pose, lookAround, script = null, cut = 0, bounds }: 
     c.truckSpeed = 0;
     c.dollySpeed = lookAround ? 0 : 0.6;
     fovTarget.current = pose.fov;
-    // Touch: in overview/section one finger scrolls the page (two fingers orbit); in seat view one finger looks around.
+    // Touch: in overview/section one finger scrolls the page (two fingers orbit); in seat view one finger looks
+    // around, except where the page must scroll past the stage (home, touch "scroll"): there two fingers look around.
     const { ACTION } = CCImpl;
-    c.touches.one = lookAround ? ACTION.TOUCH_ROTATE : ACTION.NONE;
-    c.touches.two = lookAround ? ACTION.NONE : ACTION.TOUCH_DOLLY_ROTATE;
+    const oneLooks = lookAround && touch === "default";
+    c.touches.one = oneLooks ? ACTION.TOUCH_ROTATE : ACTION.NONE;
+    c.touches.two = lookAround ? (oneLooks ? ACTION.NONE : ACTION.TOUCH_ROTATE) : ACTION.TOUCH_DOLLY_ROTATE;
+    // the wheel scrolls the page where the stage fills the screen (home): it must never trap the scroll
+    c.mouseButtons.wheel = touch === "scroll" ? ACTION.NONE : ACTION.DOLLY;
 
     if (animate && lookAround) {
       const from: CameraPose = {
@@ -139,7 +143,7 @@ export function CameraRig({ pose, lookAround, script = null, cut = 0, bounds }: 
       cam.updateProjectionMatrix();
     }
     void c.setLookAt(px, py, pz, tx, ty, tz, animate);
-  }, [pose, lookAround, get, cut, walls, bounds]);
+  }, [pose, lookAround, get, cut, walls, bounds, touch]);
 
   useFrame((state, dt) => {
     const camera = state.camera as PerspectiveCamera;

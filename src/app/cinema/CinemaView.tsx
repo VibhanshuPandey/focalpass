@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import cinemaData from "@/venue/venues/grand-cinema.json";
 import { parseVenue } from "@/venue/schema";
 import { layoutVenue, type Seat } from "@/venue/layout";
@@ -25,7 +25,7 @@ const venueScores = loadScores(cinemaData, undefined, { venue, layout });
 const noop = () => () => {};
 
 /** The venue the cinema page shows (the home page's opening drives the same one). */
-export const cinema = { venue, layout } as const;
+export const cinema = { venue, layout, scores: venueScores } as const;
 
 type CinemaViewProps = {
   /** "split" (default): on phones the 3D stage is 72svh so the page scrolls; "full": the stage fills the screen. */
@@ -41,9 +41,43 @@ type CinemaViewProps = {
   paused?: boolean;
   /** Called once when the 3D view is unavailable or fails and the seat grid takes over. */
   onFallback?: () => void;
+  /** The stage stays pinned (sticky) while `overlay` scrolls over it (the home page's tour cards). */
+  stickyStage?: boolean;
+  overlay?: ReactNode;
+  /** Rendered after the stage instead of the venue notes. */
+  after?: ReactNode;
+  /** "scroll": one finger scrolls the page in every view (the home page, where the stage is a full screen). */
+  touch?: "default" | "scroll";
+  /** The stage ignores pointer input (the tour drives the camera). */
+  inputOff?: boolean;
+  /** The pinned stage scrolled fully out of view, or back (sticky stage only). */
+  onStageVisible?: (visible: boolean) => void;
 };
 
-export function CinemaView({ stage = "split", initialSeat, uiHidden = false, onReady, store: given, paused = false, onFallback }: CinemaViewProps = {}) {
+export function CinemaView({
+  stage = "split",
+  initialSeat,
+  uiHidden = false,
+  onReady,
+  store: given,
+  paused = false,
+  onFallback,
+  stickyStage = false,
+  overlay,
+  after,
+  touch = "default",
+  inputOff = false,
+  onStageVisible,
+}: CinemaViewProps = {}) {
+  const pinRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = pinRef.current;
+    if (!el || !onStageVisible) return;
+    // the pinned block (stage + cards) has left the screen: stop drawing the 3D view
+    const io = new IntersectionObserver(([e]) => onStageVisible(e.isIntersecting), { threshold: 0 });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [onStageVisible]);
   const [store] = useState(() => {
     const st = given ?? createViewStore(layout);
     if (initialSeat) st.getState().selectSeat(initialSeat);
@@ -57,6 +91,9 @@ export function CinemaView({ stage = "split", initialSeat, uiHidden = false, onR
   const mode = useStore(store, (s) => s.mode);
   const showDock = webgl && display === "3d" && mode === "seat";
   const [scores, setScores] = useState(venueScores);
+  // where one finger scrolls the page (touch "scroll"), touch screens look around with two fingers
+  const coarse = useSyncExternalStore(noop, () => window.matchMedia("(pointer: coarse)").matches, () => false);
+  const lookHint = touch === "scroll" && coarse ? "two fingers to look around" : "drag to look around";
   useEffect(() => {
     if (!webgl) onFallback?.();
   }, [webgl, onFallback]);
@@ -80,17 +117,19 @@ export function CinemaView({ stage = "split", initialSeat, uiHidden = false, onR
   return (
     <main className="min-h-dvh bg-[#0b0d12] text-white">
       {/* Phones: 72svh stage (svh, not dvh: the URL bar must not resize the 3D view) so the page always has room to scroll; desktop: full screen. */}
-      <section className={`relative w-full overflow-hidden ${stage === "full" ? "h-svh" : "h-[72svh] md:h-svh"}`}>
+      <div ref={pinRef} className={stickyStage ? "relative" : "contents"}>
+      <section className={`${stickyStage ? "sticky top-0" : "relative"} w-full overflow-hidden ${stage === "full" ? "h-svh" : "h-[72svh] md:h-svh"}`}>
         {webgl && (
           <VenueScene
             venue={venue}
             layout={layout}
             store={store}
             occupancy={occupancy}
-            className={display === "3d" ? "absolute inset-0" : "hidden"}
+            className={display === "3d" ? `absolute inset-0 ${inputOff ? "pointer-events-none" : ""}` : "hidden"}
             onFail={() => setSceneFailed(true)}
             onReady={onReady}
             paused={paused}
+            touch={touch}
           />
         )}
         {showGrid && (
@@ -110,7 +149,7 @@ export function CinemaView({ stage = "split", initialSeat, uiHidden = false, onR
             <MiniMapPhone venue={venue} layout={layout} store={store} occupancy={occupancy} scores={scores} onPick={(seat) => store.getState().selectSeat(seat.id)} />
           </>
         )}
-        {!uiHidden && <ViewBar venue={venue} layout={layout} store={store} in3d={webgl && display === "3d"} scores={scores} />}
+        {!uiHidden && <ViewBar venue={venue} layout={layout} store={store} in3d={webgl && display === "3d"} scores={scores} lookHint={lookHint} />}
         {uiHidden ? null : webgl ? (
           <div className="pointer-events-none absolute inset-x-0 bottom-4 z-10 flex flex-col items-center gap-2">
             {showDock && <SeatDock layout={layout} store={store} />}
@@ -122,7 +161,10 @@ export function CinemaView({ stage = "split", initialSeat, uiHidden = false, onR
           </p>
         )}
       </section>
+      {overlay}
+      </div>
 
+      {after ?? (
       <section className="mx-auto flex min-h-[45dvh] max-w-3xl flex-col gap-4 px-5 py-8">
         <h2 className="text-lg font-semibold">{venue.name}</h2>
         <PriceLegend venue={venue} />
@@ -131,6 +173,7 @@ export function CinemaView({ stage = "split", initialSeat, uiHidden = false, onR
           classic seat map.
         </p>
       </section>
+      )}
     </main>
   );
 }

@@ -9,6 +9,9 @@ import { hasWebGL } from "@/lib/webgl";
 import { BEATS, OPENING_SEAT, OVERLAP, barsAt, filmCheck, holdState, phaseAt, type OpeningPhase } from "./timeline";
 import { createOpeningAudio, loadOpeningAudio, type OpeningAudio } from "./audio";
 import { hasSeenOpening, markOpeningSeen, openingMuted, prefersReducedMotion, setOpeningMuted } from "./useFirstVisit";
+import { TOUR } from "@/showcase/tour";
+import { useTour } from "@/showcase/useTour";
+import { TourCards } from "@/showcase/TourCards";
 
 // adjustFontFallback off: Next has no size-adjust metrics for this family (it warns otherwise); only button labels use it
 const display = Big_Shoulders({ subsets: ["latin"], weight: ["500", "800"], adjustFontFallback: false });
@@ -61,6 +64,9 @@ export function OpeningHome() {
   const barTop = useRef<HTMLDivElement>(null);
   const barBottom = useRef<HTMLDivElement>(null);
   const [videoOut, setVideoOut] = useState(false);
+  const cardRefs = useRef<(HTMLElement | null)[]>([]);
+  const [stageVisible, setStageVisible] = useState(true);
+  const [scrolled, setScrolled] = useState(false);
   const live = useRef(false);
   const s = useRef({
     phase: "boot" as Phase,
@@ -373,6 +379,36 @@ export function OpeningHome() {
     return () => window.removeEventListener("resize", put);
   }, [phase, aspect, placeBars]);
 
+  // the guided tour below the opening (docs/superpowers/specs/2026-12-06-showcase-page-design.md)
+  const tour = useTour(store, cardRefs, phase === "done");
+  const tourRef = useRef(tour);
+  useEffect(() => {
+    tourRef.current = tour;
+  }, [tour]);
+  useEffect(() => {
+    if (!hooksOn) return;
+    const w = window as unknown as { __focalpassOpening?: Record<string, unknown> };
+    if (w.__focalpassOpening) w.__focalpassOpening.tour = () => ({ mode: tourRef.current.mode, beat: tourRef.current.beat });
+  }, []);
+  // nothing scrolls under the film: the tour must not start (or the page move) before the opening is done
+  useEffect(() => {
+    if (phase === "done") return;
+    const html = document.documentElement;
+    const before = html.style.overflow;
+    html.style.overflow = "hidden";
+    return () => {
+      html.style.overflow = before;
+    };
+  }, [phase]);
+  // the Scroll hint goes once the visitor has scrolled (Zeigarnik: it only has to start them)
+  useEffect(() => {
+    if (phase !== "done") return;
+    const on = () => setScrolled(window.scrollY > 40);
+    on();
+    window.addEventListener("scroll", on, { passive: true });
+    return () => window.removeEventListener("scroll", on);
+  }, [phase]);
+
   const toggleMute = () => {
     const m = !muted;
     setMuted(m);
@@ -387,12 +423,27 @@ export function OpeningHome() {
       <CinemaView
         stage="full"
         initialSeat={OPENING_SEAT}
-        uiHidden={phase !== "done"}
+        uiHidden={phase !== "done" || tour.mode === "tour"}
         onReady={onReady}
         store={store}
-        paused={paused}
+        paused={paused || !stageVisible}
         onFallback={onFallback}
+        stickyStage
+        touch="scroll"
+        inputOff={tour.mode === "tour"}
+        onStageVisible={setStageVisible}
+        overlay={<TourCards beats={TOUR} cardRefs={cardRefs} scores={cinema.scores} display={display.className} />}
       />
+      {phase === "done" && (
+        <p
+          data-testid="scroll-hint"
+          aria-hidden={scrolled}
+          className={`${display.className} pointer-events-none fixed inset-x-0 bottom-[9.5rem] z-20 text-center text-sm font-medium tracking-[0.3em] text-white/70 uppercase transition-opacity duration-500 ${scrolled ? "opacity-0" : "opacity-100"}`}
+          style={{ visibility: scrolled ? "hidden" : "visible", transitionProperty: "opacity, visibility" }}
+        >
+          Scroll
+        </p>
+      )}
       {phase === "boot" && <div className="fixed inset-0 z-50 bg-black" aria-hidden />}
       {overlay && (
         <div data-testid="opening" className={`${display.className} pointer-events-none fixed inset-0 z-50`}>
