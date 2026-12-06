@@ -12,6 +12,7 @@ import { hasSeenOpening, markOpeningSeen, openingMuted, prefersReducedMotion, se
 import { TOUR } from "@/showcase/tour";
 import { useTour } from "@/showcase/useTour";
 import { TourCards } from "@/showcase/TourCards";
+import { Sections } from "@/showcase/Sections";
 
 // adjustFontFallback off: Next has no size-adjust metrics for this family (it warns otherwise); only button labels use it
 const display = Big_Shoulders({ subsets: ["latin"], weight: ["500", "800"], adjustFontFallback: false });
@@ -409,6 +410,19 @@ export function OpeningHome() {
     return () => window.removeEventListener("scroll", on);
   }, [phase]);
 
+  // Your turn: back to the top in free mode, without replaying the tour on the way up, focus on the stage controls
+  const yourTurn = useCallback(() => {
+    tourRef.current.disarm();
+    window.scrollTo({ top: 0, behavior: prefersReducedMotion() ? "auto" : "smooth" });
+    const t0 = performance.now();
+    const land = () => {
+      const bar = document.querySelector<HTMLElement>('[data-testid="view-bar"] button, [data-testid="view-bar"] a');
+      if (window.scrollY <= 1 && bar) return bar.focus();
+      if (performance.now() - t0 < 4000) requestAnimationFrame(land);
+    };
+    requestAnimationFrame(land);
+  }, []);
+
   const toggleMute = () => {
     const m = !muted;
     setMuted(m);
@@ -433,6 +447,7 @@ export function OpeningHome() {
         inputOff={tour.mode === "tour"}
         onStageVisible={setStageVisible}
         overlay={<TourCards beats={TOUR} cardRefs={cardRefs} scores={cinema.scores} display={display.className} />}
+        after={<Sections display={display.className} onTurn={yourTurn} />}
       />
       {phase === "done" && (
         <p

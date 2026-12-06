@@ -25,6 +25,8 @@ export type Hooks = {
   cameraRest(): boolean;
   hallInstances(): Record<string, number> | null;
   renderInfo(): { calls: number; triangles: number };
+  /** frames drawn so far (stops while the canvas is paused) */
+  frame(): number;
   portBeam(): { meshes: number; opacity: number };
   setPortBeamVisible(v: boolean): void;
   setLighting(state: "preshow" | "trailers" | "film"): void;
