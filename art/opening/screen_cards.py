@@ -50,8 +50,8 @@ def centered(d, text, f, cx, cy, fill, spacing=0):
 def scroll():
     img = base()
     d = ImageDraw.Draw(img)
-    tracked(d, "SCROLL TO TAKE A SEAT", font(122, 800), H * 0.42, 6, INK)
-    tracked(d, "A SHORT TOUR: YOUR SEAT, A BAD ONE, THE BEST ONE", font(34, 500), H * 0.6, 6, QUIET)
+    tracked(d, "SCROLL TO TAKE A SEAT", font(122, 800), H * 0.4, 6, INK)
+    tracked(d, "A SHORT TOUR OF THE SEATS", font(58, 600), H * 0.6, 5, QUIET)
     # a down chevron under the line
     cx, cy, s = W / 2, H * 0.76, 34
     d.line((cx - s, cy - s / 2, cx, cy + s / 2, cx + s, cy - s / 2), fill=GOLD, width=9, joint="curve")
@@ -59,14 +59,15 @@ def scroll():
 
 
 def facts():
+    # every line must read from the back row on a phone: big, few words (owner 2026-12-06: the small lines did not)
     img = base()
     d = ImageDraw.Draw(img)
-    tracked(d, "MEASURED BY OTHER VIEW-FROM-SEAT PRODUCTS", font(30, 500), H * 0.2, 6, QUIET)
-    cols = [("+7.6%", "MORE BOOKINGS"), ("1 TIER", "BETTER SEATS BOOKED"), ("~0", "REFUND REQUESTS")]
+    tracked(d, "MEASURED BY OTHER PRODUCTS", font(54, 600), H * 0.18, 6, QUIET)
+    cols = [("+7.6%", "BOOKINGS"), ("1 TIER", "BETTER SEATS"), ("~0", "REFUNDS")]
     for i, (fig, lab) in enumerate(cols):
         cx = W * (0.3 + 0.2 * i)
-        centered(d, fig, font(150, 800), cx, H * 0.48, GOLD)
-        centered(d, lab, font(34, 600), cx, H * 0.68, INK, spacing=3)
+        centered(d, fig, font(170, 800), cx, H * 0.47, GOLD)
+        centered(d, lab, font(60, 700), cx, H * 0.72, INK, spacing=2)
     finish(img, "facts")
 
 
@@ -76,7 +77,7 @@ def yourturn():
     tracked(d, "YOUR TURN", font(220, 800), H * 0.45, 22, INK)
     rule_y = H * 0.64
     d.line((W * 0.45, rule_y, W * 0.55, rule_y), fill=(160, 140, 112), width=3)
-    tracked(d, "PICK ANY SEAT ON THE MAP", font(40, 500), H * 0.73, 8, QUIET)
+    tracked(d, "PICK ANY SEAT ON THE MAP", font(64, 600), H * 0.75, 5, QUIET)
     finish(img, "yourturn")
 
 
