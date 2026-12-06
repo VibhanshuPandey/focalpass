@@ -52,14 +52,14 @@ How it was built (tools, Blender, the inspector, tech stack, test counts), prici
 4. **Your turn** (new). A button that scrolls back up into the hall and hands the visitor the normal seat view (seat map, dock, any seat), plus a link to /cinema.
 5. **Signature** (new). "Built by Vibhanshu Pandey", link to vibhanshupandey.com. No contact form.
 
-Phones: same order. The beats run in the phone stage (72svh, as the seat view does today); captions sit below the stage instead of over it if they would cover the view. The phone seat-map thumbnail and dock stay hidden during the beats (they belong to "your turn").
+Phones: same order, same full-height stage (see "How the hall behaves"). The phone seat-map thumbnail and dock stay hidden during the beats (they belong to "your turn").
 
 ## Constraints
 
 - Existing stack and components only: Next.js App Router, React Three Fiber scene in OpeningHome / CinemaView, the view store (selectSeat, playScript, setRecline, setLighting), Tailwind, Big Shoulders for display type. No new 3D library, no scroll library unless the builder shows it is needed (IntersectionObserver is enough for "card reached the middle").
 - Draw calls stay within the 60 cap at every beat on desktop and phones; the canvas stops rendering (frameloop off) once it has scrolled out of view.
 - Reduced motion: beats cut instead of flying; no autoplaying loops.
-- No WebGL: the beats show stills (from the existing renders) instead of the live hall.
+- No WebGL: the beats show stills (see "Media for the no-WebGL fallback") instead of the live hall.
 - Every UI decision names its UX law (owner rule); desktop + phone checked in the browser before commit.
 - Copy is short and plain (owner's writing rule): no hype words.
 
