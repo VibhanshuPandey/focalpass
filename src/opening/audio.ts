@@ -2,7 +2,7 @@
  * The opening's sound (spec 2026-12-03): a few short layers scheduled on one Web Audio clock from the
  * visitor's press. The reel layer opens with the projector's own switch click (the press). Files and levels come from art/opening/build_audio.py (CC0 sources in SOUNDS.md).
  * Sound v2 (spec 2026-12-06): silence before the strike, boom with the strike, a whoosh at the port, the hum
- * low-passed (muffled) from the port to the seam, then one pre-mixed music layer (violin + swell + chord).
+ * low-passed (muffled) from the port to the seam, then one pre-mixed music layer (a rising build into a brass fanfare on the title).
  * At the seam the live scene may still be loading: the hum keeps looping (muffled) and holdUntil() moves the
  * ride's music and room tone to when the ride really starts.
  */

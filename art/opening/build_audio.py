@@ -1,10 +1,11 @@
 """Sound layers for the opening (spec 2026-12-03, v2 spec 2026-12-06). Host Python + ffmpeg, no Blender.
 
-python art/opening/build_audio.py [--violin <id>] [--audition]
+python art/opening/build_audio.py [--violin <violin or cue id>] [--audition]
     -> public/opening/audio/{reel,lightsoff,strike,hum,whoosh,music,room}.{m4a,ogg}
        art/out/opening/mix-preview.wav (the 10 s mix as the site schedules it, hum muffled like the site)
-    --audition also writes art/out/opening/audition/mix-<id>.wav for every entry of VIOLINS, each
-    loudness-normalised exactly like the real build; the owner picks one, DEFAULT_VIOLIN is then set to it.
+    --audition also writes art/out/opening/audition/mix-<id>.wav for every entry of AUDITION (the exciting cues,
+    no music, and the old violin), each loudness-normalised exactly like the real build. The site uses
+    DEFAULT_MUSIC (the "fanfare" cue since 2026-12-06).
 
 Sources are CC0 downloads in art/opening/raw/<layer>/ (fetch_sounds.py; git-ignored; URLs and licences in
 SOUNDS.md). Room tone and the low hit are generated. Levels: each layer gets a relative gain, then one common
@@ -54,6 +55,24 @@ VIOLINS = {
                    note="wilLOCK baroque line falling D5-C#5-B4 to A4 held (D major)"),
 }
 DEFAULT_VIOLIN = "377258b"   # picked by the owner (audition, 2026-12-06)
+
+# Exciting cues (owner 2026-12-06: the violin felt sad, "people should be happy when they pick a movie").
+# Each part: (raw/music source id, start in the source, when it enters the music layer, length, gain dB after
+# levelling, fade in, fade out). The big hit of every cue lands on TITLE_AT (measured from each clip's envelope).
+RISER = (500656, 2.1, 0.0, 4.0, -4.0, 0.8, 0.12)   # Reg1n0ld 'Jingle Riser': builds to its peak, cut as the hit lands
+CUES = {
+    "fanfare": dict(parts=[RISER, (592096, 0.0, 2.0, 4.0, 0.0, 0.02, 0.6)],
+                    note="riser, then Empiremonkey 'triumph tada horns': brass pickup, full chord on the title"),
+    "epic": dict(parts=[(360740, 9.45, 0.0, 6.0, 0.0, 1.0, 0.8)],
+                 note="MichaelMalong 'Epic Intro' (orchestra), its climax on the title"),
+    "celebration": dict(parts=[RISER, (812468, 0.0, 2.0, 4.0, 0.0, 0.02, 0.6)],
+                        note="riser, then qubodup 'Angelic Fanfare 2': bright brass and chimes on the title"),
+    "trailer": dict(parts=[RISER, (427803, 0.0, 3.75, 2.25, 0.0, 0.01, 0.5)],
+                    note="riser, then DeVern 'Cinematic Hit With Horns' on the title"),
+    "none": dict(parts=[], note="no music: sound effects only"),
+}
+AUDITION = ["fanfare", "epic", "celebration", "trailer", "none", DEFAULT_VIOLIN]
+DEFAULT_MUSIC = "fanfare"    # picked by the owner (audition, 2026-12-06): replaces the violin
 
 
 LEVEL_DB = -22.0         # mean level every cut-in source is brought to before the relative gains below
@@ -198,6 +217,35 @@ def build_music(vid):
     ff("-i", mixf, "-af", f"volume={-3.0 - peak(mixf)}dB", "-ar", str(SR), "-ac", "1", wav("music"))
 
 
+def build_cue(cid):
+    """music layer from CUES[cid]: each part levelled to LEVEL_DB, placed, faded; peak at -3 dBFS like build_music."""
+    parts = CUES[cid]["parts"]
+    if not parts:   # no music: a near-silent bed so the layer still exists (the site schedules it)
+        ff("-f", "lavfi", "-i", f"anoisesrc=color=brown:amplitude=0.00005:sample_rate={SR}:duration={MUSIC_SECONDS}",
+           "-ar", str(SR), "-ac", "1", wav("music"))
+        return
+    ins, graph = [], []
+    for i, (sid, s0, at, dur, gain, fin, fout) in enumerate(parts):
+        raw = f32(f"music_part{i}_raw", "-i", src("music", sid), "-af",
+                  f"atrim={s0}:{s0 + dur},asetpts=N/SR/TB,aformat=channel_layouts=mono,aresample={SR}")
+        ins += ["-i", raw]
+        graph.append(f"[{i}]volume={LEVEL_DB - mean_db(raw) + gain}dB,afade=t=in:d={fin},"
+                     f"afade=t=out:st={max(0.0, dur - fout)}:d={fout},adelay={int(at * 1000)},apad=whole_dur={MUSIC_SECONDS}[p{i}]")
+    n = len(parts)
+    graph.append("".join(f"[p{i}]" for i in range(n)) +
+                 f"amix=inputs={n}:normalize=0,atrim=0:{MUSIC_SECONDS},asetpts=N/SR/TB,afade=t=out:st={MUSIC_SECONDS - 0.8}:d=0.8[m]")
+    mixf = f32("music_f32", *ins, "-filter_complex", ";".join(graph), "-map", "[m]")
+    ff("-i", mixf, "-af", f"volume={-3.0 - peak(mixf)}dB", "-ar", str(SR), "-ac", "1", wav("music"))
+
+
+def build_any(mid):
+    """The music layer for a violin phrase id or a cue id."""
+    if mid in CUES:
+        build_cue(mid)
+    else:
+        build_music(mid)
+
+
 def build_layers(vid=None):
     os.makedirs(WORK, exist_ok=True)
     # reel: the projector's own switch click (onset 0.02 s in the recording) = the press, then its motor
@@ -217,8 +265,8 @@ def build_layers(vid=None):
     loop_seamless(wav("hum"))
     # whoosh: a soft air pass, peak 0.5 s in (the camera is in the port at ~3.5-3.8 s)
     cut("whoosh", 1.05, 1.2, "highpass=f=120,afade=t=in:d=0.25,afade=t=out:st=0.8:d=0.4")
-    # music: violin + swell + resolve chord + low hit, 6 s from the seam
-    build_music(vid or DEFAULT_VIOLIN)
+    # music: the chosen cue (or a violin phrase), 6 s from the seam
+    build_any(vid or DEFAULT_VIOLIN)
     # room: generated, very low brown noise with the top rolled off (an empty hall's air)
     ff("-f", "lavfi", "-i", f"anoisesrc=color=brown:amplitude=0.05:sample_rate={SR}:duration=4.4", "-af",
        "lowpass=f=500,highpass=f=30", "-ar", str(SR), "-ac", "1", wav("room"))
@@ -292,8 +340,8 @@ def audition():
     """One 10 s mix per violin phrase, each levelled exactly like the real build. Returns {id: measurements}."""
     os.makedirs(AUDITION_DIR, exist_ok=True)
     report = {}
-    for vid in VIOLINS:
-        build_music(vid)
+    for vid in AUDITION:
+        build_any(vid)
         p = os.path.join(AUDITION_DIR, f"mix-{vid}.wav")
         solve_mix(p)
         report[vid] = {"lufs": round(loudness(p), 2), "peak_db": peak(p),
@@ -303,14 +351,14 @@ def audition():
 
 def main(argv=None):
     argv = sys.argv[1:] if argv is None else argv
-    vid = DEFAULT_VIOLIN
+    vid = DEFAULT_MUSIC
     if "--violin" in argv:
         vid = argv[argv.index("--violin") + 1]
-        assert vid in VIOLINS, (vid, list(VIOLINS))
+        assert vid in VIOLINS or vid in CUES, (vid, list(VIOLINS), list(CUES))
     build_layers(vid)
     report = audition() if "--audition" in argv else None
     if report:
-        build_music(vid)      # audition left the last phrase in place: put the chosen one back
+        build_any(vid)        # audition left the last phrase in place: put the chosen one back
     gains = solve_mix(PREVIEW)
     os.makedirs(PUBLIC, exist_ok=True)
     for l in LAYERS:
@@ -318,7 +366,7 @@ def main(argv=None):
         ff("-i", wav(l), "-af", f"volume={gains[l]}dB", "-c:a", "aac", "-b:a", "96k", base + ".m4a")
         ff("-i", wav(l), "-af", f"volume={gains[l]}dB", "-c:a", "libvorbis", "-q:a", "4", base + ".ogg")
     sizes = {l: os.path.getsize(os.path.join(PUBLIC, l + ".m4a")) for l in LAYERS}
-    summary = {"violin": vid, "lufs": round(loudness(PREVIEW), 2), "peak_db": peak(PREVIEW),
+    summary = {"music": vid, "lufs": round(loudness(PREVIEW), 2), "peak_db": peak(PREVIEW),
                "silence_beat_db": round(rms_db(PREVIEW, 2.05, 2.45), 1), "before_db": round(rms_db(PREVIEW, 0.3, 1.8), 1),
                "gains_db": {k: round(v, 2) for k, v in gains.items()},
                "sizes": sizes, "m4a_total": sum(sizes.values())}

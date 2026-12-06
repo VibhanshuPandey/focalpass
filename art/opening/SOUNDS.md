@@ -18,4 +18,9 @@ site's HQ OGG previews (API token download); the licence was read from the Frees
 | swell | 238904.ogg | https://freesound.org/people/arseniiv/sounds/238904/ | arseniiv | CC0 1.0 | warm strings pad (G / C / D), shaped into the rising swell and the closing chord, pitched to each violin's key |
 | boom | 150550.ogg | https://freesound.org/people/Khoon/sounds/150550/ | Khoon | CC0 1.0 | low boom under the strike (low-passed) |
 | whoosh | 521043.ogg | https://freesound.org/people/Alex_hears_things/sounds/521043/ | Alex_hears_things | CC0 1.0 | soft air pass through the port |
+| music | 592096.ogg | https://freesound.org/people/Empiremonkey/sounds/592096/ | Empiremonkey | CC0 1.0 | THE SITE'S MUSIC since 2026-12-06 ("fanfare"): triumph horns, pickup then the full chord on the title |
+| music | 500656.ogg | https://freesound.org/people/Reg1n0ld/sounds/500656/ | Reg1n0ld | CC0 1.0 | THE SITE'S MUSIC: "Jingle Riser" (2.1-6.1 s), the build from the seam to the title |
+| music | 360740.ogg | https://freesound.org/people/MichaelMalong/sounds/360740/ | MichaelMalong | CC0 1.0 | audition only ("epic"): orchestral intro |
+| music | 812468.ogg | https://freesound.org/people/qubodup/sounds/812468/ | qubodup | CC0 1.0 | audition only ("celebration"): brass and chimes |
+| music | 427803.ogg | https://freesound.org/people/DeVern/sounds/427803/ | DeVern | CC0 1.0 | audition only ("trailer"): hit with horns |
 | room | (generated) | ffmpeg anoisesrc brown noise, low-passed | - | - | empty-hall air |

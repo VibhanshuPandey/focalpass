@@ -2,6 +2,8 @@
 
 Updated 2026-12-06. **Resume here.**
 
+**2026-12-06 music = "fanfare" (owner: the violin felt sad, people should feel happy picking a movie).** From the seam: Reg1n0ld riser (500656) builds to the title, Empiremonkey triumph horns (592096) land their chord on it. Other auditions kept in build_audio CUES (epic, celebration, trailer, none) and art/out/opening/audition. Rebuild: `python art/opening/build_audio.py [--audition]` (DEFAULT_MUSIC). Picked from descriptions + measurements; owner to confirm by ear on the site.
+
 **2026-12-06 parked items fixed (owner picked A: faster pan, keep 4.0 s):**
 - Port pass: the look now turns f60-83 (16:9) / f58-83 (portrait) with a smootherstep ease (was f54-96), so the camera goes through the port looking within 7 deg of the beam (was 37-60 deg off, a blur past the side wall). The whip moved to ~3.0-3.2 s in the booth: peak pan ~273 deg/s (test cap now 300), lens still held 7 frames after the strike. New test test_looks_down_the_beam_through_the_port.
 - Hall beam: live beam now lasts the whole ride (4 s, fades from 3.0 s). Seam level (0.06) while the camera is inside the cone, rising to 0.5 with a much gentler length falloff once the camera drops out under it, so the shaft reads overhead to the screen (beamRide.ts portBeamOutside / portBeamSide). Seam unchanged.

@@ -53,6 +53,11 @@ def test_layers_and_schedule_follow_the_plan():
     assert A.LAYERS == ["reel", "lightsoff", "strike", "hum", "whoosh", "music", "room"], A.LAYERS
     assert A.SCHEDULE == {"reel": 0.0, "lightsoff": 2.0, "strike": 2.5, "hum": 2.5, "whoosh": 3.3, "music": 4.0, "room": 4.0}, A.SCHEDULE
     assert A.DEFAULT_VIOLIN in A.VIOLINS and len(A.VIOLINS) >= 3, list(A.VIOLINS)
+    assert A.DEFAULT_MUSIC in A.CUES and A.CUES[A.DEFAULT_MUSIC]["parts"], A.DEFAULT_MUSIC   # owner picked "fanfare" 2026-12-06
+    for cid, c in A.CUES.items():
+        for part in c["parts"]:
+            sid, s0, at, dur = part[:4]
+            assert sid in FS.SOURCES["music"] and at + dur <= A.MUSIC_SECONDS + 1e-9, (cid, part)
     for vid, v in A.VIOLINS.items():
         assert {"source", "start", "dur", "shift", "gain"} <= set(v), (vid, v)
 
@@ -110,7 +115,7 @@ def test_whoosh_peaks_half_a_second_in():
 
 def test_audition_mixes_exist():
     d = os.path.join(A.ART, "out", "opening", "audition")
-    for vid in A.VIOLINS:
+    for vid in A.AUDITION:
         p = os.path.join(d, f"mix-{vid}.wav")
         assert os.path.exists(p), p
         assert abs(_dur(p) - 10.0) <= 0.05, (vid, _dur(p))
@@ -152,7 +157,7 @@ def test_reel_starts_with_click():
 def test_new_sources_are_cc0_and_credited():
     sounds = open(os.path.join(A.HERE, "SOUNDS.md"), encoding="utf-8").read()
     credits = open(os.path.join(A.HERE, "CREDITS.md"), encoding="utf-8").read()
-    assert set(FS.SOURCES) == {"violin", "swell", "boom", "whoosh"}, FS.SOURCES
+    assert set(FS.SOURCES) == {"violin", "swell", "boom", "whoosh", "music"}, FS.SOURCES
     for key, ids in FS.SOURCES.items():
         assert ids, key
         for sid in ids:

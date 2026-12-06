@@ -24,6 +24,8 @@ SOURCES = {
     "swell": [238904],                    # warm sustained strings pad (G / C / D), shaped into the swell
     "boom": [150550],                     # low tuned boom with a long tail
     "whoosh": [521043],                   # soft air pass
+    # exciting cues (2026-12-06): the site uses 500656 + 592096 ("fanfare"); the rest are the other auditions
+    "music": [592096, 500656, 360740, 812468, 427803],
 }
 
 

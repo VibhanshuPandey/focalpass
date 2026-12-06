@@ -16,3 +16,8 @@ Sounds: see SOUNDS.md. The 2026-12-06 sound v2 sources (all CC0 1.0, read from t
 | swell (strings pad) | arseniiv | 238904 |
 | boom | Khoon | 150550 |
 | whoosh | Alex_hears_things | 521043 |
+| music: fanfare horns (on the site) | Empiremonkey | 592096 |
+| music: riser (on the site) | Reg1n0ld | 500656 |
+| music: epic (audition) | MichaelMalong | 360740 |
+| music: celebration (audition) | qubodup | 812468 |
+| music: trailer hit (audition) | DeVern | 427803 |
