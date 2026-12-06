@@ -142,7 +142,7 @@ export function CinemaView({
             occupancy={occupancy}
             onPick={pickFromGrid}
             scores={scores}
-            className="absolute inset-0 overflow-y-auto pt-20"
+            className="absolute inset-x-0 top-0 bottom-20 overflow-y-auto pt-20"
           />
         )}
         {!uiHidden && webgl && display === "3d" && (
