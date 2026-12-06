@@ -42,7 +42,8 @@ BEAM_SPOT_DEG = 10.0   # the lamp's beam, full angle: narrow enough to clear the
                       # src/venue/beamRide.ts PORT_BEAM_HALF_ANGLE is half of this
 HAZE_LENS, HAZE_PORT = 0.045, 0.007   # booth haze density at the lens / at the port
 BLOOM = {"threshold": 1.0, "strength": 0.5, "size": 0.55}   # compositor glow round blown highlights
-HALL_EV = -0.35                       # exposure of the hall seen from the port, relative to the booth shots (see _hall_exposure)
+HALL_EV = {"16x9": -0.35, "portrait": 0.2}   # exposure of the hall seen from the port, relative to the booth shots (see _hall_exposure);
+                                              # portrait frames more of the dark screen, so its seam read 0.03 darker than the live hall (2026-12-06)
 HALL_BEAM_DENSITY = 0.0004            # the hall's faint shaft starts at this (a seventeenth of the booth's at the port): tuned so the film's seam brightness
                                       # stays near the live hall's (opening-seam luma test); 0.0025 was a milky veil, 0.0008 still too bright
 LETTERBOX = 2.39     # landscape window shape while the film is in the booth (v3 fixes 4b; portrait is 1:1)
@@ -346,14 +347,14 @@ def _lights(P, hall_beam):
         s.keyframe_insert("default_value", frame=f)
 
 
-def _hall_exposure():
+def _hall_exposure(aspect="16x9"):
     """The hall seen from the port is a touch brighter in the render than in the live hall (its walls are lifted by the
     render's bounce and the faint beam), which showed as a step at the crossfade: ease the exposure down by
     HALL_EV as the camera passes through the wall (v3 fixes; the booth shots keep their exposure)."""
     vs = bpy.context.scene.view_settings
     vs.exposure = 0.0
     vs.keyframe_insert("exposure", frame=PORT_IN_F + 2)
-    vs.exposure = HALL_EV
+    vs.exposure = HALL_EV[aspect]
     vs.keyframe_insert("exposure", frame=PORT_IN_F + 12)
     vs.exposure = 0.0
     bpy.context.scene.frame_set(1)
@@ -400,6 +401,11 @@ def _cam(name, lens=None, vfov=None, aspect="16x9"):
 
 def _look(o, at, up=Vector((0, 0, 1))):
     o.rotation_euler = (Vector(at) - o.location).to_track_quat("-Z", "Y").to_euler()
+
+
+def _ease5(x):
+    """Smootherstep: zero velocity AND acceleration at both ends, so a short, fast pan starts without a jolt."""
+    return x * x * x * (x * (6 * x - 15) + 10)
 
 
 def _ease(x):
@@ -507,7 +513,7 @@ def _catmull(points, per=60):  # noqa: C901
 # per aspect: frame the look starts to turn from the lens round to the shaft, frame it lands on it, and how far
 # ahead of the camera's own station along the beam it settles, metres (portrait's window is 20 deg wide: it
 # keeps the shaft crossing the window instead of holding the lens)
-TURN = {"16x9": (54, 96, 2.0), "portrait": (52, 96, 1.0)}
+TURN = {"16x9": (60, 83, 4.0), "portrait": (58, 83, 3.0)}   # turn lands before the port (f79): the camera goes through looking down the beam, not panning past the wall (owner chose a faster pan over a longer film, 2026-12-06)
                # frames over which the look turns from side-on to ahead along the shaft
 SMOOTH_FROM, SMOOTH_TO = 9999, 0   # (the rig-inertia smoothing of v3 is off: the camera path is a C2 spline now)
 ARRIVE_HOLD = 0.8    # s at the ride's start speed before the seam: no speed change as the camera goes through the port (enters ~0.67 s before)
@@ -642,7 +648,7 @@ def _shot(P, lay, aspect):
         focus_at["d"] = max(0.3, ahead_pt.length)
         d_ahead = ahead_pt.normalized()
         f0, f1, ahead = TURN[aspect]
-        k = _ease(min(1.0, max(0.0, (frame - f0) / (f1 - f0))))
+        k = _ease5(min(1.0, max(0.0, (frame - f0) / (f1 - f0))))
         d_back = d_body.lerp(d_lens, _ease(min(1.0, u / 0.25))).normalized()
         return d_back.slerp(d_ahead, k).normalized()
 
@@ -759,6 +765,7 @@ def bind(cams, aspect):
 def render(aspect, cams, frames=None, scale=100, samples=48):
     sc = bpy.context.scene
     bind(cams, aspect)
+    _hall_exposure(aspect)
     sc.render.resolution_percentage = scale
     sc.eevee.taa_render_samples = samples
     sc.render.image_settings.file_format = "PNG"

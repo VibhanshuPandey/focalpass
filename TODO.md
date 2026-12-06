@@ -2,6 +2,13 @@
 
 Updated 2026-12-06. **Resume here.**
 
+**2026-12-06 parked items fixed (owner picked A: faster pan, keep 4.0 s):**
+- Port pass: the look now turns f60-83 (16:9) / f58-83 (portrait) with a smootherstep ease (was f54-96), so the camera goes through the port looking within 7 deg of the beam (was 37-60 deg off, a blur past the side wall). The whip moved to ~3.0-3.2 s in the booth: peak pan ~273 deg/s (test cap now 300), lens still held 7 frames after the strike. New test test_looks_down_the_beam_through_the_port.
+- Hall beam: live beam now lasts the whole ride (4 s, fades from 3.0 s). Seam level (0.06) while the camera is inside the cone, rising to 0.5 with a much gentler length falloff once the camera drops out under it, so the shaft reads overhead to the screen (beamRide.ts portBeamOutside / portBeamSide). Seam unchanged.
+- Seam luma flake (phone 390): portrait film read 0.049 vs live ~0.078 (gap at the 0.03 limit, ~1 fail in 6). Hall exposure is per aspect now (HALL_EV portrait +0.2); gap ~0.01, 6/6.
+- Verified: 168 unit, 55 opening art tests, 68 e2e opening (16 skipped), 6 prod budget. Repo pushed to private VibhanshuPandey/focalpass.
+- Still open: real-phone check (owner), sound notes (owner has not listened on the site yet).
+
 **2026-12-06 opening sound v2 DONE (owner picked violin 377258b): silence beat at 2.0-2.5 s (faint bed, not digital silence), boom with the strike, whoosh at the port, hum low-passed 8000 to 600 Hz port to seam, one `music` layer (violin + swell + chord + low hit) from the seam. Rebuild: `pnpm art:audio` (`-- --audition` rebuilds the 4 audition mixes in art/out/opening/audition; `--violin <id>` picks another phrase; sources via `python art/opening/fetch_sounds.py`, needs FREESOUND_API_KEY). Open: nobody has listened on a real phone; boom 150550 and the Casio-synth pad under the violin were chosen by measurement only; the pad is a synth under a real violin. Ledger: .superpowers/sdd/2026-12-06-opening-sound/progress.md.**
 
 **2026-12-05 owner watched v3 + fixes: "looks fine for now". Parked (later, if needed): port pass at ~3.5 s is a blurred whip past the side wall (should look down the beam), hall beam too faint to see, flaky desktop seam e2e under load, real-phone check, push needs a remote. Next: sound redesign.**

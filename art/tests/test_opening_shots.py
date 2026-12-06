@@ -274,7 +274,11 @@ def test_hall_exposure_eases_down_through_the_port():
     SC.frame_set(B.PORT_IN_F)
     assert abs(vs.exposure) < 1e-6
     SC.frame_set(B.SEAM_F)
-    assert abs(vs.exposure - B.HALL_EV) < 1e-6 and -0.6 <= vs.exposure <= -0.2, vs.exposure
+    assert abs(vs.exposure - B.HALL_EV["16x9"]) < 1e-6 and -0.6 <= vs.exposure <= -0.2, vs.exposure
+    B._hall_exposure("portrait")                      # render() keys each aspect's own level
+    SC.frame_set(B.SEAM_F)
+    assert abs(vs.exposure - B.HALL_EV["portrait"]) < 1e-6 and -0.6 <= vs.exposure <= 0.6, vs.exposure
+    B._hall_exposure("16x9")
     SC.frame_set(1)
 
 
@@ -324,14 +328,24 @@ def test_swing_peak_acceleration_is_at_most_2():
 
 
 def test_look_swings_smoothly():
-    """The pan from the lens round to the shaft is eased: at most 150 deg/s and no jerk (angular
+    """The pan from the lens round to the shaft is eased: at most 300 deg/s (a brisk whip that lands as the camera enters the port, owner chose this over a longer film 2026-12-06) and no jerk (angular
     velocity changes by < 1000 deg/s^2), so it reads as a swing, not a whip."""
     for a in R["cams"]:
         cam = _cam_of(a)
         d = [_look_dir(cam, f) for f in range(1, B.SEAM_F + 1)]
         w = [math.degrees(d[i].angle(d[i - 1])) * 24 for i in range(1, len(d))]
-        assert max(w) <= 150, (a, max(w), w.index(max(w)) + 2)
+        assert max(w) <= 300, (a, max(w), w.index(max(w)) + 2)
         assert max(abs(w[i] - w[i - 1]) * 24 for i in range(1, len(w))) <= 1000, a
+
+
+def test_looks_down_the_beam_through_the_port():
+    """2026-12-06: the turn lands before the wall, so the port pass is a push down the beam, not a pan past the side wall."""
+    aim = (R["parts"]["root"].matrix_world.to_3x3() @ Vector((0, -1, 0))).normalized()
+    for a in R["cams"]:
+        cam = _cam_of(a)
+        for f in range(B.PORT_IN_F, B.SEAM_F + 1):
+            off = math.degrees(_look_dir(cam, f).angle(aim))
+            assert off <= 8.0, (a, f, off)
 
 
 def test_hall_is_the_real_venue():
