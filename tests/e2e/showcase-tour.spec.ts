@@ -274,3 +274,40 @@ test("Back during the tour returns to the overview, with no flight after it", as
   expect(await page.evaluate(() => window.__focalpass!.view().mode)).toBe("overview");
   await expect.poll(() => pic(page)).toBe("scroll");
 });
+
+test("a seat picked at stop 5 shows the film, not the Your turn card", async ({ page }) => {
+  await openHome(page);
+  await cardAt(page, 4);
+  await expect.poll(() => pic(page), { timeout: 5_000 }).toBe("yourturn");
+  await page.evaluate(() => window.__focalpass!.selectSeat("stalls-C-10"));
+  await expect.poll(() => pic(page), { timeout: 3_000 }).toBe("film");
+});
+
+test("phones and desktop: the facts card says the figures are other products' results, visibly", async ({ page }) => {
+  await openHome(page);
+  await cardAt(page, 3);
+  await expect.poll(() => pic(page), { timeout: 5_000 }).toBe("facts");
+  await expect(page.getByTestId("tour-card-facts").getByText(/other (view-from-seat )?products/i).filter({ visible: true }).first()).toBeVisible();
+});
+
+test("Back keeps keyboard focus on the page, not lost to the body", async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop", "keyboard");
+  await openHome(page);
+  await cardAt(page, 1);
+  await page.getByTestId("tour-back").focus();
+  await page.keyboard.press("Enter");
+  await expect.poll(() => page.evaluate(() => window.scrollY), { timeout: 5_000 }).toBe(0);
+  await expect.poll(() => page.evaluate(() => document.activeElement?.getAttribute("data-testid"))).toBe("view-bar");
+});
+
+test("a repeat visit with slow 3D files does not wait on a black screen", async ({ page }) => {
+  await page.route(/\/models\/kit\/|\/pictures\/screen\.webp/, async (route) => {
+    await new Promise((r) => setTimeout(r, 12_000));
+    await route.continue();
+  });
+  await page.addInitScript(() => localStorage.setItem("focalpass.opening.seen", "1"));
+  const t0 = Date.now();
+  await page.goto("/");
+  await page.waitForFunction(() => (window as unknown as { __focalpassOpening?: { phase(): string } }).__focalpassOpening?.phase() === "done", null, { timeout: 15_000 });
+  expect(Date.now() - t0).toBeLessThan(6_000);
+});

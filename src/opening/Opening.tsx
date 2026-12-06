@@ -134,11 +134,11 @@ export function OpeningHome() {
       st.endScript(OPENING_SEAT);
       st.setLighting("preshow");
       if (s.current.webgl) {
-        // showcase v2: the home page lands on the whole hall; after the full film the camera rises there from
-        // Row F, a skip cuts straight to it; the screen asks the visitor to scroll
+        // showcase v2: the home page lands on the whole hall (the screen asking the visitor to scroll)
         // endScript cuts to Row F; the rise must start on a later frame or it would land in the same cut
-        // (also after a skip: Row F is drawn for a moment, compiling the seat-view shaders before the tour needs them)
-        window.setTimeout(() => store.getState().showOverview(false), 60);
+        // a skip cuts there (spec v2: "straight to the overview"), the full film rises; either way Row F is drawn for a
+        // moment first, compiling the seat-view shaders before the tour needs them
+        window.setTimeout(() => store.getState().showOverview(!natural), 60);
         st.setPicture("scroll");
       } else st.setPicture("film"); // no 3D: the seat grid opens on Row F Seat 9
       if (c.audio) {
@@ -197,6 +197,8 @@ export function OpeningHome() {
         c.landPending = true;
         if (!c.webgl) land();
         else if (live.current) requestAnimationFrame(() => requestAnimationFrame(land)); // the scene was already ready
+        // never wait on the black boot screen for slow 3D files: land anyway (the first stop may then stall once)
+        else timer = window.setTimeout(land, READY_TIMEOUT_MS);
         return;
       }
       setMuted(openingMuted());
@@ -432,7 +434,12 @@ export function OpeningHome() {
   useEffect(() => {
     if (phase !== "done") return;
     return store.subscribe((st, prev) => {
-      if (st.mode === prev.mode || tourRef.current.mode === "tour") return;
+      const t = tourRef.current;
+      const atControls = t.mode === "tour" && t.beat !== null && TOUR[t.beat].controls;
+      // the last stop: a seat picked on the map shows the film, as anywhere else (scrolling back up re-applies the stops)
+      // (the tour's own move into Row L is not a pick: only a seat other than the stop's own counts)
+      if (atControls && st.picture === "yourturn" && (st.mode !== "seat" || st.seatId !== TOUR[t.beat!].seatId)) return st.setPicture("film");
+      if (st.mode === prev.mode || t.mode === "tour") return;
       if (prev.mode === "overview" && st.picture === "scroll") st.setPicture("film");
     });
   }, [phase, store]);
@@ -463,6 +470,14 @@ export function OpeningHome() {
     tourRef.current.disarm();
     window.scrollTo({ top: 0, behavior: prefersReducedMotion() ? "auto" : "smooth" });
     backToOverview();
+    // the Back button goes away: keep keyboard focus on the page, on the top bar, once back at the top
+    const t0 = performance.now();
+    const land = () => {
+      const bar = document.querySelector<HTMLElement>('[data-testid="view-bar"]');
+      if (window.scrollY <= 1 && bar) return bar.focus();
+      if (performance.now() - t0 < 4000) requestAnimationFrame(land);
+    };
+    requestAnimationFrame(land);
   }, [backToOverview]);
 
   const toggleMute = () => {

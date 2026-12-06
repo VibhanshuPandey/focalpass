@@ -67,6 +67,8 @@ export function TourCards({ beats, cardRefs, scores, display, webgl = true }: Pr
               )}
               {b.id === "facts" && (
                 // the figures are on the screen; the card names where each comes from (other products, not FocalPass)
+                <>
+                <p className="mt-1 text-sm font-medium text-white/85 md:hidden">Other products&apos; results:</p>
                 <ul className="mt-3 space-y-1.5 text-sm leading-5 text-white/75">
                   {FACTS.map((f) => (
                     <li key={f.url}>
@@ -77,6 +79,7 @@ export function TourCards({ beats, cardRefs, scores, display, webgl = true }: Pr
                     </li>
                   ))}
                 </ul>
+                </>
               )}
               {s && b.id === "best-seat" && (
                 <p data-testid="tour-score" className="mt-3 text-sm font-semibold text-[#f5c542]">

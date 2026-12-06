@@ -71,15 +71,6 @@ export function CinemaView({
 }: CinemaViewProps = {}) {
   const pinRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLElement>(null);
-  // the seat grid starts below the top bar (88-116 px: one to three lines), so scrolled seats never slide under it
-  const [barH, setBarH] = useState(80);
-  useEffect(() => {
-    const bar = stageRef.current?.querySelector<HTMLElement>('[data-testid="view-bar"]');
-    if (!bar) return;
-    const ro = new ResizeObserver(() => setBarH(Math.ceil(bar.getBoundingClientRect().height)));
-    ro.observe(bar);
-    return () => ro.disconnect();
-  });
   useEffect(() => {
     const el = pinRef.current;
     if (!el || !onStageVisible) return;
@@ -100,6 +91,15 @@ export function CinemaView({
   const [sceneFailed, setSceneFailed] = useState(false);
   const webgl = canWebGL && !sceneFailed;
   const showGrid = !webgl || display === "grid";
+  // the seat grid starts below the top bar (88-116 px: one to three lines), so scrolled seats never slide under it
+  const [barH, setBarH] = useState(80);
+  useEffect(() => {
+    const bar = stageRef.current?.querySelector<HTMLElement>('[data-testid="view-bar"]');
+    if (!bar) return;
+    const ro = new ResizeObserver(() => setBarH(Math.ceil(bar.getBoundingClientRect().height)));
+    ro.observe(bar);
+    return () => ro.disconnect();
+  }, [uiHidden, display, webgl]);
   const mode = useStore(store, (s) => s.mode);
   const showDock = webgl && display === "3d" && mode === "seat";
   const [scores, setScores] = useState(venueScores);

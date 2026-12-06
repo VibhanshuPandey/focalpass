@@ -98,6 +98,14 @@ test("reduced motion: no film, no sound", async ({ page }) => {
   expect(await page.evaluate(() => window.__focalpassOpening!.audio().ctx)).toBe(false);
   await page.waitForFunction(() => window.__focalpass?.ready === true);
   await expect.poll(() => overview(page)).toBe("overview");
+  await expect.poll(() => screenPic(page)).toBe("scroll");
+  // reduced motion: a cut, no rise (the camera is already on the overview pose, not flying)
+  const g = await page.evaluate(() => {
+    const h = window.__focalpass!;
+    const a = h.camera().position;
+    return new Promise<number>((res) => setTimeout(() => { const b = h.camera().position; res(Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2])); }, 400));
+  });
+  expect(g).toBeLessThan(0.01);
 });
 
 test("a slow scene holds the bloom at most 1.5 s, with the hum still going", async ({ page }, info) => {

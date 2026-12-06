@@ -40,14 +40,16 @@ export function useTour(
       const b = TOUR[i];
       const st = store.getState();
       window.clearTimeout(timer.current);
+      // stops 3-5 share Row L: the camera stays and the recline holds; only a new seat flies in upright first.
+      // The seat changes before the picture, so anything watching the screen sees the stop's seat already in place.
+      const sameSeat = st.mode === "seat" && st.seatId === b.seatId;
+      if (!sameSeat) st.selectSeat(b.seatId);
       st.setPicture(b.picture);
       st.setLighting(b.lighting);
-      // stops 3-5 share Row L: the camera stays and the recline holds; only a new seat flies in upright first
-      if (st.mode === "seat" && st.seatId === b.seatId) {
+      if (sameSeat) {
         st.setRecline(b.recline);
         return;
       }
-      st.selectSeat(b.seatId);
       st.setRecline(0);
       if (b.recline)
         timer.current = window.setTimeout(
