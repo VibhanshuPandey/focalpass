@@ -1,6 +1,6 @@
 # FocalPass: showcase page below the opening
 
-Date: 2026-12-06. Owner: Vibhanshu Pandey. Status: draft for owner review.
+Date: 2026-12-06. Owner: Vibhanshu Pandey. Status: approved by owner 2026-12-06.
 
 ## Intent
 
