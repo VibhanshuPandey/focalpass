@@ -25,13 +25,19 @@ export function portPose(venue: Venue): CameraPose {
 export const RIDE_START_SPEED = 1.0;
 
 /**
- * A faint beam in the live hall for the first second of the ride (v3 fixes): the render's beam carries on past
- * the port, so the live hall must too, fading to nothing as the camera leaves the port. One mesh, one draw call,
- * only mounted while it is visible (scene draw calls sit near the 60 cap).
+ * The projector's beam in the live hall for the whole ride (2026-12-06; v3 had it for the first second only, too
+ * faint to see): the render's beam carries on past the port, so the live hall's does too. While the camera is
+ * inside the cone it stays at the seam level (matched to the film); as the ride drops out under it, it rises to
+ * the shaft level so the beam reads as a shaft running overhead to the screen; it fades out as the ride lands.
+ * One mesh, one draw call, only mounted while it is visible (scene draw calls sit near the 60 cap).
  */
-export const PORT_BEAM_SECONDS = 1.0;
+export const PORT_BEAM_SECONDS = BEATS.rideEnd - BEATS.seam;
+/** The beam starts to fade this many seconds into the ride, gone at PORT_BEAM_SECONDS. */
+export const PORT_BEAM_FADE_FROM = 3.0;
 /** Opacity of the additive shaft at the port; ~0.1 reads as dust in a lit shaft, not a cone (tuned against the film's seam brightness). */
 export const PORT_BEAM_PEAK = 0.06;
+/** Opacity once the camera is well outside the cone, looking at the shaft from the side. */
+export const PORT_BEAM_SHAFT = 0.5;
 /** Half of the render's 10 degree spot (art/opening/build_opening.py BEAM_SPOT_DEG; the layout export carries it). */
 export const PORT_BEAM_HALF_ANGLE = (5 * Math.PI) / 180;
 /** The beam stops this far short of the screen centre: the curved screen's edges bow toward the audience and would hide a cap that reached it. */
@@ -39,12 +45,35 @@ const BEAM_SHORT_OF_SCREEN = 0.6;
 /** The projector's lens sits this far behind the hall face of the back wall (art/opening/booth.py: 0.3 wall + 1.2). */
 const LENS_BEHIND_HALL_FACE = 1.5;
 
-/** Opacity of the hall beam this many seconds into the ride (negative: held at the port before the ride starts). */
-export function portBeamAlpha(elapsed: number): number {
-  if (!(elapsed > 0)) return PORT_BEAM_PEAK;
+/** 0 while the camera is inside the beam (looking down it), 1 once it is well outside (seeing the shaft from the side). */
+export function portBeamSide(outside: number): number {
+  return smooth((outside - 1) / 1.5);
+}
+
+const smooth = (x: number) => {
+  const c = Math.min(1, Math.max(0, x));
+  return c * c * (3 - 2 * c);
+};
+
+/**
+ * Opacity of the hall beam this many seconds into the ride (negative: held at the port before the ride starts).
+ * outside = how far the camera is from the beam axis in cone radii (portBeamOutside): <= 1 inside the beam.
+ */
+export function portBeamAlpha(elapsed: number, outside = 0): number {
+  const level = PORT_BEAM_PEAK + (PORT_BEAM_SHAFT - PORT_BEAM_PEAK) * portBeamSide(outside);
+  if (!(elapsed > 0)) return level;
   if (elapsed >= PORT_BEAM_SECONDS) return 0;
-  const x = 1 - elapsed / PORT_BEAM_SECONDS;
-  return PORT_BEAM_PEAK * x * x * (3 - 2 * x);
+  return level * (1 - smooth((elapsed - PORT_BEAM_FADE_FROM) / (PORT_BEAM_SECONDS - PORT_BEAM_FADE_FROM)));
+}
+
+/** Camera distance from the beam axis in cone radii at the camera's own distance along the beam (1 = on the cone's edge). */
+export function portBeamOutside(shape: PortBeamShape, cam: Vec3): number {
+  const d: Vec3 = [shape.end[0] - shape.apex[0], shape.end[1] - shape.apex[1], shape.end[2] - shape.apex[2]];
+  const n = Math.hypot(d[0], d[1], d[2]);
+  const rel: Vec3 = [cam[0] - shape.apex[0], cam[1] - shape.apex[1], cam[2] - shape.apex[2]];
+  const a = (rel[0] * d[0] + rel[1] * d[1] + rel[2] * d[2]) / n;
+  const r = Math.hypot(rel[0] - (d[0] / n) * a, rel[1] - (d[1] / n) * a, rel[2] - (d[2] / n) * a);
+  return r / Math.max(1e-4, a * Math.tan(PORT_BEAM_HALF_ANGLE));
 }
 
 export type PortBeamShape = {

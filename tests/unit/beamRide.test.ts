@@ -5,7 +5,7 @@ import { layoutVenue, type Vec3 } from "@/venue/layout";
 import { screenCenter, seatPose, type CameraPose } from "@/venue/camera";
 import { sampleFlyPath } from "@/venue/flyPath";
 import { BEATS, OPENING_SEAT } from "@/opening/timeline";
-import { PORT_BEAM_HALF_ANGLE, PORT_BEAM_PEAK, PORT_BEAM_SECONDS, RIDE_START_SPEED, beamRide, portBeamAlpha, portBeamShape, portPose } from "@/venue/beamRide";
+import { PORT_BEAM_FADE_FROM, PORT_BEAM_HALF_ANGLE, PORT_BEAM_PEAK, PORT_BEAM_SECONDS, PORT_BEAM_SHAFT, RIDE_START_SPEED, beamRide, portBeamAlpha, portBeamOutside, portBeamShape, portBeamSide, portPose } from "@/venue/beamRide";
 
 const venue = parseVenue(cinema);
 const layout = layoutVenue(venue);
@@ -36,17 +36,24 @@ describe("faint beam in the live hall (v3 fixes 3)", () => {
   const port = portPose(venue);
   const screen = screenCenter(venue);
 
-  test("fades from the full faint level at the port to nothing after about a second", () => {
-    expect(PORT_BEAM_SECONDS).toBeGreaterThanOrEqual(0.9);
-    expect(PORT_BEAM_SECONDS).toBeLessThanOrEqual(1.2);
+  test("seam level inside the beam, a shaft once the camera is out under it, gone as the ride lands", () => {
+    expect(PORT_BEAM_SECONDS).toBe(BEATS.rideEnd - BEATS.seam);
+    expect(portBeamAlpha(0.5, 0.5)).toBe(PORT_BEAM_PEAK); // inside the cone: matched to the film at the seam
+    expect(portBeamAlpha(2, 3)).toBe(PORT_BEAM_SHAFT); // well outside: the shaft
+    expect(portBeamAlpha(2, 1.5)).toBeGreaterThan(PORT_BEAM_PEAK);
+    expect(portBeamAlpha(2, 1.5)).toBeLessThan(PORT_BEAM_SHAFT);
+    expect(portBeamSide(0.5)).toBe(0);
+    expect(portBeamSide(3)).toBe(1);
+    expect(portBeamOutside(shape, port.position)).toBeLessThan(1e-6); // the port pose is on the axis
+    expect(portBeamAlpha(PORT_BEAM_SECONDS - 0.01, 3)).toBeLessThan(0.01);
     expect(portBeamAlpha(-5)).toBe(PORT_BEAM_PEAK); // held at the port before the ride starts
     expect(portBeamAlpha(Number.NEGATIVE_INFINITY)).toBe(PORT_BEAM_PEAK);
     expect(portBeamAlpha(0)).toBe(PORT_BEAM_PEAK);
     expect(portBeamAlpha(PORT_BEAM_SECONDS)).toBe(0);
     expect(portBeamAlpha(PORT_BEAM_SECONDS + 3)).toBe(0);
     let prev = Infinity;
-    for (let t = 0; t <= PORT_BEAM_SECONDS; t += 0.02) {
-      const a = portBeamAlpha(t);
+    for (let t = PORT_BEAM_FADE_FROM; t <= PORT_BEAM_SECONDS; t += 0.02) {
+      const a = portBeamAlpha(t, 3);
       expect(a).toBeLessThanOrEqual(prev + 1e-12);
       prev = a;
     }

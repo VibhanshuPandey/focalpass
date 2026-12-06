@@ -4,7 +4,7 @@ import { useFrame } from "@react-three/fiber";
 import { AdditiveBlending, BackSide, CylinderGeometry, Matrix4, ShaderMaterial, Vector3 } from "three";
 import type { Venue } from "@/venue/schema";
 import type { CameraScript } from "@/state/view";
-import { PORT_BEAM_HALF_ANGLE, PORT_BEAM_SECONDS, portBeamAlpha, portBeamShape } from "@/venue/beamRide";
+import { PORT_BEAM_HALF_ANGLE, PORT_BEAM_SECONDS, portBeamAlpha, portBeamOutside, portBeamShape, portBeamSide } from "@/venue/beamRide";
 
 const VERT = /* glsl */ `
   varying vec3 vWorld;
@@ -27,6 +27,7 @@ const FRAG = /* glsl */ `
   uniform float uTan;
   uniform float uA0;
   uniform float uA1;
+  uniform float uSide;
   varying vec3 vWorld;
   const int STEPS = 14;
   void main() {
@@ -45,7 +46,10 @@ const FRAG = /* glsl */ `
       float edge = 1.0 - smoothstep(0.25, 1.0, u);
       float x = clamp((a - uA0) / (uA1 - uA0), 0.0, 1.0);
       float inRange = step(uA0, a) * step(a, uA1);
-      sum += edge * edge * pow(1.0 - x, 1.5) * inRange * dt;
+      // brightest near the port; seen from the side (the camera has dropped out of the beam) it fades far less
+      // along its length, so the shaft reads all the way to the screen
+      float fall = mix(pow(1.0 - x, 1.5), 1.0 - 0.55 * x, uSide);
+      sum += edge * edge * fall * inRange * dt;
     }
     float k = clamp(sum * 0.35, 0.0, 1.0);
     gl_FragColor = vec4(vec3(1.0, 0.95, 0.86), uOpacity * k);
@@ -53,14 +57,15 @@ const FRAG = /* glsl */ `
 `;
 
 /**
- * The first second of the live ride: the projector's beam carries on from the port toward the screen, matching
- * the film's, fading to nothing. ONE additive, unlit, shadowless mesh (one draw call) that is removed from the
+ * The live ride: the projector's beam carries on from the port toward the screen, matching the film's at the
+ * seam, a visible shaft once the camera drops out under it, fading out as the ride lands (beamRide.ts). ONE additive, unlit, shadowless mesh (one draw call) that is removed from the
  * scene once it has faded (the hall sits near the 60 draw-call cap, TODO plan 3 notes).
  */
 export function PortBeam({ venue, script }: { venue: Venue; script: CameraScript | null }) {
   const [doneFor, setDoneFor] = useState<CameraScript | null>(null);
+  const shape = useMemo(() => portBeamShape(venue), [venue]);
   const { geometry, material } = useMemo(() => {
-    const s = portBeamShape(venue);
+    const s = shape;
     // CylinderGeometry runs along +Y with radiusTop at +Y: the screen end on top, the port end at the bottom
     const len = Math.hypot(s.end[0] - s.mouth[0], s.end[1] - s.mouth[1], s.end[2] - s.mouth[2]);
     const geo = new CylinderGeometry(s.endRadius * 1.02, s.mouthRadius, len, 40, 1, false);
@@ -75,6 +80,7 @@ export function PortBeam({ venue, script }: { venue: Venue; script: CameraScript
         uTan: { value: Math.tan(PORT_BEAM_HALF_ANGLE) },
         uA0: { value: Math.hypot(s.mouth[0] - s.apex[0], s.mouth[1] - s.apex[1], s.mouth[2] - s.apex[2]) },
         uA1: { value: Math.hypot(s.end[0] - s.apex[0], s.end[1] - s.apex[1], s.end[2] - s.apex[2]) },
+        uSide: { value: 0 },
       },
       vertexShader: VERT,
       fragmentShader: FRAG,
@@ -85,7 +91,7 @@ export function PortBeam({ venue, script }: { venue: Venue; script: CameraScript
       toneMapped: false,
     });
     return { geometry: geo, material: mat };
-  }, [venue]);
+  }, [shape]);
   useEffect(
     () => () => {
       geometry.dispose();
@@ -93,10 +99,13 @@ export function PortBeam({ venue, script }: { venue: Venue; script: CameraScript
     },
     [geometry, material],
   );
-  useFrame(() => {
+  useFrame(({ camera }) => {
     if (!script) return;
     const e = (performance.now() - script.startMs) / 1000; // -Infinity while held at the port
-    material.uniforms.uOpacity.value = portBeamAlpha(e);
+    const c = camera.position;
+    const out = portBeamOutside(shape, [c.x, c.y, c.z]);
+    material.uniforms.uOpacity.value = portBeamAlpha(e, out);
+    material.uniforms.uSide.value = portBeamSide(out);
     if (e >= PORT_BEAM_SECONDS && doneFor !== script) setDoneFor(script);
   });
   if (!script || doneFor === script) return null;

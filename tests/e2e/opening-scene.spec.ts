@@ -42,7 +42,7 @@ test("the beam ride ends exactly on the seat view and hands over without a fly-i
   expect(g.fov).toBeCloseTo(70, 0);
 });
 
-test("a faint beam leaves the port for the first second of the ride: one extra draw call, then gone", async ({ page }) => {
+test("the beam leaves the port for the ride: one extra draw call, gone once the ride lands", async ({ page }) => {
   await openCinema(page);
   // held at the port (script waiting to start): the beam is there at its full faint level
   await page.evaluate(() => (window.__focalpass as unknown as OpeningHooks).playOpening(60_000));
@@ -63,14 +63,15 @@ test("a faint beam leaves the port for the first second of the ride: one extra d
   await page.evaluate(() => (window.__focalpass as unknown as OpeningHooks).endOpening());
   await page.waitForTimeout(300);
   expect((await page.evaluate(() => window.__focalpass!.portBeam())).meshes).toBe(0);
-  // a running ride: fading in the first second, removed from the scene soon after
+  // a running ride: seam level while inside the beam, brighter once the camera has dropped out under it, removed as it lands
   await page.evaluate(() => (window.__focalpass as unknown as OpeningHooks).playOpening(0));
   await page.waitForTimeout(250);
   const early = await page.evaluate(() => window.__focalpass!.portBeam());
   expect(early.meshes).toBe(1);
-  expect(early.opacity).toBeGreaterThan(0);
-  expect(early.opacity).toBeLessThan(held.opacity);
-  await page.waitForTimeout(1300);
+  expect(early.opacity).toBeCloseTo(held.opacity, 2);
+  await expect.poll(() => page.evaluate(() => window.__focalpass!.portBeam().opacity), { timeout: 4_000 }).toBeGreaterThan(0.3);
+  await expect.poll(() => page.evaluate(() => (window.__focalpass as unknown as OpeningHooks).script().elapsed ?? 0), { timeout: 6_000 }).toBeGreaterThanOrEqual(4.3);
+  await page.waitForTimeout(200);
   expect(await page.evaluate(() => window.__focalpass!.portBeam())).toEqual({ meshes: 0, opacity: 0 });
   // later calls stay inside the cap with no beam
   expect(await page.evaluate(() => window.__focalpass!.renderInfo().calls)).toBeLessThanOrEqual(60);
