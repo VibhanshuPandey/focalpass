@@ -70,6 +70,16 @@ export function CinemaView({
   onStageVisible,
 }: CinemaViewProps = {}) {
   const pinRef = useRef<HTMLDivElement>(null);
+  const stageRef = useRef<HTMLElement>(null);
+  // the seat grid starts below the top bar (88-116 px: one to three lines), so scrolled seats never slide under it
+  const [barH, setBarH] = useState(80);
+  useEffect(() => {
+    const bar = stageRef.current?.querySelector<HTMLElement>('[data-testid="view-bar"]');
+    if (!bar) return;
+    const ro = new ResizeObserver(() => setBarH(Math.ceil(bar.getBoundingClientRect().height)));
+    ro.observe(bar);
+    return () => ro.disconnect();
+  });
   useEffect(() => {
     const el = pinRef.current;
     if (!el || !onStageVisible) return;
@@ -120,7 +130,7 @@ export function CinemaView({
     <main className="min-h-dvh bg-[#0b0d12] text-white">
       {/* Phones: 72svh stage (svh, not dvh: the URL bar must not resize the 3D view) so the page always has room to scroll; desktop: full screen. */}
       <div ref={pinRef} className={stickyStage ? "relative" : "contents"}>
-      <section className={`${stickyStage ? "sticky top-0" : "relative"} w-full overflow-hidden ${stage === "full" ? "h-svh" : "h-[72svh] md:h-svh"}`}>
+      <section ref={stageRef} className={`${stickyStage ? "sticky top-0" : "relative"} w-full overflow-hidden ${stage === "full" ? "h-svh" : "h-[72svh] md:h-svh"}`}>
         {webgl && (
           <VenueScene
             venue={venue}
@@ -142,7 +152,8 @@ export function CinemaView({
             occupancy={occupancy}
             onPick={pickFromGrid}
             scores={scores}
-            className="absolute inset-x-0 top-0 bottom-20 overflow-y-auto pt-20"
+            className="absolute inset-x-0 bottom-20 overflow-y-auto"
+            style={{ top: barH }}
           />
         )}
         {!uiHidden && webgl && display === "3d" && (

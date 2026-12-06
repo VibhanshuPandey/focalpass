@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, type CSSProperties } from "react";
 import { useStore } from "zustand";
 import type { Layout, Seat } from "@/venue/layout";
 import type { Venue } from "@/venue/schema";
@@ -25,6 +25,7 @@ type Props = {
   /** Opening a tab also selects that section (view bar follows). Off in the phone sheet: browsing it must not move the 3D view. */
   followTab?: boolean;
   className?: string;
+  style?: CSSProperties;
 };
 
 const SOLD = "#16181d";
@@ -36,7 +37,7 @@ const STAR = "#f5c542";
  * the best seat(s) of each category carry the only star (Von Restorff), and one "Best views" chip
  * dims everything outside the top 10% of its category (Hick's law: one choice, no extra screen).
  */
-export function SeatGrid({ venue, layout, store, occupancy, onPick, scores, followTab = true, className }: Props) {
+export function SeatGrid({ venue, layout, store, occupancy, onPick, scores, followTab = true, className, style }: Props) {
   const selectedSection = useStore(store, (s) => s.sectionId);
   const seatId = useStore(store, (s) => s.seatId);
   const [tab, setTab] = useState(selectedSection ?? layout.sections[0]?.id);
@@ -78,7 +79,7 @@ export function SeatGrid({ venue, layout, store, occupancy, onPick, scores, foll
   }, [layout, section]);
 
   return (
-    <div className={className} data-testid="seat-grid">
+    <div className={className} style={style} data-testid="seat-grid">
       <div role="tablist" aria-label="Sections" className="flex gap-2 overflow-x-auto px-3 pb-3">
         {layout.sections.map((s) => (
           <button

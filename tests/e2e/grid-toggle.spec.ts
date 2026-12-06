@@ -9,6 +9,9 @@ async function gridClearOfToggle(page: Page) {
   const t = (await page.getByRole("group", { name: "View mode" }).boundingBox())!;
   // the grid's own scroll area ends above the 3D/Seats switch, so no seat can sit under it
   expect(g.y + g.height).toBeLessThanOrEqual(t.y + 0.5);
+  // and starts below the top bar, so scrolled seats never slide under its text
+  const bar = (await page.getByTestId("view-bar").boundingBox())!;
+  expect(g.y).toBeGreaterThanOrEqual(bar.y + bar.height - 0.5);
 }
 
 test("cinema: the seat grid never runs under the 3D/Seats switch", async ({ page }) => {
