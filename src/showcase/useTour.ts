@@ -16,7 +16,18 @@ const reducedMotion = () => typeof window !== "undefined" && window.matchMedia("
  * when it changes, so scrolling within a card never restarts its flight; the recline waits for the fly-in to land.
  * disarm() keeps it free (Your turn's scroll back up passes the cards) until the visitor is back above them.
  */
-export function useTour(store: ViewStore, cards: RefObject<(HTMLElement | null)[]>, enabled: boolean): TourView & { disarm(): void } {
+export function useTour(
+  store: ViewStore,
+  cards: RefObject<(HTMLElement | null)[]>,
+  enabled: boolean,
+  /** the visitor scrolled back above the cards (the tour is over): the page puts the overview back */
+  onLeave?: () => void,
+): TourView & { disarm(): void } {
+  const leave = useRef(onLeave);
+  useEffect(() => {
+    leave.current = onLeave;
+  }, [onLeave]);
+  const wasTour = useRef(false);
   const [view, setView] = useState<TourView>({ mode: "free", beat: null });
   const armed = useRef(true);
   const beat = useRef<number | null>(null);
@@ -59,6 +70,8 @@ export function useTour(store: ViewStore, cards: RefObject<(HTMLElement | null)[
       const h = Math.min(window.innerHeight, stageH);
       if (!armed.current && tourState(rects, h, true).mode === "free") armed.current = true;
       const s = tourState(rects, h, armed.current);
+      if (wasTour.current && s.mode === "free" && armed.current) leave.current?.();
+      wasTour.current = s.mode === "tour";
       beat.current = s.beat;
       // every scroll restarts the wait; once the page rests, fly to the beat it rests on (if it is a new one)
       window.clearTimeout(settle.current);
@@ -92,6 +105,7 @@ export function useTour(store: ViewStore, cards: RefObject<(HTMLElement | null)[
     armed.current = false;
     beat.current = null;
     applied.current = null;
+    wasTour.current = false;
     setView({ mode: "free", beat: null });
   }, []);
 

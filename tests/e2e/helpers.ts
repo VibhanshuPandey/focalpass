@@ -6,6 +6,7 @@ export type Hooks = {
   view(): { mode: string; sectionId?: string; seatId?: string };
   selectSeat(id: string): void;
   selectSection(id: string): void;
+  showOverview(cut?: boolean): void;
   back(): void;
   camera(): { position: Vec; direction: Vec; fov: number };
   seatPose(id: string): { position: Vec; direction: Vec; fov: number };

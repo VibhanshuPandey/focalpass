@@ -22,16 +22,10 @@ async function fresh(page: Page) {
   await expect(start(page)).toBeEnabled({ timeout: 30_000 });
 }
 
-async function seatGap(page: Page) {
-  return page.evaluate(() => {
-    const h = window.__focalpass!;
-    const want = h.seatPose("stalls-F-9").position;
-    const got = h.camera().position;
-    return Math.hypot(got[0] - want[0], got[1] - want[1], got[2] - want[2]);
-  });
-}
+const overview = (page: Page) => page.evaluate(() => window.__focalpass!.view().mode);
+const screenPic = (page: Page) => page.evaluate(() => (window.__focalpass as unknown as { picture(): { picture: string } }).picture().picture);
 
-test("first visit: one action and Skip, then the film runs to the seat view in about 10 s", async ({ page }) => {
+test("first visit: one action and Skip, then the film runs to the overview in about 10 s", async ({ page }) => {
   await fresh(page);
   await expect(page.getByRole("button", { name: "Skip" })).toBeVisible();
   const box = (await start(page).boundingBox())!;
@@ -48,10 +42,11 @@ test("first visit: one action and Skip, then the film runs to the seat view in a
   }
   expect((Date.now() - t0) / 1000).toBeLessThan(11.5);
   expect([...seen]).toEqual(expect.arrayContaining(["film", "ride", "title", "done"]));
-  expect(await page.evaluate(() => window.__focalpass!.view())).toMatchObject({ mode: "seat", seatId: "stalls-F-9" });
-  expect(await seatGap(page)).toBeLessThan(0.02);
+  // showcase v2 (owner 2026-12-06): the title at Row F, then the camera rises to the overview, where the screen
+  // tells the visitor to scroll
+  await expect.poll(() => overview(page)).toBe("overview");
   expect(await page.evaluate(() => window.__focalpass!.lighting().state)).toBe("preshow");
-  await expect.poll(() => page.evaluate(() => (window.__focalpass as unknown as { picture(): { picture: string } }).picture().picture)).toBe("film");
+  await expect.poll(() => screenPic(page)).toBe("scroll");
   await expect(page.getByTestId("opening")).toHaveCount(0);
   // the room tone and music fade out instead of being cut
   await expect.poll(() => page.evaluate(() => window.__focalpassOpening!.audio().level ?? 0), { timeout: 1500, intervals: [50] }).toBeLessThan(0.02);
@@ -67,8 +62,8 @@ test("Skip ends it at once and fades the sound", async ({ page }) => {
   // the 0.3 s fade, measured from the click (the audio clock trails the wall clock by a render quantum or two)
   await expect.poll(() => page.evaluate(() => window.__focalpassOpening!.audio().level ?? 0), { timeout: 1000, intervals: [50] }).toBeLessThan(0.02);
   expect(Date.now() - clicked).toBeLessThan(600);
-  expect(await page.evaluate(() => window.__focalpass!.view())).toMatchObject({ mode: "seat", seatId: "stalls-F-9" });
-  expect(await seatGap(page)).toBeLessThan(0.02);
+  await expect.poll(() => overview(page)).toBe("overview");
+  await expect.poll(() => screenPic(page)).toBe("scroll");
 });
 
 test("Esc during the ride skips too", async ({ page }, info) => {
@@ -78,17 +73,19 @@ test("Esc during the ride skips too", async ({ page }, info) => {
   await expect.poll(() => phase(page), { timeout: 8_000 }).toBe("ride");
   await page.keyboard.press("Escape");
   await expect.poll(() => phase(page), { timeout: 500 }).toBe("done");
-  // the cut lands on the next rendered frame (an Esc right as the ride starts can be read before it)
-  await expect.poll(() => seatGap(page), { timeout: 500, intervals: [16] }).toBeLessThan(0.02);
+  await expect.poll(() => overview(page), { timeout: 500, intervals: [16] }).toBe("overview");
 });
 
-test("a later visit lands straight in the seat view, silent", async ({ page }) => {
+test("a later visit lands straight in the overview, silent", async ({ page }) => {
   await fresh(page);
   await page.getByRole("button", { name: "Skip" }).click();
   await page.reload();
   await page.waitForFunction(() => window.__focalpassOpening?.phase() === "done");
   await expect(start(page)).toHaveCount(0);
   expect(await page.evaluate(() => window.__focalpassOpening!.audio().ctx)).toBe(false);
+  await page.waitForFunction(() => window.__focalpass?.ready === true);
+  await expect.poll(() => overview(page)).toBe("overview");
+  await expect.poll(() => screenPic(page)).toBe("scroll");
 });
 
 test("reduced motion: no film, no sound", async ({ page }) => {
@@ -100,7 +97,7 @@ test("reduced motion: no film, no sound", async ({ page }) => {
   await expect(start(page)).toHaveCount(0);
   expect(await page.evaluate(() => window.__focalpassOpening!.audio().ctx)).toBe(false);
   await page.waitForFunction(() => window.__focalpass?.ready === true);
-  expect(await page.evaluate(() => window.__focalpass!.view())).toMatchObject({ mode: "seat", seatId: "stalls-F-9" });
+  await expect.poll(() => overview(page)).toBe("overview");
 });
 
 test("a slow scene holds the bloom at most 1.5 s, with the hum still going", async ({ page }, info) => {

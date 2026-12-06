@@ -85,6 +85,7 @@ export function OpeningHome() {
     webgl: true,
     story: 0,
     fadeFrom: null as number | null,
+    landPending: false,
   });
 
   /** Letterbox bars: sized to the film's window for this screen, closed by barsAt(story). */
@@ -105,6 +106,19 @@ export function OpeningHome() {
     setPhaseState(p);
   }, []);
 
+  /** Repeat visits: from the boot screen to the overview, the screen asking to scroll. */
+  const land = useCallback(() => {
+    const c = s.current;
+    if (!c.landPending) return;
+    c.landPending = false;
+    const st = store.getState();
+    if (c.webgl) {
+      st.showOverview(true);
+      st.setPicture("scroll");
+    }
+    setPhase("done");
+  }, [store, setPhase]);
+
   const ride = useCallback(() => {
     const seat = cinema.layout.seats.find((x) => x.id === OPENING_SEAT)!;
     return beamRide(cinema.venue, seat);
@@ -118,8 +132,15 @@ export function OpeningHome() {
       videoRef.current?.pause();
       const st = store.getState();
       st.endScript(OPENING_SEAT);
-      st.setPicture("film");
       st.setLighting("preshow");
+      if (s.current.webgl) {
+        // showcase v2: the home page lands on the whole hall; after the full film the camera rises there from
+        // Row F, a skip cuts straight to it; the screen asks the visitor to scroll
+        // endScript cuts to Row F; the rise must start on a later frame or it would land in the same cut
+        // (also after a skip: Row F is drawn for a moment, compiling the seat-view shaders before the tour needs them)
+        window.setTimeout(() => store.getState().showOverview(false), 60);
+        st.setPicture("scroll");
+      } else st.setPicture("film"); // no 3D: the seat grid opens on Row F Seat 9
       if (c.audio) {
         const a = c.audio;
         const ctx = c.ctx;
@@ -146,7 +167,8 @@ export function OpeningHome() {
   const onFallback = useCallback(() => {
     s.current.webgl = false;
     setWebglOk(false);
-  }, []);
+    land();
+  }, [land]);
 
   const onReady = useCallback(() => {
     const d = hooksOn
@@ -158,7 +180,9 @@ export function OpeningHome() {
       : 0;
     if (d) setTimeout(() => (live.current = true), d);
     else live.current = true;
-  }, []);
+    // repeat visit: the seat view has now been drawn (shaders compiled); give it one more frame, then land
+    if (s.current.landPending) requestAnimationFrame(() => requestAnimationFrame(land));
+  }, [land]);
 
   // boot: repeat visit or reduced motion -> straight to the seat; otherwise the gate
   useEffect(() => {
@@ -168,7 +192,11 @@ export function OpeningHome() {
       c.webgl = hasWebGL();
       if (hasSeenOpening() || prefersReducedMotion()) {
         markOpeningSeen();
-        setPhase("done");
+        // land on the overview, but only once the scene has drawn Row F's seat view behind the black boot screen:
+        // that first draw compiles every seat-view shader, which otherwise blocks the page ~1 s at the first tour stop
+        c.landPending = true;
+        if (!c.webgl) land();
+        else if (live.current) requestAnimationFrame(() => requestAnimationFrame(land)); // the scene was already ready
         return;
       }
       setMuted(openingMuted());
@@ -196,7 +224,7 @@ export function OpeningHome() {
       cancelAnimationFrame(raf);
       clearTimeout(timer);
     };
-  }, [store, ride, setPhase]);
+  }, [store, ride, setPhase, land]);
 
   // the right video for the screen's shape; swapped in place if the phone turns mid-film
   useEffect(() => {
@@ -383,7 +411,13 @@ export function OpeningHome() {
   }, [phase, aspect, placeBars]);
 
   // the guided tour below the opening (docs/superpowers/specs/2026-12-06-showcase-page-design.md)
-  const tour = useTour(store, cardRefs, phase === "done");
+  const backToOverview = useCallback(() => {
+    const st = store.getState();
+    st.showOverview(prefersReducedMotion());
+    st.setPicture("scroll");
+    st.setLighting("preshow");
+  }, [store]);
+  const tour = useTour(store, cardRefs, phase === "done", backToOverview);
   const tourRef = useRef(tour);
   useEffect(() => {
     tourRef.current = tour;
@@ -393,6 +427,15 @@ export function OpeningHome() {
     const w = window as unknown as { __focalpassOpening?: Record<string, unknown> };
     if (w.__focalpassOpening) w.__focalpassOpening.tour = () => ({ mode: tourRef.current.mode, beat: tourRef.current.beat });
   }, []);
+  // at the top, the screen asks to scroll while the visitor is on the overview, and shows the film once they go
+  // into a block or a seat themselves (showcase v2)
+  useEffect(() => {
+    if (phase !== "done") return;
+    return store.subscribe((st, prev) => {
+      if (st.mode === prev.mode || tourRef.current.mode === "tour") return;
+      if (prev.mode === "overview" && st.picture === "scroll") st.setPicture("film");
+    });
+  }, [phase, store]);
   // nothing scrolls under the film: the tour must not start (or the page move) before the opening is done
   useEffect(() => {
     if (phase === "done") return;

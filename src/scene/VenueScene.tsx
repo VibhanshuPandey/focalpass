@@ -263,6 +263,7 @@ function TestHooks({ venue, layout, store, kitRef, seatApi, hallApi, lightApi, s
       },
       selectSeat: (id: string) => store.getState().selectSeat(id),
       selectSection: (id: string) => store.getState().selectSection(id),
+      showOverview: (cut?: boolean) => store.getState().showOverview(cut),
       back: () => store.getState().back(),
       camera: () => {
         const d = camera.getWorldDirection(new Vector3());

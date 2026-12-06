@@ -67,7 +67,18 @@ test("the tour hides the controls and input; the top gives them back", async ({ 
   await expect.poll(() => tour(page)).toEqual({ mode: "free", beat: null });
   expect(await page.getByTestId("venue-canvas").evaluate((el) => getComputedStyle(el).pointerEvents)).not.toBe("none");
   if (info.project.name === "desktop") await expect(page.getByTestId("minimap")).toBeVisible();
-  expect(await seatId(page)).toBe("stalls-F-9");
+  // back above the cards: the overview again, the screen asking to scroll (showcase v2)
+  await expect.poll(() => page.evaluate(() => window.__focalpass!.view().mode)).toBe("overview");
+  await expect.poll(() => page.evaluate(() => (window.__focalpass as unknown as { picture(): { picture: string } }).picture().picture)).toBe("scroll");
+});
+
+test("the home page opens on the overview with the screen asking to scroll", async ({ page }) => {
+  await openHome(page);
+  expect(await page.evaluate(() => window.__focalpass!.view().mode)).toBe("overview");
+  await expect.poll(() => page.evaluate(() => (window.__focalpass as unknown as { picture(): { picture: string } }).picture().picture)).toBe("scroll");
+  // leaving the overview at the top (a block, a seat) puts the film back on the screen
+  await page.evaluate(() => window.__focalpass!.selectSeat("stalls-C-10"));
+  await expect.poll(() => page.evaluate(() => (window.__focalpass as unknown as { picture(): { picture: string } }).picture().picture)).toBe("film");
 });
 
 test("scrolling back replays the earlier beat", async ({ page }) => {
@@ -134,8 +145,10 @@ test("phone: one finger on the stage scrolls the page", async ({ page }, info) =
   test.skip(info.project.name !== "phone-390");
   await openHome(page);
   await expect(page.getByTestId("venue-canvas")).toHaveAttribute("data-touch", "scroll");
-  // one finger scrolls here, so the bar must not say "drag"
+  // one finger scrolls here, so a seat view's bar must not say "drag" (the page now opens on the overview)
+  await page.evaluate(() => window.__focalpass!.selectSeat("stalls-F-9"));
   await expect(page.getByTestId("view-bar")).toContainText("two fingers to look around");
+  await page.evaluate(() => window.__focalpass!.showOverview(true));
   const b = (await page.getByTestId("venue-canvas").boundingBox())!;
   const x = b.x + b.width / 2;
   const y0 = b.y + b.height * 0.7;
@@ -166,7 +179,8 @@ test("a real wheel flick past every card flies only to the last seat", async ({ 
   }
   await page.waitForTimeout(1500);
   const seen = await page.evaluate(() => (window as unknown as { __seats: string[] }).__seats);
-  expect(seen).toEqual(["stalls-F-9", "recliners-L-6"]);
+  // from the overview (no seat) straight to the last stop's seat: one flight
+  expect(seen).toEqual(["", "recliners-L-6"]);
 });
 
 test("the tour shows the 3D hall even if the visitor switched to the seat grid at the top", async ({ page }, info) => {

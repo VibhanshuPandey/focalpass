@@ -36,6 +36,8 @@ export type ViewState = {
   /** Stops the script and lands in that seat's view with an instant cut (the path already ends there). */
   endScript(seatId: string): void;
   selectSection(id: string): void;
+  /** The whole hall from the back (the home page lands and returns here); cut = instant, no camera move. */
+  showOverview(cut?: boolean): void;
   selectSeat(id: string): void;
   back(): void;
   setRecline(t: number): void;
@@ -73,6 +75,9 @@ export function createViewStore(layout: Layout): ViewStore {
       set({ script: null, mode: "seat", sectionId, seatId, recline: 0, cut: get().cut + 1 });
     },
     audience: false, // owner 2026-11-28: show empty seats; visitors can switch the audience on
+    showOverview(cut = false) {
+      set({ mode: "overview", sectionId: undefined, seatId: undefined, recline: 0, cut: cut ? get().cut + 1 : get().cut });
+    },
     selectSection(id) {
       if (!sections.has(id)) return;
       set({ mode: "section", sectionId: id, seatId: undefined, recline: 0 });
