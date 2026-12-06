@@ -8,6 +8,8 @@ type Props = {
   scores: Scores | null;
   /** class name of the display face (Big Shoulders, loaded by the opening) */
   display: string;
+  /** false: no 3D on this device, each card shows its seat's still (public/showcase) instead of the live hall */
+  webgl?: boolean;
 };
 
 /**
@@ -16,7 +18,7 @@ type Props = {
  * seat view), so the card never covers what it is talking about. Proximity: number, seat and line in one block;
  * Von Restorff: only the bad seat carries a warning line.
  */
-export function TourCards({ beats, cardRefs, scores, display }: Props) {
+export function TourCards({ beats, cardRefs, scores, display, webgl = true }: Props) {
   return (
     <div className="pointer-events-none relative z-10">
       {beats.map((b, i) => {
@@ -28,9 +30,15 @@ export function TourCards({ beats, cardRefs, scores, display }: Props) {
             ref={(el) => {
               if (cardRefs.current) cardRefs.current[i] = el;
             }}
-            className="flex min-h-svh items-end px-4 pb-28 md:items-center md:px-16 md:pb-0"
+            className={`relative flex min-h-svh items-end px-4 pb-28 md:items-center md:px-16 md:pb-0 ${webgl ? "" : "bg-[#0b0d12]"}`}
           >
-            <div className="pointer-events-auto w-full max-w-sm rounded-2xl bg-[#0b0d12]/75 p-5 text-white ring-1 ring-white/10 backdrop-blur-md md:mt-[28svh]">
+            {!webgl && (
+              <picture>
+                <source media="(orientation: portrait)" srcSet={`/showcase/${b.id}-portrait.webp`} />
+                <img data-testid="tour-still" src={`/showcase/${b.id}-16x9.webp`} alt={b.title} loading="lazy" className="absolute inset-0 h-full w-full object-cover" />
+              </picture>
+            )}
+            <div className="pointer-events-auto relative w-full max-w-sm rounded-2xl bg-[#0b0d12]/75 p-5 text-white ring-1 ring-white/10 backdrop-blur-md md:mt-[28svh]">
               <p className="text-xs font-medium tracking-[0.2em] text-white/55 uppercase">
                 {i + 1} / {beats.length}
               </p>

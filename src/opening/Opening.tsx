@@ -68,6 +68,7 @@ export function OpeningHome() {
   const cardRefs = useRef<(HTMLElement | null)[]>([]);
   const [stageVisible, setStageVisible] = useState(true);
   const [scrolled, setScrolled] = useState(false);
+  const [webglOk, setWebglOk] = useState(true);
   const live = useRef(false);
   const s = useRef({
     phase: "boot" as Phase,
@@ -144,6 +145,7 @@ export function OpeningHome() {
   // the 3D view gave up (no WebGL, or the scene failed): the film ends on the title over the bloom
   const onFallback = useCallback(() => {
     s.current.webgl = false;
+    setWebglOk(false);
   }, []);
 
   const onReady = useCallback(() => {
@@ -446,7 +448,7 @@ export function OpeningHome() {
         touch="scroll"
         inputOff={tour.mode === "tour"}
         onStageVisible={setStageVisible}
-        overlay={<TourCards beats={TOUR} cardRefs={cardRefs} scores={cinema.scores} display={display.className} />}
+        overlay={<TourCards beats={TOUR} cardRefs={cardRefs} scores={cinema.scores} display={display.className} webgl={webglOk} />}
         after={<Sections display={display.className} onTurn={yourTurn} />}
       />
       {phase === "done" && (

@@ -87,3 +87,23 @@ test("the 3D view stops drawing once the hall has scrolled away", async ({ page 
   await page.waitForTimeout(500);
   expect(await page.evaluate(() => window.__focalpass!.frame())).toBeGreaterThan(b);
 });
+
+test("no WebGL: each card shows its seat still", async ({ page }) => {
+  await page.addInitScript(() => {
+    const orig = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, type: string, ...rest: unknown[]) {
+      if (type.startsWith("webgl")) return null;
+      return (orig as (...a: unknown[]) => unknown).call(this, type, ...rest);
+    } as typeof orig;
+    localStorage.setItem("focalpass.opening.seen", "1");
+  });
+  await page.goto("/");
+  const stills = page.getByTestId("tour-still");
+  await expect(stills).toHaveCount(3);
+  for (let i = 0; i < 3; i++) {
+    await stills.nth(i).evaluate((el) => el.scrollIntoView());
+    await expect.poll(() => stills.nth(i).evaluate((el) => (el as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+    expect(await stills.nth(i).evaluate((el) => (el as HTMLImageElement).currentSrc)).toContain("/showcase/" + TOUR[i].id + "-");
+    await expect(stills.nth(i)).toHaveAttribute("alt", TOUR[i].title);
+  }
+});
