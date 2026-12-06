@@ -10,8 +10,10 @@ type Props = { display: string; onTurn(): void };
 export function Sections({ display, onTurn }: Props) {
   return (
     <div className="bg-[#0b0d12] text-white">
+      {/* soft edge where the pinned hall scrolls away into the flat sections */}
+      <div aria-hidden className="pointer-events-none relative z-10 -mt-32 h-32 bg-gradient-to-b from-transparent to-[#0b0d12]" />
       <section data-testid="why" className="mx-auto max-w-5xl px-5 py-24 md:px-10 md:py-32">
-        <p className="text-xs font-medium tracking-[0.2em] text-white/55 uppercase">What other view-from-seat products have measured</p>
+        <h2 className="text-xs font-medium tracking-[0.2em] text-white/70 uppercase">What other view-from-seat products have measured</h2>
         <ul className="mt-8 grid gap-10 md:grid-cols-3 md:gap-8">
           {FACTS.map((f) => (
             <li key={f.url} data-testid="fact" className="border-t border-white/15 pt-6">

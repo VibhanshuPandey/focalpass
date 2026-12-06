@@ -22,7 +22,8 @@
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  /* Geist (loaded in layout.tsx); the create-next-app Arial fallback was left in by mistake */
+  font-family: var(--font-geist-sans), system-ui, sans-serif;
 }
 
 /* 3D stage: let one-finger vertical swipes scroll the page (camera-controls sets touch-action: none). */

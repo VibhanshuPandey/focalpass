@@ -6,6 +6,7 @@ import { assignLods, venueTriangles } from "../../src/venue/lod";
 import { eyePoint } from "../../src/venue/camera";
 import { kit } from "../../src/venue/kitManifest";
 import { cameraSettled } from "../e2e/helpers";
+import { TOUR } from "../../src/showcase/tour";
 
 const TRI_CAP = 150_000;
 const CALL_CAP = 60;
@@ -58,6 +59,29 @@ for (const vp of [
       for (const r of [over, seat]) {
         expect(r.triangles).toBeLessThanOrEqual(TRI_CAP);
         expect(r.calls).toBeLessThanOrEqual(CALL_CAP);
+      }
+    });
+  });
+}
+
+for (const vp of [
+  { name: "desktop", width: 1440, height: 900 },
+  { name: "phone-390", width: 390, height: 664 },
+]) {
+  test.describe(`home tour, ${vp.name}`, () => {
+    test.use({ viewport: { width: vp.width, height: vp.height } });
+    test(`each tour seat stays within ${TRI_CAP} tris and ${CALL_CAP} draw calls`, async ({ page }) => {
+      await page.addInitScript(() => localStorage.setItem("focalpass.opening.seen", "1"));
+      await page.goto("/");
+      await page.waitForFunction(() => window.__focalpass?.ready === true, null, { timeout: 30_000 });
+      for (const b of TOUR) {
+        await page.getByTestId("tour-card-" + b.id).evaluate((el) => el.scrollIntoView());
+        await expect.poll(() => page.evaluate(() => window.__focalpass!.view().seatId), { timeout: 10_000 }).toBe(b.seatId);
+        await page.waitForTimeout(b.recline ? 3200 : 2600);
+        const r = await frameInfo(page);
+        console.log(vp.name, "tour", b.seatId, JSON.stringify(r));
+        expect(r.triangles, b.seatId).toBeLessThanOrEqual(TRI_CAP);
+        expect(r.calls, b.seatId).toBeLessThanOrEqual(CALL_CAP);
       }
     });
   });

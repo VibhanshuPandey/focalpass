@@ -21,6 +21,7 @@ type Props = {
 export function TourCards({ beats, cardRefs, scores, display, webgl = true }: Props) {
   return (
     <div className="pointer-events-none relative z-10">
+      <h1 className="sr-only">FocalPass: see the view from your seat before you book</h1>
       {beats.map((b, i) => {
         const s = scores?.seats[b.seatId];
         return (
@@ -46,12 +47,12 @@ export function TourCards({ beats, cardRefs, scores, display, webgl = true }: Pr
               <p className="mt-2 text-base leading-6 text-white/85">{b.body}</p>
               {s && b.id === "too-close" && (
                 <p data-testid="tour-score" className="mt-3 text-sm font-semibold text-[#f5a142]">
-                  View {s.score} · {s.flags.join(" · ")}
+                  View {s.score}/100 · {s.flags.join(" · ")}
                 </p>
               )}
               {s && b.id === "best-seat" && (
                 <p data-testid="tour-score" className="mt-3 text-sm font-semibold text-[#f5c542]">
-                  View {s.score} · best in the house
+                  View {s.score}/100 · best in the house
                 </p>
               )}
             </div>

@@ -406,7 +406,8 @@ export function OpeningHome() {
   // the Scroll hint goes once the visitor has scrolled (Zeigarnik: it only has to start them)
   useEffect(() => {
     if (phase !== "done") return;
-    const on = () => setScrolled(window.scrollY > 40);
+    // once scrolled, the hint stays gone (it only has to start the visitor; Your turn must not bring it back)
+    const on = () => setScrolled((s) => s || window.scrollY > 40);
     on();
     window.addEventListener("scroll", on, { passive: true });
     return () => window.removeEventListener("scroll", on);
@@ -418,7 +419,8 @@ export function OpeningHome() {
     window.scrollTo({ top: 0, behavior: prefersReducedMotion() ? "auto" : "smooth" });
     const t0 = performance.now();
     const land = () => {
-      const bar = document.querySelector<HTMLElement>('[data-testid="view-bar"] button, [data-testid="view-bar"] a');
+      // the bar itself, not its Back button (a second Enter on Back would leave the seat view)
+      const bar = document.querySelector<HTMLElement>('[data-testid="view-bar"]');
       if (window.scrollY <= 1 && bar) return bar.focus();
       if (performance.now() - t0 < 4000) requestAnimationFrame(land);
     };

@@ -107,3 +107,25 @@ test("no WebGL: each card shows its seat still", async ({ page }) => {
     await expect(stills.nth(i)).toHaveAttribute("alt", TOUR[i].title);
   }
 });
+
+test("after Your turn: focus is on the seat bar itself, not a button that leaves, and the Scroll hint stays gone", async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop", "keyboard");
+  await openHome(page);
+  await page.getByTestId("tour-card-" + TOUR[2].id).evaluate((el) => el.scrollIntoView());
+  await expect.poll(() => page.evaluate(() => window.__focalpass!.view().seatId), { timeout: 5_000 }).toBe("recliners-L-6");
+  const btn = page.getByRole("button", { name: "Pick any seat" });
+  await btn.evaluate((el) => el.scrollIntoView());
+  await btn.focus();
+  await page.keyboard.press("Enter");
+  await expect.poll(() => page.evaluate(() => window.scrollY), { timeout: 5_000 }).toBe(0);
+  await expect.poll(() => page.evaluate(() => document.activeElement?.getAttribute("data-testid"))).toBe("view-bar");
+  await expect(page.getByTestId("scroll-hint")).toBeHidden();
+});
+
+test("one page heading, a heading for the figures, scores out of 100", async ({ page }) => {
+  await openHome(page);
+  await expect(page.locator("h1")).toHaveCount(1);
+  await expect(page.locator("h1")).toHaveText(/FocalPass/);
+  await expect(page.getByTestId("why").locator("h2")).toHaveCount(1);
+  await expect(page.getByTestId("tour-score").first()).toContainText("/100");
+});
