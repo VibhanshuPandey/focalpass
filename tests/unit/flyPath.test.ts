@@ -1,9 +1,10 @@
+import { hallInterior } from "@/venue/bounds";
 import { describe, expect, test } from "vitest";
 import cinema from "@/venue/venues/grand-cinema.json";
 import { parseVenue } from "@/venue/schema";
 import { layoutVenue, type Vec3 } from "@/venue/layout";
 import { overviewPose, seatPose, sectionPose, type CameraPose } from "@/venue/camera";
-import { FLY_ASPECTS, FLY_MAX, FLY_MIN, flyPath, sampleFlyPath, sectionFlyIn } from "@/venue/flyPath";
+import { FLY_ASPECTS, FLY_MAX, FLY_MIN, flyPath, sampleFlyPath, sectionFlyIn , overviewFlyIn } from "@/venue/flyPath";
 
 const venue = parseVenue(cinema);
 const layout = layoutVenue(venue);
@@ -50,14 +51,15 @@ describe.each(Object.entries(ASPECTS))("fly-in from the overview, %s", (_name, a
     expect(FLY_MAX).toBe(2.5);
   });
 
-  test("clears every row by 1 m until the last 0.4 s; the lens only widens", () => {
+  test("clears every row by 1 m until the last 0.4 s; the lens moves one way, from the overview's to the seat's", () => {
     for (const seat of layout.seats) {
       const p = flyPath(from, seatPose(seat, venue));
       const samples = sampleFlyPath(p, 60);
       for (let i = 0; i < samples.length; i++) {
         const s = samples[i];
         if (s.t < p.duration - 0.4) expect(s.position[1] - floorUnder(s.position), `${seat.id} at ${s.t}`).toBeGreaterThanOrEqual(1.0);
-        if (i > 0) expect(s.fov).toBeGreaterThanOrEqual(samples[i - 1].fov - 1e-9);
+        // inside the hall (2026-12-06) the overview lens (up to 75) can be wider than a seat's 70: monotonic toward the seat's
+        if (i > 0) expect(Math.sign(seatPose(seat, venue).fov - from.fov) * (s.fov - samples[i - 1].fov)).toBeGreaterThanOrEqual(-1e-9);
       }
     }
   });
@@ -76,7 +78,7 @@ test("short trips are quicker than long ones", () => {
   const seat = layout.seats.find((s) => s.id === "stalls-F-9")!;
   const to = seatPose(seat, venue);
   const section = layout.sections.find((s) => s.id === seat.sectionId)!;
-  const near = flyPath(sectionPose(section, layout, 16 / 9), to);
+  const near = flyPath(sectionPose(section, layout, 16 / 9, venue), to);
   const far = flyPath(overviewPose(venue, layout, 9 / 19.5), to);
   expect(near.duration).toBeLessThan(far.duration);
 });
@@ -95,4 +97,12 @@ test("samples cover the whole flight at the given rate", () => {
   expect(s[0].t).toBe(0);
   expect(s.at(-1)!.t).toBeCloseTo(p.duration, 9);
   expect(s.length).toBe(Math.ceil(p.duration * 30) + 1);
+});
+
+test.each(Object.entries(FLY_ASPECTS))("every fly-in (%s) stays inside the theatre (owner 2026-12-06)", (_k, aspect) => {
+  const box = hallInterior(venue);
+  const inside = (p: number[]) => p.every((v, i) => v >= box.min[i] - 1e-6 && v <= box.max[i] + 1e-6);
+  for (const seat of layout.seats)
+    for (const p of [overviewFlyIn(venue, layout, seat, aspect), sectionFlyIn(venue, layout, seat, aspect)])
+      for (const s of sampleFlyPath(p, 60)) expect(inside(s.position), `${seat.id} at ${s.t}: ${s.position}`).toBe(true);
 });

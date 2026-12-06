@@ -1,6 +1,7 @@
 import type { Venue } from "./schema";
 import type { Layout, Seat, Section, Vec3 } from "./layout";
 import { eyeOffset } from "./seatTypes";
+import { bestView, clampInside, hallInterior, range } from "./bounds";
 
 export type CameraPose = { position: Vec3; target: Vec3; fov: number };
 
@@ -42,32 +43,82 @@ function boundingSphere(points: Vec3[]): Sphere {
   return { center, radius: Math.max(radius, 1) };
 }
 
-/** Places the camera along `dir` from the sphere centre, far enough that the sphere fits both FOVs. */
-function fit(sphere: Sphere, dir: Vec3, fov: number, aspect: number, margin = 1.08): CameraPose {
-  const v = (fov * Math.PI) / 180;
-  const h = 2 * Math.atan(Math.tan(v / 2) * aspect);
-  const dist = (sphere.radius * margin) / Math.sin(Math.min(v, h) / 2);
-  const len = Math.hypot(...dir);
-  const c = sphere.center;
-  return {
-    position: [c[0] + (dir[0] / len) * dist, c[1] + (dir[1] / len) * dist, c[2] + (dir[2] / len) * dist],
-    target: c,
-    fov,
-  };
-}
+/** The free views' widest lens (wider reads as a fish-eye). */
+export const INSIDE_MAX_FOV = 75;
+const LENSES = [55, 60, 65, 70, 75];
 
-/** Whole room from high behind the back rows, screen in view. */
+/**
+ * Whole room from high at the back wall, inside the hall (owner 2026-12-06: the camera never goes beyond the
+ * walls): the whole screen, and every seat on landscape screens (portrait phones lose the rows right under the
+ * camera: there is no room to back off).
+ */
 export function overviewPose(venue: Venue, layout: Layout, aspect: number): CameraPose {
-  const { width, height, elevation } = venue.screen;
-  const pts: Vec3[] = layout.seats.map((s) => s.position);
-  pts.push([-width / 2, elevation, 0], [width / 2, elevation + height, 0]);
-  return fit(boundingSphere(pts), [0, 0.9, 1], OVERVIEW_FOV, aspect);
+  const a = viewAspect(aspect);
+  return memo(layout, `overview|${a}`, () => computeOverview(venue, layout, a));
 }
 
-/** One section from above and behind it, close enough to tap single seats. */
-export function sectionPose(section: Section, layout: Layout, aspect: number): CameraPose {
+/**
+ * Screens wider than 16:10 use the 16:10 view: a wider frame only adds picture at the sides, so it still shows
+ * everything the 16:10 one does, and every laptop and desktop gets the same view (and the same exported fly-in).
+ */
+const WIDEST_SEARCHED = 1.6;
+function viewAspect(aspect: number): number {
+  return Math.min(aspect, WIDEST_SEARCHED);
+}
+
+/** The views are a search (bounds.ts bestView): cached per layout, view and aspect. */
+const cache = new WeakMap<Layout, Map<string, CameraPose>>();
+function memo(layout: Layout, key: string, make: () => CameraPose): CameraPose {
+  let m = cache.get(layout);
+  if (!m) cache.set(layout, (m = new Map()));
+  let p = m.get(key);
+  if (!p) m.set(key, (p = make()));
+  return { position: [...p.position], target: [...p.target], fov: p.fov };
+}
+
+function computeOverview(venue: Venue, layout: Layout, aspect: number): CameraPose {
+  const box = hallInterior(venue);
+  const { width, height, elevation } = venue.screen;
+  const must: Vec3[] = [[-width / 2, elevation, 0], [width / 2, elevation, 0], [-width / 2, elevation + height, 0], [width / 2, elevation + height, 0]];
+  return bestView(
+    {
+      show: layout.seats.map((s) => s.position),
+      must,
+      // top down: of equal views the first (highest) wins, looking down over the seat backs
+      positions: range(box.max[1] - 2.4, box.max[1], 0.4).reverse().map((y) => [0, y, box.max[2] - 0.1] as Vec3),
+      targets: range(0, 5, 0.5).flatMap((ty) => range(0, 12, 1).map((tz) => [0, ty, tz] as Vec3)),
+      fovs: LENSES,
+    },
+    aspect,
+  );
+}
+
+/** Lowest the camera may be over a section: 7 m up, clear of every seat (the top recliners are at 4.45 m). */
+const SECTION_MIN_Y = 7;
+
+/** One section from above and behind it, inside the hall, every one of its seats in frame (to tap single seats). */
+export function sectionPose(section: Section, layout: Layout, aspect: number, venue: Venue): CameraPose {
+  const a = viewAspect(aspect);
+  return memo(layout, `section|${section.id}|${a}`, () => computeSection(section, layout, a, venue));
+}
+
+function computeSection(section: Section, layout: Layout, aspect: number, venue: Venue): CameraPose {
+  const box = hallInterior(venue);
   const ids = new Set(section.seatIds);
   const pts = layout.seats.filter((s) => ids.has(s.id)).map((s) => s.position);
-  const sphere = boundingSphere(pts);
-  return fit(sphere, [sphere.center[0] * 0.15, 1.1, 1], OVERVIEW_FOV, aspect);
+  const c = boundingSphere(pts).center;
+  const xs = [c[0], c[0] / 2, 0];
+  return bestView(
+    {
+      show: pts,
+      // top down: of equal views the highest wins, so seat backs hide as little of the row in front as possible
+      positions: range(SECTION_MIN_Y, box.max[1], 0.4).reverse().flatMap((y) =>
+        // furthest behind first: of equal views the one looking forward over the section toward the screen wins
+        range(2, 10, 0.5).reverse().flatMap((dz) => xs.map((x) => clampInside([x, y, c[2] + dz], box))),
+      ),
+      targets: [c],
+      fovs: LENSES,
+    },
+    aspect,
+  );
 }

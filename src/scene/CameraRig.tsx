@@ -1,17 +1,21 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { CameraControls, CameraControlsImpl as CCImpl } from "@react-three/drei";
-import { PerspectiveCamera, Vector3 } from "three";
+import { BackSide, BoxGeometry, Mesh, MeshBasicMaterial, PerspectiveCamera, Vector3 } from "three";
 import type { CameraPose } from "@/venue/camera";
 import type { Vec3 } from "@/venue/layout";
 import { flyPath, type FlyPath } from "@/venue/flyPath";
 import type { CameraScript } from "@/state/view";
+import type { Box } from "@/venue/bounds";
 
 type CameraControlsImpl = CameraControls;
 
-type Props = { pose: CameraPose; lookAround: boolean; script?: CameraScript | null; cut?: number };
+/** bounds: where the free camera may be (hallInterior); orbit and zoom stop at its walls (owner 2026-12-06). */
+type Props = { pose: CameraPose; lookAround: boolean; script?: CameraScript | null; cut?: number; bounds?: Box };
 
 const LOOK_AHEAD = 0.1;
+/** Metres between the views' box (hallInterior) and the collider walls; less than every inset in bounds.ts. */
+const COLLIDER_SLACK = 0.3;
 
 /** The last seat fly-in, readable by the test hooks. */
 export type FlyRecord = { path: FlyPath; startMs: number; endMs: number | null; frameElapsed: number | null };
@@ -32,7 +36,26 @@ type Flight = { record: FlyRecord; end: [number, number, number, number, number,
  * path. In seat view the orbit target sits just ahead of the eye, so dragging turns the head instead of
  * circling the screen.
  */
-export function CameraRig({ pose, lookAround, script = null, cut = 0 }: Props) {
+export function CameraRig({ pose, lookAround, script = null, cut = 0, bounds }: Props) {
+  // The hall's inside as one invisible collider: camera-controls casts from the target to the camera and stops
+  // the camera at the first wall it meets (BackSide: seen from inside, the faces point inward). Never rendered.
+  const walls = useMemo(() => {
+    if (!bounds) return null;
+    // the walls stand COLLIDER_SLACK outside the box the views are chosen in (still inside the real walls): a view
+    // placed on the collider is nudged by it every frame and never comes to rest
+    const size = [0, 1, 2].map((i) => bounds.max[i] - bounds.min[i] + 2 * COLLIDER_SLACK) as [number, number, number];
+    const m = new Mesh(new BoxGeometry(...size), new MeshBasicMaterial({ side: BackSide }));
+    m.position.set(...([0, 1, 2].map((i) => (bounds.max[i] + bounds.min[i]) / 2) as [number, number, number]));
+    m.updateMatrixWorld(true);
+    return m;
+  }, [bounds]);
+  useEffect(
+    () => () => {
+      walls?.geometry.dispose();
+      (walls?.material as MeshBasicMaterial | undefined)?.dispose();
+    },
+    [walls],
+  );
   const ref = useRef<CameraControlsImpl>(null);
   const get = useThree((s) => s.get);
   const fovTarget = useRef(pose.fov);
@@ -53,6 +76,7 @@ export function CameraRig({ pose, lookAround, script = null, cut = 0 }: Props) {
       flight.current = null;
     }
     c.enabled = false;
+    c.colliderMeshes = [];
     c.minDistance = 0;
     c.maxDistance = Infinity;
   }, [script]);
@@ -79,6 +103,8 @@ export function CameraRig({ pose, lookAround, script = null, cut = 0 }: Props) {
       flight.current = null;
     }
     c.enabled = true;
+    // free orbit (overview / section) stops at the walls; seat look-around turns in place and needs none
+    c.colliderMeshes = walls && !lookAround ? [walls] : [];
     c.smoothTime = 0.45;
     c.minDistance = lookAround ? LOOK_AHEAD * 0.5 : 2;
     c.maxDistance = lookAround ? LOOK_AHEAD * 2 : 80;
@@ -99,7 +125,7 @@ export function CameraRig({ pose, lookAround, script = null, cut = 0 }: Props) {
         target: c.getTarget(new Vector3(), false).toArray() as Vec3,
         fov: cam.fov,
       };
-      const record: FlyRecord = { path: flyPath(from, pose), startMs: performance.now(), endMs: null, frameElapsed: null };
+      const record: FlyRecord = { path: flyPath(from, pose, bounds?.max[1]), startMs: performance.now(), endMs: null, frameElapsed: null };
       lastFly.current = record;
       flight.current = { record, end: [px, py, pz, tx, ty, tz], fov: pose.fov };
       // The path, not the visitor, drives the camera until it lands; distance limits apply after.
@@ -113,7 +139,7 @@ export function CameraRig({ pose, lookAround, script = null, cut = 0 }: Props) {
       cam.updateProjectionMatrix();
     }
     void c.setLookAt(px, py, pz, tx, ty, tz, animate);
-  }, [pose, lookAround, get, cut]);
+  }, [pose, lookAround, get, cut, walls, bounds]);
 
   useFrame((state, dt) => {
     const camera = state.camera as PerspectiveCamera;

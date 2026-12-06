@@ -1,6 +1,7 @@
 import { overviewPose, seatPose, sectionPose, type CameraPose } from "./camera";
 import type { Layout, Seat, Vec3 } from "./layout";
 import type { Venue } from "./schema";
+import { hallInterior } from "./bounds";
 
 /**
  * The seat fly-in: one explicit path shared by the site camera and the Blender inspector (which
@@ -19,20 +20,21 @@ export type FlySample = { t: number; position: Vec3; target: Vec3; fov: number }
  * Canvas aspects the overview fly-in is exported at for the inspector. The 3D stage is 72svh tall on
  * phones (CinemaView), so a 390x664 phone renders at 390 / (0.72 * 664) = 0.82, not 9:19.5; phoneTall
  * keeps 9:19.5 as the narrowest case (the overview pose, and so the path, depends on the aspect when
- * the width limits the fit). Desktop fits by height from 16:10 to 16:9, so one entry covers both.
+ * the width limits the fit). Every screen 16:10 or wider uses the 16:10 view (camera.ts viewAspect), so one
+ * desktop entry covers laptops and desktops.
  */
 export const FLY_ASPECTS = { desktop: 16 / 9, phone: 390 / (0.72 * 664), phoneTall: 9 / 19.5 } as const;
 
 /** The fly-in a visitor sees when tapping a seat from the overview at a given canvas aspect. */
 export function overviewFlyIn(venue: Venue, layout: Layout, seat: Seat, aspect: number): FlyPath {
-  return flyPath(overviewPose(venue, layout, aspect), seatPose(seat, venue));
+  return flyPath(overviewPose(venue, layout, aspect), seatPose(seat, venue), hallInterior(venue).max[1]);
 }
 
 /** The fly-in from the seat's section view (overview -> section -> seat, the usual way in). */
 export function sectionFlyIn(venue: Venue, layout: Layout, seat: Seat, aspect: number): FlyPath {
   const section = layout.sections.find((s) => s.id === seat.sectionId);
   if (!section) throw new Error(`no section for ${seat.id}`);
-  return flyPath(sectionPose(section, layout, aspect), seatPose(seat, venue));
+  return flyPath(sectionPose(section, layout, aspect, venue), seatPose(seat, venue), hallInterior(venue).max[1]);
 }
 
 export const FLY_MIN = 1.2;
@@ -51,14 +53,19 @@ function bezier(p0: Vec3, c: Vec3, p1: Vec3, s: number): Vec3 {
   return out;
 }
 
-export function flyPath(from: CameraPose, to: CameraPose): FlyPath {
+/**
+ * `ceiling`: the highest the camera may go (hallInterior's top, owner 2026-12-06: never beyond the walls). Both
+ * ends are below it and the arc's control point is capped at it, so the whole curve stays below (a quadratic
+ * Bezier lies inside the hull of its three points).
+ */
+export function flyPath(from: CameraPose, to: CameraPose, ceiling = Infinity): FlyPath {
   const p0 = from.position;
   const p1 = to.position;
   const horizontal = Math.hypot(p1[0] - p0[0], p1[2] - p0[2]);
   // Rise a little above the higher end (more for longer trips) so a seat-to-seat hop arcs over the
   // rows between them; the control point stands over the seat, so the end of the flight is a drop.
   const lift = clamp(0.1 * horizontal, 1.5, 4);
-  const control: Vec3 = [p1[0], Math.max(p0[1], p1[1]) + lift, p1[2]];
+  const control: Vec3 = [p1[0], Math.min(ceiling, Math.max(p0[1], p1[1]) + lift), p1[2]];
 
   let length = 0;
   let prev = p0;

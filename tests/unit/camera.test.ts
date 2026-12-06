@@ -43,7 +43,8 @@ describe("camera poses", () => {
   });
 
   for (const aspect of [16 / 9, 390 / 664, 360 / 640]) {
-    test(`overviewPose shows every seat and the screen at aspect ${aspect.toFixed(2)}`, () => {
+    // inside the hall (owner 2026-12-06) portrait phones cannot show every seat: tests/unit/bounds.test.ts holds that contract
+    test.runIf(aspect >= 1)(`overviewPose shows every seat and the screen at aspect ${aspect.toFixed(2)}`, () => {
       const f = frustumOf(overviewPose(venue, layout, aspect), aspect);
       for (const s of layout.seats) expect(f.containsPoint(new Vector3(...s.position))).toBe(true);
       expect(f.containsPoint(new Vector3(-8, 1.2, 0))).toBe(true);
@@ -52,7 +53,7 @@ describe("camera poses", () => {
 
     test(`sectionPose frames every seat of each section at aspect ${aspect.toFixed(2)}`, () => {
       for (const sec of layout.sections) {
-        const f = frustumOf(sectionPose(sec, layout, aspect), aspect);
+        const f = frustumOf(sectionPose(sec, layout, aspect, venue), aspect);
         for (const id of sec.seatIds) {
           const s = layout.seats.find((x) => x.id === id)!;
           expect(f.containsPoint(new Vector3(...s.position))).toBe(true);
@@ -64,7 +65,7 @@ describe("camera poses", () => {
   test("sectionPose is closer to its section than the overview is", () => {
     const sec = layout.sections[1];
     const o = overviewPose(venue, layout, 16 / 9);
-    const p = sectionPose(sec, layout, 16 / 9);
+    const p = sectionPose(sec, layout, 16 / 9, venue);
     const d = (a: number[]) => Math.hypot(a[0] - sec.center[0], a[1] - sec.center[1], a[2] - sec.center[2]);
     expect(d(p.position)).toBeLessThan(d(o.position));
   });

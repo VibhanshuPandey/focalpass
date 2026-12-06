@@ -8,6 +8,7 @@ import { useStore } from "zustand";
 import type { Layout, Seat } from "@/venue/layout";
 import type { Venue } from "@/venue/schema";
 import { overviewPose, seatPose, sectionPose, type CameraPose } from "@/venue/camera";
+import { hallInterior } from "@/venue/bounds";
 import type { ViewStore } from "@/state/view";
 import type { Occupancy } from "@/state/occupancy";
 import { CameraRig, lastFly, lastScript } from "./CameraRig";
@@ -124,6 +125,7 @@ function Scene({ venue, layout, store, occupancy, onReady }: SceneProps) {
   const seatId = useStore(store, (s) => s.seatId);
   const size = useThree((s) => s.size);
   const aspect = useStableAspect(size.width / Math.max(1, size.height));
+  const bounds = useMemo(() => hallInterior(venue), [venue]);
 
   const seatsByTier = useMemo(() => {
     const m = new Map<string, Seat[]>();
@@ -140,7 +142,7 @@ function Scene({ venue, layout, store, occupancy, onReady }: SceneProps) {
   const framed: CameraPose = useMemo(() => {
     if (mode !== "overview" && sectionId) {
       const sec = layout.sections.find((s) => s.id === sectionId);
-      if (sec) return sectionPose(sec, layout, aspect);
+      if (sec) return sectionPose(sec, layout, aspect, venue);
     }
     return overviewPose(venue, layout, aspect);
   }, [mode, sectionId, layout, venue, aspect]);
@@ -197,7 +199,7 @@ function Scene({ venue, layout, store, occupancy, onReady }: SceneProps) {
         </Suspense>
       </KitBoundary>
       <PortBeam venue={venue} script={script} />
-      <CameraRig pose={pose} lookAround={mode === "seat"} script={script} cut={cut} />
+      <CameraRig pose={pose} lookAround={mode === "seat"} script={script} cut={cut} bounds={bounds} />
       <TestHooks venue={venue} layout={layout} store={store} occupancy={occupancy} kitRef={kitRef} seatApi={seatApi} hallApi={hallApi} lightApi={lightApi} screenApi={screenApi} audienceApi={audienceApi} markersApi={markersApi} />
     </>
   );
@@ -286,7 +288,7 @@ function TestHooks({ venue, layout, store, kitRef, seatApi, hallApi, lightApi, s
       sectionPose: (id: string) => {
         const sec = layout.sections.find((s) => s.id === id);
         if (!sec) throw new Error("unknown section " + id);
-        const p = sectionPose(sec, layout, size.width / Math.max(1, size.height));
+        const p = sectionPose(sec, layout, size.width / Math.max(1, size.height), venue);
         return { position: p.position, direction: dirOf(p), fov: p.fov };
       },
       kit: () => {
