@@ -77,9 +77,9 @@ test("rapid Scope -> Flat -> Scope ends fully open", async ({ page }) => {
   expect(await page.evaluate(() => window.__focalpass!.curtainTravel())).toBeCloseTo(0, 3);
 });
 
-test("the screen shows the showcase cards by name: scroll, facts, your turn", async ({ page }) => {
+test("the screen shows the showcase cards by name: scroll, your turn", async ({ page }) => {
   await openCinema(page);
-  for (const p of ["scroll", "facts", "yourturn"] as const) {
+  for (const p of ["scroll", "yourturn"] as const) {
     await page.evaluate((x) => (window.__focalpass as unknown as { setPicture(p: string): void }).setPicture(x), p);
     await expect
       .poll(() => page.evaluate(() => (window.__focalpass as unknown as { picture(): { url: string | null } }).picture().url ?? ""), { timeout: 5_000 })

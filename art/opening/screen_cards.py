@@ -1,6 +1,6 @@
 """The showcase's screen cards (spec 2026-12-06 showcase v2): pictures the cinema screen shows on the home page.
 
-Host Python + Pillow: python art/opening/screen_cards.py -> public/pictures/{scroll,facts,yourturn}.webp.
+Host Python + Pillow: python art/opening/screen_cards.py -> public/pictures/{scroll,yourturn}.webp.
 Same look as title_card.py (Big Shoulders Display, SIL OFL 1.1; 2048x857 = 2.39:1; warm projected-light falloff;
 a little grain), so the screen reads as projected film, not a UI slide. Text keeps to the middle 60% of the
 width: a portrait phone sees less of the screen's sides.
@@ -58,19 +58,6 @@ def scroll():
     finish(img, "scroll")
 
 
-def facts():
-    # every line must read from the back row on a phone: big, few words (owner 2026-12-06: the small lines did not)
-    img = base()
-    d = ImageDraw.Draw(img)
-    tracked(d, "MEASURED BY OTHER PRODUCTS", font(54, 600), H * 0.18, 6, QUIET)
-    cols = [("+7.6%", "BOOKINGS"), ("1 TIER", "BETTER SEATS"), ("~0", "REFUNDS")]
-    for i, (fig, lab) in enumerate(cols):
-        cx = W * (0.3 + 0.2 * i)
-        centered(d, fig, font(170, 800), cx, H * 0.47, GOLD)
-        centered(d, lab, font(60, 700), cx, H * 0.72, INK, spacing=2)
-    finish(img, "facts")
-
-
 def yourturn():
     img = base()
     d = ImageDraw.Draw(img)
@@ -84,7 +71,6 @@ def yourturn():
 def main():
     assert os.path.exists(FONT), FONT
     scroll()
-    facts()
     yourturn()
     return 0
 

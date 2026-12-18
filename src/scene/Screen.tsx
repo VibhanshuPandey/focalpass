@@ -10,7 +10,7 @@ import { SCREEN_BASE, SCREEN_MATERIAL } from "./HallLights";
 export const PICTURE_URL = "/pictures/screen.webp";
 /** The opening's title card (art/opening/title_card.py); until it exists the film picture stands in. */
 export const TITLE_URL = "/pictures/title.webp";
-/** A screen card's file: the title, and the showcase's scroll / facts / yourturn (art/opening/screen_cards.py). */
+/** A screen card's file: the title, and the showcase's scroll / yourturn (art/opening/screen_cards.py). */
 export const cardUrl = (p: ScreenPicture) => (p === "title" ? TITLE_URL : `/pictures/${p}.webp`);
 /** Seconds for a picture to fade out (or in) when the screen switches between dark, title and film. */
 const FADE = 0.4;
@@ -65,7 +65,7 @@ export function Screen({ venue, store, apiRef }: { venue: Venue; store: ViewStor
         console.warn("FocalPass: screen picture failed to load, showing a plain screen");
       },
     );
-    // cards (the opening's title, the showcase's scroll / facts / your-turn) load the first time they are asked for
+    // cards (the opening's title, the showcase's scroll / your-turn) load the first time they are asked for
     const asked = new Set<ScreenPicture>();
     const askCard = (p: ScreenPicture) => {
       if (p === "film" || p === "dark" || asked.has(p)) return;
