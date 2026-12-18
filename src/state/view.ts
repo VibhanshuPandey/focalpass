@@ -6,7 +6,7 @@ import type { FlyPath } from "@/venue/flyPath";
 
 /**
  * What the screen shows: our film picture, the opening's title card, nothing (unlit cloth), or one of the home
- * page's cards (scroll prompt, the three figures, your turn).
+ * page's cards (scroll prompt, your turn).
  */
 export type ScreenPicture = "film" | "title" | "dark" | "scroll" | "yourturn";
 /** A camera move the page drives (the opening's beam ride); startMs is performance.now() time, later = hold at the start. */
@@ -21,7 +21,7 @@ export type ViewState = {
   /** Recline of the selected seat, 0 upright .. 1 fully reclined (recliners only). */
   recline: number;
   lighting: LightingState;
-  /** Tone-mapping exposure of the hall (1 = as lit). The home tour lifts it at the best seat only; the screen picture is not tone-mapped, so it stays as it is. */
+  /** Tone-mapping exposure of the hall (1 = as lit). The home tour lifts it at Row L Seat 6 only (the best seat and Your turn); the screen picture is not tone-mapped, so it stays as it is. */
   exposure: number;
   /** Visitor preferences: kept across seat changes. */
   format: PictureFormat;

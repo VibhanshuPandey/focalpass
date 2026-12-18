@@ -18,8 +18,8 @@ describe("showcase tour", () => {
     expect(RECLINE_DELAY_MS).toBe(1400);
   });
 
-  test("only the best seat lifts the hall exposure", () => {
-    expect(TOUR.map((b) => b.exposure ?? 1)).toEqual([BEST_SEAT_EXPOSURE, 1, 1, 1]);
+  test("only Row L (the best seat and Your turn) lifts the hall exposure", () => {
+    expect(TOUR.map((b) => b.exposure ?? 1)).toEqual([BEST_SEAT_EXPOSURE, 1, 1, BEST_SEAT_EXPOSURE]);
     expect(BEST_SEAT_EXPOSURE).toBeGreaterThan(1);
     expect(BEST_SEAT_EXPOSURE).toBeLessThanOrEqual(4);
   });

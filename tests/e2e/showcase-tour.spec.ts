@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { TOUR } from "../../src/showcase/tour";
+import { BEST_SEAT_EXPOSURE, TOUR } from "../../src/showcase/tour";
 import cinema from "../../src/venue/venues/grand-cinema.json";
 import { cameraSettled, meanLuminance } from "./helpers";
 
@@ -194,9 +194,10 @@ test("best seat is not darker than the flagged seat", async ({ page }, info) => 
   expect(best.width).toBeGreaterThanOrEqual(HONEST_WIDTH[info.project.name]);
 });
 
-test("the lifted exposure is the best seat's only: the next stop and the top are back at 1", async ({ page }) => {
+const exposureOf = (page: Page) => page.evaluate(() => window.__focalpass!.exposure());
+test("the lifted exposure is Row L's only: the next stop and the top are back at 1", async ({ page }) => {
   await openHome(page);
-  const exposure = () => page.evaluate(() => (window.__focalpass as unknown as { exposure(): number }).exposure());
+  const exposure = () => exposureOf(page);
   expect(await exposure()).toBe(1);
   await cardAt(page, 0);
   await expect.poll(exposure, { timeout: 6_000 }).toBeGreaterThan(2);
@@ -211,6 +212,18 @@ test("the lifted exposure is the best seat's only: the next stop and the top are
   await expect.poll(exposure, { timeout: 6_000 }).toBeGreaterThan(2);
   await page.getByTestId("tour-back").click();
   await expect.poll(exposure, { timeout: 6_000 }).toBe(1);
+});
+
+test("Your turn ends on Row L as bright as the tour began, and a seat picked there goes back to 1", async ({ page }) => {
+  await openHome(page);
+  const exposure = () => exposureOf(page);
+  await cardAt(page, 3);
+  await expect.poll(() => seatId(page), { timeout: 5_000 }).toBe("recliners-L-6");
+  await expect.poll(exposure, { timeout: 6_000 }).toBeCloseTo(BEST_SEAT_EXPOSURE, 2);
+  await page.waitForTimeout(400); // past the beat settle, so the stop is not re-applied over the pick
+  await page.evaluate(() => window.__focalpass!.selectSeat("stalls-C-10"));
+  await expect.poll(exposure, { timeout: 6_000 }).toBe(1);
+  await expect.poll(() => pic(page)).toBe("film");
 });
 
 test("phone: one finger on the stage scrolls the page", async ({ page }, info) => {

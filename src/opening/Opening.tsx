@@ -439,7 +439,12 @@ export function OpeningHome() {
       const atControls = t.mode === "tour" && t.beat !== null && TOUR[t.beat].controls;
       // the last stop: a seat picked on the map shows the film, as anywhere else (scrolling back up re-applies the stops)
       // (the tour's own move into Row L is not a pick: only a seat other than the stop's own counts)
-      if (atControls && st.picture === "yourturn" && (st.mode !== "seat" || st.seatId !== TOUR[t.beat!].seatId)) return st.setPicture("film");
+      // the stop's lifted exposure belongs to Row L, so it goes back to 1 with the pick
+      if (atControls && st.picture === "yourturn" && (st.mode !== "seat" || st.seatId !== TOUR[t.beat!].seatId)) {
+        // the picture first: setExposure notifies this listener again, and by then the stop no longer matches
+        st.setPicture("film");
+        return st.setExposure(1);
+      }
       if (st.mode === prev.mode || t.mode === "tour") return;
       if (prev.mode === "overview" && st.picture === "scroll") st.setPicture("film");
     });

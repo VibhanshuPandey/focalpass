@@ -24,8 +24,9 @@ export type TourBeat = {
 /**
  * The best seat is at the back with the lights down for the film, so the hall around its (bright) picture went
  * near black and the stop read darker than the bad front-row seat (owner review 2026-12-18). The camera, lens and
- * distance stay honest (a farther screen is smaller); only the hall's exposure is lifted at this stop. Measured in
- * task 3: see .superpowers/sdd/2026-12-18-showcase-polish/task-3-report.md.
+ * distance stay honest (a farther screen is smaller); only the hall's exposure is lifted at this stop. Your turn is
+ * the same seat and lights, so it gets the same lift (the tour ends as bright as it began, Peak-end) until the
+ * visitor picks another seat there. Measured in task 3: see .superpowers/sdd/2026-12-18-showcase-polish/task-3-report.md.
  */
 export const BEST_SEAT_EXPOSURE = 3;
 
@@ -42,7 +43,7 @@ export const TOUR: readonly TourBeat[] = [
     body: "Too close. Neck up the whole film. FocalPass tells you before you book.",
   },
   { id: "your-seat", seatId: "stalls-F-9", recline: 0, lighting: "preshow", picture: "film", controls: false, title: "Row F, Seat 9", body: "This is your view. Before you pay." },
-  { id: "your-turn", seatId: "recliners-L-6", recline: 1, lighting: "film", picture: "yourturn", controls: true, title: "Your turn", body: "Pick any seat on the map." },
+  { id: "your-turn", seatId: "recliners-L-6", recline: 1, lighting: "film", exposure: BEST_SEAT_EXPOSURE, picture: "yourturn", controls: true, title: "Your turn", body: "Pick any seat on the map." },
 ];
 
 /** The recliner starts to lean back once the fly-in has landed (fly-ins take 1.2-2.5 s; a short hop ~1.3 s). */

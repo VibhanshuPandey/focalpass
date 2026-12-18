@@ -31,6 +31,10 @@ export type Hooks = {
   portBeam(): { meshes: number; opacity: number };
   setPortBeamVisible(v: boolean): void;
   setLighting(state: "preshow" | "trailers" | "film"): void;
+  /** the renderer's tone-mapping exposure now (eases to the store's value) */
+  exposure(): number;
+  /** set the hall exposure (store) */
+  setExposure(e: number): void;
   lighting(): { state: string; settled: boolean };
   worldScreen(p: Vec): { x: number; y: number };
   setFormat(f: "scope" | "flat"): void;
