@@ -20,7 +20,9 @@ export type LightingApi = { state(): { state: LightingState; settled: boolean } 
  */
 export function HallLights({ venue, store, apiRef }: { venue: Venue; store: ViewStore; apiRef: { current: LightingApi | null } }) {
   const state = useStore(store, (s) => s.lighting);
+  const exposure = useStore(store, (s) => s.exposure);
   const scene = useThree((s) => s.scene);
+  const ev = useRef({ from: exposure, to: exposure, start: -1, shown: exposure });
   const hemi = useRef<HemisphereLight>(null);
   const houseA = useRef<SpotLight>(null);
   const houseB = useRef<SpotLight>(null);
@@ -48,6 +50,14 @@ export function HallLights({ venue, store, apiRef }: { venue: Venue; store: View
     a.settled = false;
   }, [state]);
 
+  useEffect(() => {
+    const e = ev.current;
+    if (e.to === exposure) return;
+    e.from = e.shown;
+    e.to = exposure;
+    e.start = performance.now() / 1000;
+  }, [exposure]);
+
   const apply = (v: LightingValues) => {
     if (hemi.current) hemi.current.intensity = v.ambient;
     if (houseA.current) houseA.current.intensity = v.house;
@@ -69,6 +79,14 @@ export function HallLights({ venue, store, apiRef }: { venue: Venue; store: View
     });
     return found;
   };
+
+  // exposure eases with the same 1.2 s as the lights (the screen material is not tone-mapped: only the hall changes)
+  useFrame(({ gl }) => {
+    const e = ev.current;
+    const k = e.start < 0 ? 1 : Math.min(1, (performance.now() / 1000 - e.start) / SECONDS);
+    e.shown = e.from + (e.to - e.from) * k * k * (3 - 2 * k);
+    if (gl.toneMappingExposure !== e.shown) gl.toneMappingExposure = e.shown;
+  });
 
   useFrame(() => {
     const a = anim.current;

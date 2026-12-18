@@ -46,6 +46,7 @@ export function useTour(
       if (!sameSeat) st.selectSeat(b.seatId);
       st.setPicture(b.picture);
       st.setLighting(b.lighting);
+      st.setExposure(b.exposure ?? 1);
       if (sameSeat) {
         st.setRecline(b.recline);
         return;

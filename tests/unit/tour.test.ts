@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import cinema from "@/venue/venues/grand-cinema.json";
 import { parseVenue } from "@/venue/schema";
 import { layoutVenue } from "@/venue/layout";
-import { RECLINE_DELAY_MS, TOUR, tourState } from "@/showcase/tour";
+import { BEST_SEAT_EXPOSURE, RECLINE_DELAY_MS, TOUR, tourState } from "@/showcase/tour";
 
 const layout = layoutVenue(parseVenue(cinema));
 
@@ -16,6 +16,12 @@ describe("showcase tour", () => {
     expect(TOUR.map((b) => b.controls)).toEqual([false, false, false, true]);
     for (const b of TOUR) expect(layout.seats.some((s) => s.id === b.seatId)).toBe(true);
     expect(RECLINE_DELAY_MS).toBe(1400);
+  });
+
+  test("only the best seat lifts the hall exposure", () => {
+    expect(TOUR.map((b) => b.exposure ?? 1)).toEqual([BEST_SEAT_EXPOSURE, 1, 1, 1]);
+    expect(BEST_SEAT_EXPOSURE).toBeGreaterThan(1);
+    expect(BEST_SEAT_EXPOSURE).toBeLessThanOrEqual(4);
   });
 
   test("tour starts as card 1 enters, a beat fires when its card reaches the middle", () => {

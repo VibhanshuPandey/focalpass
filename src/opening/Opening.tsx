@@ -418,6 +418,7 @@ export function OpeningHome() {
     st.showOverview(prefersReducedMotion());
     st.setPicture("scroll");
     st.setLighting("preshow");
+    st.setExposure(1);
   }, [store]);
   const tour = useTour(store, cardRefs, phase === "done", backToOverview);
   const tourRef = useRef(tour);

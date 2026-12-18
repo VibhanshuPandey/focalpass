@@ -321,6 +321,9 @@ function TestHooks({ venue, layout, store, kitRef, seatApi, hallApi, lightApi, s
       audienceInstances: () => audienceApi.current?.instances() ?? null,
       nearestSilhouette: () => audienceApi.current?.nearest(camera.position) ?? null,
       lighting: () => lightApi.current?.state() ?? null,
+      /** the renderer's tone-mapping exposure now, and set the hall exposure (store) */
+      exposure: () => gl.toneMappingExposure,
+      setExposure: (e: number) => store.getState().setExposure(e),
       worldScreen: (w: [number, number, number]) => {
         const p = new Vector3(...w).project(camera);
         const rect = gl.domElement.getBoundingClientRect();

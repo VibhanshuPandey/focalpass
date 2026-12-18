@@ -21,6 +21,8 @@ export type ViewState = {
   /** Recline of the selected seat, 0 upright .. 1 fully reclined (recliners only). */
   recline: number;
   lighting: LightingState;
+  /** Tone-mapping exposure of the hall (1 = as lit). The home tour lifts it at the best seat only; the screen picture is not tone-mapped, so it stays as it is. */
+  exposure: number;
   /** Visitor preferences: kept across seat changes. */
   format: PictureFormat;
   audience: boolean;
@@ -42,6 +44,7 @@ export type ViewState = {
   back(): void;
   setRecline(t: number): void;
   setLighting(state: LightingState): void;
+  setExposure(exposure: number): void;
   setFormat(format: PictureFormat): void;
   setAudience(on: boolean): void;
 };
@@ -55,6 +58,7 @@ export function createViewStore(layout: Layout): ViewStore {
     mode: "overview",
     recline: 0,
     lighting: "preshow",
+    exposure: 1,
     format: "scope",
     bestOnly: false,
     setBestOnly(bestOnly) {
@@ -100,6 +104,9 @@ export function createViewStore(layout: Layout): ViewStore {
     },
     setLighting(lighting) {
       set({ lighting });
+    },
+    setExposure(exposure) {
+      set({ exposure });
     },
     setRecline(t) {
       set({ recline: Math.min(1, Math.max(0, t)) });

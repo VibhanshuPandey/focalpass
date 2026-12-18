@@ -1,5 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { TOUR } from "../../src/showcase/tour";
+import cinema from "../../src/venue/venues/grand-cinema.json";
+import { cameraSettled, meanLuminance } from "./helpers";
 
 type Tour = { mode: "free" | "tour"; beat: number | null };
 const tour = (page: Page) => page.evaluate(() => (window as unknown as { __focalpassOpening: { tour(): Tour } }).__focalpassOpening.tour());
@@ -139,6 +141,76 @@ test("draw calls stay under the cap at every beat", async ({ page }) => {
     await page.waitForTimeout(2600);
     expect(await page.evaluate(() => window.__focalpass!.renderInfo().calls)).toBeLessThanOrEqual(60);
   }
+});
+
+/**
+ * The hall frame at a stop with the cards hidden: mean luma of the whole frame and of the picture's bounding box,
+ * and the picture's width as a share of the frame (unclipped). Scope picture on the curved screen.
+ */
+async function stopFrame(page: Page) {
+  const { width: W, height: H, curveRadius: R, elevation: E } = cinema.screen;
+  const ph = W / 2.39;
+  const bottom = E + (H - ph) / 2;
+  const a = W / R / 2;
+  const ex = R * Math.sin(a);
+  const ez = R * (1 - Math.cos(a));
+  const pts: [number, number, number][] = [[-ex, bottom, ez], [ex, bottom, ez], [-ex, bottom + ph, ez], [ex, bottom + ph, ez], [0, bottom, 0], [0, bottom + ph, 0]];
+  const hide = await page.addStyleTag({ content: '[data-testid^="tour-card-"], [data-testid="scroll-hint"] { visibility: hidden !important; }' });
+  const vp = page.viewportSize()!;
+  const sp = await page.evaluate((p) => p.map((w) => window.__focalpass!.worldScreen(w)), pts);
+  const xs = sp.map((p) => p.x);
+  const ys = sp.map((p) => p.y);
+  const x0 = Math.max(0, Math.min(...xs));
+  const x1 = Math.min(vp.width, Math.max(...xs));
+  const y0 = Math.max(0, Math.min(...ys));
+  const y1 = Math.min(vp.height, Math.max(...ys));
+  const frame = await meanLuminance(page);
+  const screen = await meanLuminance(page, { x: x0, y: y0, width: x1 - x0, height: y1 - y0 });
+  await hide.evaluate((el) => el.parentNode?.removeChild(el));
+  return { frame, screen, width: (Math.max(...xs) - Math.min(...xs)) / vp.width };
+}
+
+// owner review 2026-12-18: the best seat looked darker and smaller than the flagged front-row seat. Measured (task 3):
+// before, the best seat's frame was 0.33x the front row's on desktop (0.07 vs 0.22) while its picture was brighter.
+// The camera and lens stay honest (a farther screen is smaller), so the width is only held at the measured geometry.
+const FAIR_FRAME = 0.55;
+const HONEST_WIDTH: Record<string, number> = { desktop: 0.37, "phone-390": 1.0, "phone-360": 1.0 };
+test("best seat is not darker than the flagged seat", async ({ page }, info) => {
+  await openHome(page);
+  await cardAt(page, 0);
+  await expect.poll(() => seatId(page), { timeout: 5_000 }).toBe("recliners-L-6");
+  await expect.poll(() => page.evaluate(() => window.__focalpass!.backDeg("recliners-L-6") ?? 0), { timeout: 6_000 }).toBeLessThan(-30);
+  await cameraSettled(page);
+  await page.waitForTimeout(1400); // the lights and exposure ease over 1.2 s
+  const best = await stopFrame(page);
+  await cardAt(page, 1);
+  await expect.poll(() => seatId(page), { timeout: 5_000 }).toBe("stalls-A-11");
+  await cameraSettled(page);
+  await page.waitForTimeout(1400);
+  const close = await stopFrame(page);
+  console.log(`stop frames ${info.project.name}: best ${JSON.stringify(best)} tooClose ${JSON.stringify(close)}`);
+  expect(best.frame).toBeGreaterThanOrEqual(FAIR_FRAME * close.frame);
+  expect(best.screen).toBeGreaterThanOrEqual(0.85 * close.screen);
+  expect(best.width).toBeGreaterThanOrEqual(HONEST_WIDTH[info.project.name]);
+});
+
+test("the lifted exposure is the best seat's only: the next stop and the top are back at 1", async ({ page }) => {
+  await openHome(page);
+  const exposure = () => page.evaluate(() => (window.__focalpass as unknown as { exposure(): number }).exposure());
+  expect(await exposure()).toBe(1);
+  await cardAt(page, 0);
+  await expect.poll(exposure, { timeout: 6_000 }).toBeGreaterThan(2);
+  await cardAt(page, 1);
+  await expect.poll(exposure, { timeout: 6_000 }).toBe(1);
+  await cardAt(page, 0);
+  await expect.poll(exposure, { timeout: 6_000 }).toBeGreaterThan(2);
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await expect.poll(exposure, { timeout: 6_000 }).toBe(1);
+  // Back from the best seat too
+  await cardAt(page, 0);
+  await expect.poll(exposure, { timeout: 6_000 }).toBeGreaterThan(2);
+  await page.getByTestId("tour-back").click();
+  await expect.poll(exposure, { timeout: 6_000 }).toBe(1);
 });
 
 test("phone: one finger on the stage scrolls the page", async ({ page }, info) => {

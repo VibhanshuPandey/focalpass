@@ -11,6 +11,8 @@ export type TourBeat = {
   seatId: string;
   recline: 0 | 1;
   lighting: LightingState;
+  /** hall exposure at this stop (1 when left out); see BEST_SEAT_EXPOSURE */
+  exposure?: number;
   /** what the cinema screen shows at this stop */
   picture: ScreenPicture;
   /** true: the visitor's controls (map, view bar, dock, input) are back at this stop */
@@ -19,8 +21,16 @@ export type TourBeat = {
   body: string;
 };
 
+/**
+ * The best seat is at the back with the lights down for the film, so the hall around its (bright) picture went
+ * near black and the stop read darker than the bad front-row seat (owner review 2026-12-18). The camera, lens and
+ * distance stay honest (a farther screen is smaller); only the hall's exposure is lifted at this stop. Measured in
+ * task 3: see .superpowers/sdd/2026-12-18-showcase-polish/task-3-report.md.
+ */
+export const BEST_SEAT_EXPOSURE = 3;
+
 export const TOUR: readonly TourBeat[] = [
-  { id: "best-seat", seatId: "recliners-L-6", recline: 1, lighting: "film", picture: "film", controls: false, title: "Row L, Seat 6", body: "The best seat in the house. Lean back." },
+  { id: "best-seat", seatId: "recliners-L-6", recline: 1, lighting: "film", exposure: BEST_SEAT_EXPOSURE, picture: "film", controls: false, title: "Row L, Seat 6", body: "The best seat in the house. Lean back." },
   {
     id: "too-close",
     seatId: "stalls-A-11",
