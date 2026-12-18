@@ -2,12 +2,12 @@ import type { LightingState } from "@/venue/lighting";
 import type { ScreenPicture } from "@/state/view";
 
 /**
- * The guided tour under the opening (specs 2026-12-06-showcase-page-design.md and showcase-v2-design.md): a normal
- * seat, a bad one, the best one (Serial position: the strongest beat last), then the figures and "Your turn" on
- * the cinema screen from the best seat. The last stop gives the visitor the controls back.
+ * The guided tour under the opening (specs 2026-12-06-showcase-page-design.md and 2026-12-18-showcase-polish-design.md):
+ * the best seat first, then an honest bad seat, then a normal one, then the visitor's turn. Peak-end: the visitor
+ * ends on the best seat with the controls back.
  */
 export type TourBeat = {
-  id: "your-seat" | "too-close" | "best-seat" | "facts" | "your-turn";
+  id: "best-seat" | "too-close" | "your-seat" | "your-turn";
   seatId: string;
   recline: 0 | 1;
   lighting: LightingState;
@@ -20,7 +20,7 @@ export type TourBeat = {
 };
 
 export const TOUR: readonly TourBeat[] = [
-  { id: "your-seat", seatId: "stalls-F-9", recline: 0, lighting: "preshow", picture: "film", controls: false, title: "Row F, Seat 9", body: "This is your view. Before you pay." },
+  { id: "best-seat", seatId: "recliners-L-6", recline: 1, lighting: "film", picture: "film", controls: false, title: "Row L, Seat 6", body: "The best seat in the house. Lean back." },
   {
     id: "too-close",
     seatId: "stalls-A-11",
@@ -31,17 +31,7 @@ export const TOUR: readonly TourBeat[] = [
     title: "Row A, Seat 11",
     body: "Too close. Neck up the whole film. FocalPass tells you before you book.",
   },
-  { id: "best-seat", seatId: "recliners-L-6", recline: 1, lighting: "film", picture: "film", controls: false, title: "Row L, Seat 6", body: "The best seat in the house. Lean back." },
-  {
-    id: "facts",
-    seatId: "recliners-L-6",
-    recline: 1,
-    lighting: "film",
-    picture: "facts",
-    controls: false,
-    title: "Why it matters",
-    body: "What other view-from-seat products have measured:",
-  },
+  { id: "your-seat", seatId: "stalls-F-9", recline: 0, lighting: "preshow", picture: "film", controls: false, title: "Row F, Seat 9", body: "This is your view. Before you pay." },
   { id: "your-turn", seatId: "recliners-L-6", recline: 1, lighting: "film", picture: "yourturn", controls: true, title: "Your turn", body: "Pick any seat on the map." },
 ];
 

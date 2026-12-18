@@ -40,7 +40,7 @@ export function useTour(
       const b = TOUR[i];
       const st = store.getState();
       window.clearTimeout(timer.current);
-      // stops 3-5 share Row L: the camera stays and the recline holds; only a new seat flies in upright first.
+      // the best seat and Your turn share Row L but are not adjacent, so the flight back to L-6 comes from the not-sameSeat path (a new seat flies in upright first).
       // The seat changes before the picture, so anything watching the screen sees the stop's seat already in place.
       const sameSeat = st.mode === "seat" && st.seatId === b.seatId;
       if (!sameSeat) st.selectSeat(b.seatId);

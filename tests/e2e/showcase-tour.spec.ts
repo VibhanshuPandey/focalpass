@@ -1,6 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
 import { TOUR } from "../../src/showcase/tour";
-import { FACTS } from "../../src/showcase/facts";
 
 type Tour = { mode: "free" | "tour"; beat: number | null };
 const tour = (page: Page) => page.evaluate(() => (window as unknown as { __focalpassOpening: { tour(): Tour } }).__focalpassOpening.tour());
@@ -45,13 +44,13 @@ test("the page cannot scroll during the opening", async ({ page }) => {
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
 });
 
-test("each card flies to its seat; the last one reclines and dims the lights", async ({ page }) => {
+test("each card flies to its seat; the best seat reclines and dims the lights", async ({ page }) => {
   await openHome(page);
-  for (let i = 0; i < 3; i++) {
+  for (let i = 0; i < 4; i++) {
     await cardAt(page, i);
     await expect.poll(() => seatId(page), { timeout: 5_000 }).toBe(TOUR[i].seatId);
   }
-  // reclined backs report a negative angle (fully reclined -50, as dock.spec.ts reads it)
+  // the last card is back on L-6: reclined backs report a negative angle (fully reclined -50, as dock.spec.ts reads it)
   await expect.poll(() => page.evaluate(() => window.__focalpass!.backDeg("recliners-L-6") ?? 0), { timeout: 6_000 }).toBeLessThan(-30);
   await expect.poll(() => page.evaluate(() => window.__focalpass!.lighting()?.state)).toBe("film");
 });
@@ -84,17 +83,17 @@ test("the home page opens on the overview with the screen asking to scroll", asy
 
 test("scrolling back replays the earlier beat", async ({ page }) => {
   await openHome(page);
-  await cardAt(page, 2);
+  await cardAt(page, 3);
   await expect.poll(() => seatId(page), { timeout: 5_000 }).toBe("recliners-L-6");
-  await cardAt(page, 1);
-  await expect.poll(() => seatId(page), { timeout: 5_000 }).toBe("stalls-A-11");
+  await cardAt(page, 2);
+  await expect.poll(() => seatId(page), { timeout: 5_000 }).toBe("stalls-F-9");
   await expect.poll(() => page.evaluate(() => window.__focalpass!.lighting()?.state)).toBe("preshow");
 });
 
 test("a fast flick goes straight to the last card: one flight", async ({ page }) => {
   await openHome(page);
   const before = await page.evaluate(() => window.__focalpass!.fly()?.startMs ?? null);
-  await cardAt(page, 2, 0.2);
+  await cardAt(page, 3, 0.2);
   // the first second only: once landed the recliner leans back (1.4 s), which moves the eye on purpose
   const starts = new Set<number>();
   const t0 = Date.now();
@@ -112,7 +111,7 @@ test("own seat at the top, then the tour takes over", async ({ page }) => {
   await page.evaluate(() => window.__focalpass!.selectSeat("stalls-C-10"));
   await expect.poll(() => seatId(page)).toBe("stalls-C-10");
   await cardAt(page, 0);
-  await expect.poll(() => seatId(page), { timeout: 5_000 }).toBe("stalls-F-9");
+  await expect.poll(() => seatId(page), { timeout: 5_000 }).toBe("recliners-L-6");
 });
 
 test("a resize mid-tour recomputes the beat", async ({ page }) => {
@@ -134,7 +133,7 @@ test("a resize mid-tour recomputes the beat", async ({ page }) => {
 
 test("draw calls stay under the cap at every beat", async ({ page }) => {
   await openHome(page);
-  for (let i = 0; i < 3; i++) {
+  for (let i = 0; i < 4; i++) {
     await cardAt(page, i);
     await expect.poll(() => seatId(page), { timeout: 5_000 }).toBe(TOUR[i].seatId);
     await page.waitForTimeout(2600);
@@ -213,24 +212,9 @@ test("the scroll cue says what scrolling does", async ({ page }) => {
   await expect(page.getByTestId("scroll-hint")).toContainText("Scroll for the tour");
 });
 
-test("stop 4 puts the figures on the cinema screen; its card links the three sources", async ({ page }) => {
+test("the last stop: Your turn on the screen and the controls come back by themselves", async ({ page }, info) => {
   await openHome(page);
   await cardAt(page, 3);
-  await expect.poll(() => pic(page), { timeout: 5_000 }).toBe("facts");
-  expect(await seatId(page)).toBe("recliners-L-6");
-  const card = page.getByTestId("tour-card-facts");
-  await expect(card).toContainText("other view-from-seat products");
-  for (const f of FACTS) {
-    const a = card.locator(`a[href="${f.url}"]`);
-    await expect(a).toHaveCount(1);
-    await expect(a).toHaveAttribute("target", "_blank");
-    expect(await a.getAttribute("rel")).toContain("noopener");
-  }
-});
-
-test("stop 5: Your turn on the screen and the controls come back by themselves", async ({ page }, info) => {
-  await openHome(page);
-  await cardAt(page, 4);
   await expect.poll(() => pic(page), { timeout: 5_000 }).toBe("yourturn");
   await expect.poll(() => inputOff(page)).toBe(false);
   await expect(page.getByTestId("tour-back")).toHaveCount(0);
@@ -239,19 +223,19 @@ test("stop 5: Your turn on the screen and the controls come back by themselves",
   await expect(page.getByRole("button", { name: "Pick any seat" })).toHaveCount(0);
 });
 
-test("scrolling up from stop 5 to stop 4 hides the controls again and keeps Row L", async ({ page }) => {
+test("scrolling up from the last stop to the one before it hides the controls again on F-9", async ({ page }) => {
   await openHome(page);
-  await cardAt(page, 4);
-  await expect.poll(() => inputOff(page), { timeout: 5_000 }).toBe(false);
   await cardAt(page, 3);
+  await expect.poll(() => inputOff(page), { timeout: 5_000 }).toBe(false);
+  await cardAt(page, 2);
   await expect.poll(() => inputOff(page)).toBe(true);
-  await expect.poll(() => pic(page)).toBe("facts");
-  expect(await seatId(page)).toBe("recliners-L-6");
+  await expect.poll(() => pic(page)).toBe("film");
+  await expect.poll(() => seatId(page), { timeout: 5_000 }).toBe("stalls-F-9");
 });
 
-test("a seat picked at stop 5, then back to the top: the overview", async ({ page }) => {
+test("a seat picked at the last stop, then back to the top: the overview", async ({ page }) => {
   await openHome(page);
-  await cardAt(page, 4);
+  await cardAt(page, 3);
   await expect.poll(() => inputOff(page), { timeout: 5_000 }).toBe(false);
   await page.evaluate(() => window.__focalpass!.selectSeat("stalls-C-10"));
   await expect.poll(() => seatId(page)).toBe("stalls-C-10");
@@ -275,19 +259,12 @@ test("Back during the tour returns to the overview, with no flight after it", as
   await expect.poll(() => pic(page)).toBe("scroll");
 });
 
-test("a seat picked at stop 5 shows the film, not the Your turn card", async ({ page }) => {
+test("a seat picked at the last stop shows the film, not the Your turn card", async ({ page }) => {
   await openHome(page);
-  await cardAt(page, 4);
+  await cardAt(page, 3);
   await expect.poll(() => pic(page), { timeout: 5_000 }).toBe("yourturn");
   await page.evaluate(() => window.__focalpass!.selectSeat("stalls-C-10"));
   await expect.poll(() => pic(page), { timeout: 3_000 }).toBe("film");
-});
-
-test("phones and desktop: the facts card says the figures are other products' results, visibly", async ({ page }) => {
-  await openHome(page);
-  await cardAt(page, 3);
-  await expect.poll(() => pic(page), { timeout: 5_000 }).toBe("facts");
-  await expect(page.getByTestId("tour-card-facts").getByText(/other (view-from-seat )?products/i).filter({ visible: true }).first()).toBeVisible();
 });
 
 test("Back keeps keyboard focus on the page, not lost to the body", async ({ page }, info) => {
