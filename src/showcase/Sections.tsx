@@ -1,5 +1,5 @@
 /**
- * The page's end after the tour (showcase v2: the figures and "Your turn" are on the cinema screen): the
+ * The page's end after the tour (showcase v2: "Your turn" is on the cinema screen): the
  * signature, and the full cinema for anyone who wants every control. Occam: nothing else to do here.
  */
 export function Sections() {

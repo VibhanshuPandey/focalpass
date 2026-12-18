@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { TOUR } from "../../src/showcase/tour";
+import scores from "../../src/venue/scores/grand-cinema.json";
 
 async function openHome(page: Page) {
   await page.addInitScript(() => localStorage.setItem("focalpass.opening.seen", "1"));
@@ -13,7 +14,7 @@ test("the page ends in a footer only: signature, the full cinema link", async ({
   await expect(page.getByTestId("signature")).toContainText("Built by Vibhanshu Pandey");
   await expect(page.getByRole("link", { name: "vibhanshupandey.com" })).toHaveAttribute("href", "https://vibhanshupandey.com");
   await expect(page.getByRole("link", { name: "Open the full cinema" })).toHaveAttribute("href", "/cinema");
-  // showcase v2: the figures and Your turn live on the cinema screen, not in flat sections
+  // showcase v2: Your turn lives on the cinema screen, not in a flat section
   await expect(page.getByTestId("why")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Pick any seat" })).toHaveCount(0);
 });
@@ -30,6 +31,27 @@ test("one page heading, scores out of 100", async ({ page }) => {
   await expect(page.locator("h1")).toHaveCount(1);
   await expect(page.locator("h1")).toHaveText(/FocalPass/);
   await expect(page.getByTestId("tour-score").first()).toContainText("/100");
+});
+
+test("each film stop's card carries its seat's score; the best seat says so, flagged seats show their flags", async ({ page }) => {
+  await openHome(page);
+  const film = TOUR.filter((b) => b.picture === "film");
+  expect(film.map((b) => b.id)).toEqual(["best-seat", "too-close", "your-seat"]);
+  for (const b of film) {
+    const s = (scores.seats as Record<string, { score: number; flags: string[] }>)[b.seatId];
+    const line = page.getByTestId("tour-card-" + b.id).getByTestId("tour-score");
+    await expect(line).toContainText(`View ${s.score}/100`);
+    if (b.id === "best-seat") {
+      await expect(line).toContainText("best in the house");
+      // no flag word the inspector uses anywhere in the hall
+      for (const f of new Set(Object.values(scores.seats as Record<string, { flags: string[] }>).flatMap((x) => x.flags))) await expect(line).not.toContainText(f);
+      expect(s.flags).toEqual([]);
+    } else for (const f of s.flags) await expect(line).toContainText(f);
+  }
+  // the bad seat is flagged at all (it is the tour's warning)
+  expect((scores.seats as Record<string, { flags: string[] }>)["stalls-A-11"].flags.length).toBeGreaterThan(0);
+  // Your turn has no score line
+  await expect(page.getByTestId("tour-card-your-turn").getByTestId("tour-score")).toHaveCount(0);
 });
 
 test("no WebGL: each stop shows its still", async ({ page }) => {

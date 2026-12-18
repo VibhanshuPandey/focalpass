@@ -226,6 +226,19 @@ test("Your turn ends on Row L as bright as the tour began, and a seat picked the
   await expect.poll(() => pic(page)).toBe("film");
 });
 
+test("other Lights picked at Your turn put the exposure back to 1", async ({ page }) => {
+  await openHome(page);
+  await cardAt(page, 3);
+  await expect.poll(() => seatId(page), { timeout: 5_000 }).toBe("recliners-L-6");
+  await expect.poll(() => exposureOf(page), { timeout: 6_000 }).toBeCloseTo(BEST_SEAT_EXPOSURE, 2);
+  await page.waitForTimeout(400); // past the beat settle
+  await page.evaluate(() => window.__focalpass!.setLighting("preshow"));
+  await expect.poll(() => exposureOf(page), { timeout: 6_000 }).toBe(1);
+  // scrolling back up to the best seat lifts it again
+  await cardAt(page, 0);
+  await expect.poll(() => exposureOf(page), { timeout: 6_000 }).toBeGreaterThan(2);
+});
+
 test("phone: one finger on the stage scrolls the page", async ({ page }, info) => {
   test.skip(info.project.name !== "phone-390");
   await openHome(page);

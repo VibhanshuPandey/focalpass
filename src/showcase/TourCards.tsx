@@ -16,7 +16,7 @@ type Props = {
  * The caption cards that scroll over the pinned hall, one screen tall each. Text sits low and to the left on
  * desktop and at the bottom on phones, under the seat's view of the screen (the screen fills the upper part of a
  * seat view), so the card never covers what it is talking about. Proximity: number, seat and line in one block;
- * Von Restorff: only the bad seat carries a warning line.
+ * Von Restorff: any flagged seat's score line turns amber with its flags; the best seat's says so in gold.
  */
 export function TourCards({ beats, cardRefs, scores, display, webgl = true }: Props) {
   return (

@@ -445,6 +445,9 @@ export function OpeningHome() {
         st.setPicture("film");
         return st.setExposure(1);
       }
+      // other Lights picked in the dock at the last stop: the lift was for Row L's film lights only
+      // (the guard stops setExposure's own notification from coming back here)
+      if (atControls && st.lighting !== TOUR[t.beat!].lighting && st.exposure !== 1) return st.setExposure(1);
       if (st.mode === prev.mode || t.mode === "tour") return;
       if (prev.mode === "overview" && st.picture === "scroll") st.setPicture("film");
     });
