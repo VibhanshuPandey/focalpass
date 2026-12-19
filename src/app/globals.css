@@ -1,0 +1,37 @@
+@import "tailwindcss";
+
+:root {
+  --background: #ffffff;
+  --foreground: #171717;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #0a0a0a;
+    --foreground: #ededed;
+  }
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  /* Geist (loaded in layout.tsx); the create-next-app Arial fallback was left in by mistake */
+  font-family: var(--font-geist-sans), system-ui, sans-serif;
+}
+
+/* 3D stage: let one-finger vertical swipes scroll the page (camera-controls sets touch-action: none). */
+[data-touch="scroll"],
+[data-touch="scroll"] * {
+  touch-action: pan-y !important;
+}
+[data-touch="look"],
+[data-touch="look"] * {
+  touch-action: none !important;
+}

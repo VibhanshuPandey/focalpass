@@ -1,0 +1,49 @@
+{
+  "name": "focalpass",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev --port 3100",
+    "build": "next build",
+    "start": "next start --port 3100",
+    "lint": "eslint",
+    "test": "vitest run",
+    "typecheck": "next typegen && tsc --noEmit",
+    "e2e": "playwright test",
+    "e2e:prod": "playwright test -c playwright.prod.config.ts",
+    "art:test": "python art/run_tests.py",
+    "art:build": "python art/build.py",
+    "export:layout": "tsx scripts/export-layout.ts",
+    "art:picture": "python art/build.py --picture",
+    "art:opening": "python art/build.py --opening",
+    "art:audio": "python art/opening/build_audio.py",
+    "art:title": "python art/opening/title_card.py",
+    "inspect": "python art/inspect_seats.py"
+  },
+  "dependencies": {
+    "@react-three/drei": "^10.7.9",
+    "@react-three/fiber": "^9.8.2",
+    "next": "16.4.6",
+    "react": "19.3.0",
+    "react-dom": "19.3.0",
+    "three": "^0.187.0",
+    "zod": "^4.6.7",
+    "zustand": "^5.1.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.1",
+    "@tailwindcss/turbopack": "4.3.3",
+    "@types/node": "^22.20.7",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "@types/three": "^0.187.0",
+    "eslint": "^9",
+    "eslint-config-next": "16.4.6",
+    "leva": "^0.10.1",
+    "tailwindcss": "4.3.3",
+    "tsx": "^4.23.15",
+    "typescript": "^5",
+    "vitest": "^5.1.2"
+  },
+  "packageManager": "pnpm@10.33.4"
+}

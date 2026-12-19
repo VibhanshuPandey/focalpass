@@ -1,0 +1,2172 @@
+{
+ "venue": "grand-cinema",
+ "venueHash": "f8e5c6b51df9ff6a63301876326da45c192dacd1",
+ "layoutHash": "d1eb35e1281295cc546627b9775aa540747350bb",
+ "formula": "C-value 40% (0 at <= 0 mm, 60 at 60 mm, 100 at >= 120 mm) + vertical angle 20% (100 at <= 25 deg, 0 at >= 45 deg) + horizontal angle 20% (100 at 45 deg, 0 at <= 20 and >= 80 deg) + off-centre 20% (100 at 0 deg, 0 at >= 40 deg); upright, Scope, every seat in front occupied",
+ "seats": {
+  "recliners-K-1": {
+   "score": 90,
+   "rankInCategory": 19,
+   "rankInVenue": 21,
+   "category": "recliner",
+   "flags": []
+  },
+  "recliners-K-10": {
+   "score": 90,
+   "rankInCategory": 19,
+   "rankInVenue": 21,
+   "category": "recliner",
+   "flags": []
+  },
+  "recliners-K-2": {
+   "score": 91,
+   "rankInCategory": 17,
+   "rankInVenue": 17,
+   "category": "recliner",
+   "flags": []
+  },
+  "recliners-K-3": {
+   "score": 92,
+   "rankInCategory": 15,
+   "rankInVenue": 15,
+   "category": "recliner",
+   "flags": []
+  },
+  "recliners-K-4": {
+   "score": 93,
+   "rankInCategory": 11,
+   "rankInVenue": 11,
+   "category": "recliner",
+   "flags": []
+  },
+  "recliners-K-5": {
+   "score": 95,
+   "rankInCategory": 5,
+   "rankInVenue": 5,
+   "category": "recliner",
+   "flags": []
+  },
+  "recliners-K-6": {
+   "score": 95,
+   "rankInCategory": 5,
+   "rankInVenue": 5,
+   "category": "recliner",
+   "flags": []
+  },
+  "recliners-K-7": {
+   "score": 93,
+   "rankInCategory": 11,
+   "rankInVenue": 11,
+   "category": "recliner",
+   "flags": []
+  },
+  "recliners-K-8": {
+   "score": 92,
+   "rankInCategory": 15,
+   "rankInVenue": 15,
+   "category": "recliner",
+   "flags": []
+  },
+  "recliners-K-9": {
+   "score": 91,
+   "rankInCategory": 17,
+   "rankInVenue": 17,
+   "category": "recliner",
+   "flags": []
+  },
+  "recliners-L-1": {
+   "score": 93,
+   "rankInCategory": 11,
+   "rankInVenue": 11,
+   "category": "recliner",
+   "flags": []
+  },
+  "recliners-L-10": {
+   "score": 93,
+   "rankInCategory": 11,
+   "rankInVenue": 11,
+   "category": "recliner",
+   "flags": []
+  },
+  "recliners-L-2": {
+   "score": 94,
+   "rankInCategory": 9,
+   "rankInVenue": 9,
+   "category": "recliner",
+   "flags": []
+  },
+  "recliners-L-3": {
+   "score": 95,
+   "rankInCategory": 5,
+   "rankInVenue": 5,
+   "category": "recliner",
+   "flags": []
+  },
+  "recliners-L-4": {
+   "score": 97,
+   "rankInCategory": 3,
+   "rankInVenue": 3,
+   "category": "recliner",
+   "flags": []
+  },
+  "recliners-L-5": {
+   "score": 98,
+   "rankInCategory": 1,
+   "rankInVenue": 1,
+   "category": "recliner",
+   "flags": []
+  },
+  "recliners-L-6": {
+   "score": 98,
+   "rankInCategory": 1,
+   "rankInVenue": 1,
+   "category": "recliner",
+   "flags": []
+  },
+  "recliners-L-7": {
+   "score": 97,
+   "rankInCategory": 3,
+   "rankInVenue": 3,
+   "category": "recliner",
+   "flags": []
+  },
+  "recliners-L-8": {
+   "score": 95,
+   "rankInCategory": 5,
+   "rankInVenue": 5,
+   "category": "recliner",
+   "flags": []
+  },
+  "recliners-L-9": {
+   "score": 94,
+   "rankInCategory": 9,
+   "rankInVenue": 9,
+   "category": "recliner",
+   "flags": []
+  },
+  "stalls-A-1": {
+   "score": 45,
+   "rankInCategory": 79,
+   "rankInVenue": 231,
+   "category": "silver",
+   "flags": [
+    "steep",
+    "too close",
+    "off centre"
+   ]
+  },
+  "stalls-A-10": {
+   "score": 56,
+   "rankInCategory": 33,
+   "rankInVenue": 185,
+   "category": "silver",
+   "flags": [
+    "steep",
+    "too close"
+   ]
+  },
+  "stalls-A-11": {
+   "score": 59,
+   "rankInCategory": 23,
+   "rankInVenue": 173,
+   "category": "silver",
+   "flags": [
+    "steep",
+    "too close"
+   ]
+  },
+  "stalls-A-12": {
+   "score": 59,
+   "rankInCategory": 23,
+   "rankInVenue": 173,
+   "category": "silver",
+   "flags": [
+    "steep",
+    "too close"
+   ]
+  },
+  "stalls-A-13": {
+   "score": 56,
+   "rankInCategory": 33,
+   "rankInVenue": 185,
+   "category": "silver",
+   "flags": [
+    "steep",
+    "too close"
+   ]
+  },
+  "stalls-A-14": {
+   "score": 54,
+   "rankInCategory": 43,
+   "rankInVenue": 195,
+   "category": "silver",
+   "flags": [
+    "steep",
+    "too close"
+   ]
+  },
+  "stalls-A-15": {
+   "score": 51,
+   "rankInCategory": 57,
+   "rankInVenue": 209,
+   "category": "silver",
+   "flags": [
+    "steep",
+    "too close"
+   ]
+  },
+  "stalls-A-16": {
+   "score": 49,
+   "rankInCategory": 65,
+   "rankInVenue": 217,
+   "category": "silver",
+   "flags": [
+    "steep",
+    "too close"
+   ]
+  },
+  "stalls-A-17": {
+   "score": 46,
+   "rankInCategory": 75,
+   "rankInVenue": 227,
+   "category": "silver",
+   "flags": [
+    "steep",
+    "too close"
+   ]
+  },
+  "stalls-A-18": {
+   "score": 41,
+   "rankInCategory": 87,
+   "rankInVenue": 239,
+   "category": "silver",
+   "flags": [
+    "steep",
+    "too close",
+    "off centre"
+   ]
+  },
+  "stalls-A-19": {
+   "score": 42,
+   "rankInCategory": 85,
+   "rankInVenue": 237,
+   "category": "silver",
+   "flags": [
+    "steep",
+    "too close",
+    "off centre"
+   ]
+  },
+  "stalls-A-2": {
+   "score": 44,
+   "rankInCategory": 81,
+   "rankInVenue": 233,
+   "category": "silver",
+   "flags": [
+    "steep",
+    "too close",
+    "off centre"
+   ]
+  },
+  "stalls-A-20": {
+   "score": 43,
+   "rankInCategory": 83,
+   "rankInVenue": 235,
+   "category": "silver",
+   "flags": [
+    "steep",
+    "too close",
+    "off centre"
+   ]
+  },
+  "stalls-A-21": {
+   "score": 44,
+   "rankInCategory": 81,
+   "rankInVenue": 233,
+   "category": "silver",
+   "flags": [
+    "steep",
+    "too close",
+    "off centre"
+   ]
+  },
+  "stalls-A-22": {
+   "score": 45,
+   "rankInCategory": 79,
+   "rankInVenue": 231,
+   "category": "silver",
+   "flags": [
+    "steep",
+    "too close",
+    "off centre"
+   ]
+  },
+  "stalls-A-3": {
+   "score": 43,
+   "rankInCategory": 83,
+   "rankInVenue": 235,
+   "category": "silver",
+   "flags": [
+    "steep",
+    "too close",
+    "off centre"
+   ]
+  },
+  "stalls-A-4": {
+   "score": 42,
+   "rankInCategory": 85,
+   "rankInVenue": 237,
+   "category": "silver",
+   "flags": [
+    "steep",
+    "too close",
+    "off centre"
+   ]
+  },
+  "stalls-A-5": {
+   "score": 41,
+   "rankInCategory": 87,
+   "rankInVenue": 239,
+   "category": "silver",
+   "flags": [
+    "steep",
+    "too close",
+    "off centre"
+   ]
+  },
+  "stalls-A-6": {
+   "score": 46,
+   "rankInCategory": 75,
+   "rankInVenue": 227,
+   "category": "silver",
+   "flags": [
+    "steep",
+    "too close"
+   ]
+  },
+  "stalls-A-7": {
+   "score": 49,
+   "rankInCategory": 65,
+   "rankInVenue": 217,
+   "category": "silver",
+   "flags": [
+    "steep",
+    "too close"
+   ]
+  },
+  "stalls-A-8": {
+   "score": 51,
+   "rankInCategory": 57,
+   "rankInVenue": 209,
+   "category": "silver",
+   "flags": [
+    "steep",
+    "too close"
+   ]
+  },
+  "stalls-A-9": {
+   "score": 54,
+   "rankInCategory": 43,
+   "rankInVenue": 195,
+   "category": "silver",
+   "flags": [
+    "steep",
+    "too close"
+   ]
+  },
+  "stalls-B-1": {
+   "score": 49,
+   "rankInCategory": 65,
+   "rankInVenue": 217,
+   "category": "silver",
+   "flags": [
+    "steep",
+    "too close",
+    "off centre"
+   ]
+  },
+  "stalls-B-10": {
+   "score": 58,
+   "rankInCategory": 29,
+   "rankInVenue": 181,
+   "category": "silver",
+   "flags": [
+    "steep",
+    "too close"
+   ]
+  },
+  "stalls-B-11": {
+   "score": 61,
+   "rankInCategory": 19,
+   "rankInVenue": 165,
+   "category": "silver",
+   "flags": [
+    "steep",
+    "too close"
+   ]
+  },
+  "stalls-B-12": {
+   "score": 61,
+   "rankInCategory": 19,
+   "rankInVenue": 165,
+   "category": "silver",
+   "flags": [
+    "steep",
+    "too close"
+   ]
+  },
+  "stalls-B-13": {
+   "score": 58,
+   "rankInCategory": 29,
+   "rankInVenue": 181,
+   "category": "silver",
+   "flags": [
+    "steep",
+    "too close"
+   ]
+  },
+  "stalls-B-14": {
+   "score": 56,
+   "rankInCategory": 33,
+   "rankInVenue": 185,
+   "category": "silver",
+   "flags": [
+    "steep",
+    "too close"
+   ]
+  },
+  "stalls-B-15": {
+   "score": 55,
+   "rankInCategory": 39,
+   "rankInVenue": 191,
+   "category": "silver",
+   "flags": [
+    "steep",
+    "too close"
+   ]
+  },
+  "stalls-B-16": {
+   "score": 53,
+   "rankInCategory": 49,
+   "rankInVenue": 201,
+   "category": "silver",
+   "flags": [
+    "steep",
+    "too close"
+   ]
+  },
+  "stalls-B-17": {
+   "score": 51,
+   "rankInCategory": 57,
+   "rankInVenue": 209,
+   "category": "silver",
+   "flags": [
+    "steep",
+    "too close"
+   ]
+  },
+  "stalls-B-18": {
+   "score": 47,
+   "rankInCategory": 71,
+   "rankInVenue": 223,
+   "category": "silver",
+   "flags": [
+    "steep",
+    "too close",
+    "off centre"
+   ]
+  },
+  "stalls-B-19": {
+   "score": 46,
+   "rankInCategory": 75,
+   "rankInVenue": 227,
+   "category": "silver",
+   "flags": [
+    "steep",
+    "too close",
+    "off centre"
+   ]
+  },
+  "stalls-B-2": {
+   "score": 48,
+   "rankInCategory": 69,
+   "rankInVenue": 221,
+   "category": "silver",
+   "flags": [
+    "steep",
+    "too close",
+    "off centre"
+   ]
+  },
+  "stalls-B-20": {
+   "score": 47,
+   "rankInCategory": 71,
+   "rankInVenue": 223,
+   "category": "silver",
+   "flags": [
+    "steep",
+    "too close",
+    "off centre"
+   ]
+  },
+  "stalls-B-21": {
+   "score": 48,
+   "rankInCategory": 69,
+   "rankInVenue": 221,
+   "category": "silver",
+   "flags": [
+    "steep",
+    "too close",
+    "off centre"
+   ]
+  },
+  "stalls-B-22": {
+   "score": 49,
+   "rankInCategory": 65,
+   "rankInVenue": 217,
+   "category": "silver",
+   "flags": [
+    "steep",
+    "too close",
+    "off centre"
+   ]
+  },
+  "stalls-B-3": {
+   "score": 47,
+   "rankInCategory": 71,
+   "rankInVenue": 223,
+   "category": "silver",
+   "flags": [
+    "steep",
+    "too close",
+    "off centre"
+   ]
+  },
+  "stalls-B-4": {
+   "score": 46,
+   "rankInCategory": 75,
+   "rankInVenue": 227,
+   "category": "silver",
+   "flags": [
+    "steep",
+    "too close",
+    "off centre"
+   ]
+  },
+  "stalls-B-5": {
+   "score": 47,
+   "rankInCategory": 71,
+   "rankInVenue": 223,
+   "category": "silver",
+   "flags": [
+    "steep",
+    "too close",
+    "off centre"
+   ]
+  },
+  "stalls-B-6": {
+   "score": 51,
+   "rankInCategory": 57,
+   "rankInVenue": 209,
+   "category": "silver",
+   "flags": [
+    "steep",
+    "too close"
+   ]
+  },
+  "stalls-B-7": {
+   "score": 53,
+   "rankInCategory": 49,
+   "rankInVenue": 201,
+   "category": "silver",
+   "flags": [
+    "steep",
+    "too close"
+   ]
+  },
+  "stalls-B-8": {
+   "score": 55,
+   "rankInCategory": 39,
+   "rankInVenue": 191,
+   "category": "silver",
+   "flags": [
+    "steep",
+    "too close"
+   ]
+  },
+  "stalls-B-9": {
+   "score": 56,
+   "rankInCategory": 33,
+   "rankInVenue": 185,
+   "category": "silver",
+   "flags": [
+    "steep",
+    "too close"
+   ]
+  },
+  "stalls-C-1": {
+   "score": 52,
+   "rankInCategory": 53,
+   "rankInVenue": 205,
+   "category": "silver",
+   "flags": [
+    "too close",
+    "off centre"
+   ]
+  },
+  "stalls-C-10": {
+   "score": 64,
+   "rankInCategory": 7,
+   "rankInVenue": 151,
+   "category": "silver",
+   "flags": [
+    "steep",
+    "too close"
+   ]
+  },
+  "stalls-C-11": {
+   "score": 66,
+   "rankInCategory": 1,
+   "rankInVenue": 133,
+   "category": "silver",
+   "flags": [
+    "steep",
+    "too close"
+   ]
+  },
+  "stalls-C-12": {
+   "score": 66,
+   "rankInCategory": 1,
+   "rankInVenue": 133,
+   "category": "silver",
+   "flags": [
+    "steep",
+    "too close"
+   ]
+  },
+  "stalls-C-13": {
+   "score": 64,
+   "rankInCategory": 7,
+   "rankInVenue": 151,
+   "category": "silver",
+   "flags": [
+    "steep",
+    "too close"
+   ]
+  },
+  "stalls-C-14": {
+   "score": 62,
+   "rankInCategory": 17,
+   "rankInVenue": 161,
+   "category": "silver",
+   "flags": [
+    "steep",
+    "too close"
+   ]
+  },
+  "stalls-C-15": {
+   "score": 60,
+   "rankInCategory": 21,
+   "rankInVenue": 169,
+   "category": "silver",
+   "flags": [
+    "steep",
+    "too close"
+   ]
+  },
+  "stalls-C-16": {
+   "score": 59,
+   "rankInCategory": 23,
+   "rankInVenue": 173,
+   "category": "silver",
+   "flags": [
+    "steep",
+    "too close"
+   ]
+  },
+  "stalls-C-17": {
+   "score": 57,
+   "rankInCategory": 31,
+   "rankInVenue": 183,
+   "category": "silver",
+   "flags": [
+    "steep",
+    "too close"
+   ]
+  },
+  "stalls-C-18": {
+   "score": 53,
+   "rankInCategory": 49,
+   "rankInVenue": 201,
+   "category": "silver",
+   "flags": [
+    "steep",
+    "too close",
+    "off centre"
+   ]
+  },
+  "stalls-C-19": {
+   "score": 52,
+   "rankInCategory": 53,
+   "rankInVenue": 205,
+   "category": "silver",
+   "flags": [
+    "too close",
+    "off centre"
+   ]
+  },
+  "stalls-C-2": {
+   "score": 51,
+   "rankInCategory": 57,
+   "rankInVenue": 209,
+   "category": "silver",
+   "flags": [
+    "too close",
+    "off centre"
+   ]
+  },
+  "stalls-C-20": {
+   "score": 51,
+   "rankInCategory": 57,
+   "rankInVenue": 209,
+   "category": "silver",
+   "flags": [
+    "too close",
+    "off centre"
+   ]
+  },
+  "stalls-C-21": {
+   "score": 51,
+   "rankInCategory": 57,
+   "rankInVenue": 209,
+   "category": "silver",
+   "flags": [
+    "too close",
+    "off centre"
+   ]
+  },
+  "stalls-C-22": {
+   "score": 52,
+   "rankInCategory": 53,
+   "rankInVenue": 205,
+   "category": "silver",
+   "flags": [
+    "too close",
+    "off centre"
+   ]
+  },
+  "stalls-C-3": {
+   "score": 51,
+   "rankInCategory": 57,
+   "rankInVenue": 209,
+   "category": "silver",
+   "flags": [
+    "too close",
+    "off centre"
+   ]
+  },
+  "stalls-C-4": {
+   "score": 52,
+   "rankInCategory": 53,
+   "rankInVenue": 205,
+   "category": "silver",
+   "flags": [
+    "too close",
+    "off centre"
+   ]
+  },
+  "stalls-C-5": {
+   "score": 53,
+   "rankInCategory": 49,
+   "rankInVenue": 201,
+   "category": "silver",
+   "flags": [
+    "steep",
+    "too close",
+    "off centre"
+   ]
+  },
+  "stalls-C-6": {
+   "score": 57,
+   "rankInCategory": 31,
+   "rankInVenue": 183,
+   "category": "silver",
+   "flags": [
+    "steep",
+    "too close"
+   ]
+  },
+  "stalls-C-7": {
+   "score": 59,
+   "rankInCategory": 23,
+   "rankInVenue": 173,
+   "category": "silver",
+   "flags": [
+    "steep",
+    "too close"
+   ]
+  },
+  "stalls-C-8": {
+   "score": 60,
+   "rankInCategory": 21,
+   "rankInVenue": 169,
+   "category": "silver",
+   "flags": [
+    "steep",
+    "too close"
+   ]
+  },
+  "stalls-C-9": {
+   "score": 62,
+   "rankInCategory": 17,
+   "rankInVenue": 161,
+   "category": "silver",
+   "flags": [
+    "steep",
+    "too close"
+   ]
+  },
+  "stalls-D-1": {
+   "score": 56,
+   "rankInCategory": 33,
+   "rankInVenue": 185,
+   "category": "silver",
+   "flags": [
+    "too close",
+    "off centre"
+   ]
+  },
+  "stalls-D-10": {
+   "score": 64,
+   "rankInCategory": 7,
+   "rankInVenue": 151,
+   "category": "silver",
+   "flags": [
+    "too close"
+   ]
+  },
+  "stalls-D-11": {
+   "score": 66,
+   "rankInCategory": 1,
+   "rankInVenue": 133,
+   "category": "silver",
+   "flags": [
+    "too close"
+   ]
+  },
+  "stalls-D-12": {
+   "score": 66,
+   "rankInCategory": 1,
+   "rankInVenue": 133,
+   "category": "silver",
+   "flags": [
+    "too close"
+   ]
+  },
+  "stalls-D-13": {
+   "score": 64,
+   "rankInCategory": 7,
+   "rankInVenue": 151,
+   "category": "silver",
+   "flags": [
+    "too close"
+   ]
+  },
+  "stalls-D-14": {
+   "score": 63,
+   "rankInCategory": 13,
+   "rankInVenue": 157,
+   "category": "silver",
+   "flags": [
+    "too close"
+   ]
+  },
+  "stalls-D-15": {
+   "score": 66,
+   "rankInCategory": 1,
+   "rankInVenue": 133,
+   "category": "silver",
+   "flags": [
+    "too close"
+   ]
+  },
+  "stalls-D-16": {
+   "score": 64,
+   "rankInCategory": 7,
+   "rankInVenue": 151,
+   "category": "silver",
+   "flags": [
+    "too close"
+   ]
+  },
+  "stalls-D-17": {
+   "score": 63,
+   "rankInCategory": 13,
+   "rankInVenue": 157,
+   "category": "silver",
+   "flags": [
+    "too close"
+   ]
+  },
+  "stalls-D-18": {
+   "score": 59,
+   "rankInCategory": 23,
+   "rankInVenue": 173,
+   "category": "silver",
+   "flags": [
+    "too close"
+   ]
+  },
+  "stalls-D-19": {
+   "score": 54,
+   "rankInCategory": 43,
+   "rankInVenue": 195,
+   "category": "silver",
+   "flags": [
+    "too close",
+    "off centre"
+   ]
+  },
+  "stalls-D-2": {
+   "score": 55,
+   "rankInCategory": 39,
+   "rankInVenue": 191,
+   "category": "silver",
+   "flags": [
+    "too close",
+    "off centre"
+   ]
+  },
+  "stalls-D-20": {
+   "score": 54,
+   "rankInCategory": 43,
+   "rankInVenue": 195,
+   "category": "silver",
+   "flags": [
+    "too close",
+    "off centre"
+   ]
+  },
+  "stalls-D-21": {
+   "score": 55,
+   "rankInCategory": 39,
+   "rankInVenue": 191,
+   "category": "silver",
+   "flags": [
+    "too close",
+    "off centre"
+   ]
+  },
+  "stalls-D-22": {
+   "score": 56,
+   "rankInCategory": 33,
+   "rankInVenue": 185,
+   "category": "silver",
+   "flags": [
+    "too close",
+    "off centre"
+   ]
+  },
+  "stalls-D-3": {
+   "score": 54,
+   "rankInCategory": 43,
+   "rankInVenue": 195,
+   "category": "silver",
+   "flags": [
+    "too close",
+    "off centre"
+   ]
+  },
+  "stalls-D-4": {
+   "score": 54,
+   "rankInCategory": 43,
+   "rankInVenue": 195,
+   "category": "silver",
+   "flags": [
+    "too close",
+    "off centre"
+   ]
+  },
+  "stalls-D-5": {
+   "score": 59,
+   "rankInCategory": 23,
+   "rankInVenue": 173,
+   "category": "silver",
+   "flags": [
+    "too close"
+   ]
+  },
+  "stalls-D-6": {
+   "score": 63,
+   "rankInCategory": 13,
+   "rankInVenue": 157,
+   "category": "silver",
+   "flags": [
+    "too close"
+   ]
+  },
+  "stalls-D-7": {
+   "score": 64,
+   "rankInCategory": 7,
+   "rankInVenue": 151,
+   "category": "silver",
+   "flags": [
+    "too close"
+   ]
+  },
+  "stalls-D-8": {
+   "score": 66,
+   "rankInCategory": 1,
+   "rankInVenue": 133,
+   "category": "silver",
+   "flags": [
+    "too close"
+   ]
+  },
+  "stalls-D-9": {
+   "score": 63,
+   "rankInCategory": 13,
+   "rankInVenue": 157,
+   "category": "silver",
+   "flags": [
+    "too close"
+   ]
+  },
+  "stalls-E-1": {
+   "score": 62,
+   "rankInCategory": 125,
+   "rankInVenue": 161,
+   "category": "gold",
+   "flags": [
+    "too close",
+    "off centre"
+   ]
+  },
+  "stalls-E-10": {
+   "score": 67,
+   "rankInCategory": 109,
+   "rankInVenue": 129,
+   "category": "gold",
+   "flags": [
+    "too close"
+   ]
+  },
+  "stalls-E-11": {
+   "score": 69,
+   "rankInCategory": 103,
+   "rankInVenue": 123,
+   "category": "gold",
+   "flags": [
+    "too close"
+   ]
+  },
+  "stalls-E-12": {
+   "score": 69,
+   "rankInCategory": 103,
+   "rankInVenue": 123,
+   "category": "gold",
+   "flags": [
+    "too close"
+   ]
+  },
+  "stalls-E-13": {
+   "score": 67,
+   "rankInCategory": 109,
+   "rankInVenue": 129,
+   "category": "gold",
+   "flags": [
+    "too close"
+   ]
+  },
+  "stalls-E-14": {
+   "score": 66,
+   "rankInCategory": 113,
+   "rankInVenue": 133,
+   "category": "gold",
+   "flags": [
+    "too close"
+   ]
+  },
+  "stalls-E-15": {
+   "score": 65,
+   "rankInCategory": 121,
+   "rankInVenue": 147,
+   "category": "gold",
+   "flags": [
+    "too close"
+   ]
+  },
+  "stalls-E-16": {
+   "score": 69,
+   "rankInCategory": 103,
+   "rankInVenue": 123,
+   "category": "gold",
+   "flags": [
+    "too close"
+   ]
+  },
+  "stalls-E-17": {
+   "score": 68,
+   "rankInCategory": 107,
+   "rankInVenue": 127,
+   "category": "gold",
+   "flags": [
+    "too close"
+   ]
+  },
+  "stalls-E-18": {
+   "score": 65,
+   "rankInCategory": 121,
+   "rankInVenue": 147,
+   "category": "gold",
+   "flags": [
+    "too close"
+   ]
+  },
+  "stalls-E-19": {
+   "score": 59,
+   "rankInCategory": 131,
+   "rankInVenue": 173,
+   "category": "gold",
+   "flags": [
+    "too close"
+   ]
+  },
+  "stalls-E-2": {
+   "score": 61,
+   "rankInCategory": 127,
+   "rankInVenue": 165,
+   "category": "gold",
+   "flags": [
+    "too close",
+    "off centre"
+   ]
+  },
+  "stalls-E-20": {
+   "score": 60,
+   "rankInCategory": 129,
+   "rankInVenue": 169,
+   "category": "gold",
+   "flags": [
+    "too close",
+    "off centre"
+   ]
+  },
+  "stalls-E-21": {
+   "score": 61,
+   "rankInCategory": 127,
+   "rankInVenue": 165,
+   "category": "gold",
+   "flags": [
+    "too close",
+    "off centre"
+   ]
+  },
+  "stalls-E-22": {
+   "score": 62,
+   "rankInCategory": 125,
+   "rankInVenue": 161,
+   "category": "gold",
+   "flags": [
+    "too close",
+    "off centre"
+   ]
+  },
+  "stalls-E-3": {
+   "score": 60,
+   "rankInCategory": 129,
+   "rankInVenue": 169,
+   "category": "gold",
+   "flags": [
+    "too close",
+    "off centre"
+   ]
+  },
+  "stalls-E-4": {
+   "score": 59,
+   "rankInCategory": 131,
+   "rankInVenue": 173,
+   "category": "gold",
+   "flags": [
+    "too close"
+   ]
+  },
+  "stalls-E-5": {
+   "score": 65,
+   "rankInCategory": 121,
+   "rankInVenue": 147,
+   "category": "gold",
+   "flags": [
+    "too close"
+   ]
+  },
+  "stalls-E-6": {
+   "score": 68,
+   "rankInCategory": 107,
+   "rankInVenue": 127,
+   "category": "gold",
+   "flags": [
+    "too close"
+   ]
+  },
+  "stalls-E-7": {
+   "score": 69,
+   "rankInCategory": 103,
+   "rankInVenue": 123,
+   "category": "gold",
+   "flags": [
+    "too close"
+   ]
+  },
+  "stalls-E-8": {
+   "score": 65,
+   "rankInCategory": 121,
+   "rankInVenue": 147,
+   "category": "gold",
+   "flags": [
+    "too close"
+   ]
+  },
+  "stalls-E-9": {
+   "score": 66,
+   "rankInCategory": 113,
+   "rankInVenue": 133,
+   "category": "gold",
+   "flags": [
+    "too close"
+   ]
+  },
+  "stalls-F-1": {
+   "score": 67,
+   "rankInCategory": 109,
+   "rankInVenue": 129,
+   "category": "gold",
+   "flags": [
+    "too close",
+    "off centre"
+   ]
+  },
+  "stalls-F-10": {
+   "score": 72,
+   "rankInCategory": 95,
+   "rankInVenue": 115,
+   "category": "gold",
+   "flags": [
+    "too close"
+   ]
+  },
+  "stalls-F-11": {
+   "score": 73,
+   "rankInCategory": 93,
+   "rankInVenue": 113,
+   "category": "gold",
+   "flags": [
+    "too close"
+   ]
+  },
+  "stalls-F-12": {
+   "score": 73,
+   "rankInCategory": 93,
+   "rankInVenue": 113,
+   "category": "gold",
+   "flags": [
+    "too close"
+   ]
+  },
+  "stalls-F-13": {
+   "score": 72,
+   "rankInCategory": 95,
+   "rankInVenue": 115,
+   "category": "gold",
+   "flags": [
+    "too close"
+   ]
+  },
+  "stalls-F-14": {
+   "score": 71,
+   "rankInCategory": 99,
+   "rankInVenue": 119,
+   "category": "gold",
+   "flags": [
+    "too close"
+   ]
+  },
+  "stalls-F-15": {
+   "score": 70,
+   "rankInCategory": 101,
+   "rankInVenue": 121,
+   "category": "gold",
+   "flags": [
+    "too close"
+   ]
+  },
+  "stalls-F-16": {
+   "score": 75,
+   "rankInCategory": 81,
+   "rankInVenue": 101,
+   "category": "gold",
+   "flags": [
+    "too close"
+   ]
+  },
+  "stalls-F-17": {
+   "score": 74,
+   "rankInCategory": 87,
+   "rankInVenue": 107,
+   "category": "gold",
+   "flags": [
+    "too close"
+   ]
+  },
+  "stalls-F-18": {
+   "score": 72,
+   "rankInCategory": 95,
+   "rankInVenue": 115,
+   "category": "gold",
+   "flags": [
+    "too close"
+   ]
+  },
+  "stalls-F-19": {
+   "score": 66,
+   "rankInCategory": 113,
+   "rankInVenue": 133,
+   "category": "gold",
+   "flags": [
+    "too close"
+   ]
+  },
+  "stalls-F-2": {
+   "score": 66,
+   "rankInCategory": 113,
+   "rankInVenue": 133,
+   "category": "gold",
+   "flags": [
+    "too close",
+    "off centre"
+   ]
+  },
+  "stalls-F-20": {
+   "score": 66,
+   "rankInCategory": 113,
+   "rankInVenue": 133,
+   "category": "gold",
+   "flags": [
+    "too close"
+   ]
+  },
+  "stalls-F-21": {
+   "score": 66,
+   "rankInCategory": 113,
+   "rankInVenue": 133,
+   "category": "gold",
+   "flags": [
+    "too close",
+    "off centre"
+   ]
+  },
+  "stalls-F-22": {
+   "score": 67,
+   "rankInCategory": 109,
+   "rankInVenue": 129,
+   "category": "gold",
+   "flags": [
+    "too close",
+    "off centre"
+   ]
+  },
+  "stalls-F-3": {
+   "score": 66,
+   "rankInCategory": 113,
+   "rankInVenue": 133,
+   "category": "gold",
+   "flags": [
+    "too close"
+   ]
+  },
+  "stalls-F-4": {
+   "score": 66,
+   "rankInCategory": 113,
+   "rankInVenue": 133,
+   "category": "gold",
+   "flags": [
+    "too close"
+   ]
+  },
+  "stalls-F-5": {
+   "score": 72,
+   "rankInCategory": 95,
+   "rankInVenue": 115,
+   "category": "gold",
+   "flags": [
+    "too close"
+   ]
+  },
+  "stalls-F-6": {
+   "score": 74,
+   "rankInCategory": 87,
+   "rankInVenue": 107,
+   "category": "gold",
+   "flags": [
+    "too close"
+   ]
+  },
+  "stalls-F-7": {
+   "score": 75,
+   "rankInCategory": 81,
+   "rankInVenue": 101,
+   "category": "gold",
+   "flags": [
+    "too close"
+   ]
+  },
+  "stalls-F-8": {
+   "score": 70,
+   "rankInCategory": 101,
+   "rankInVenue": 121,
+   "category": "gold",
+   "flags": [
+    "too close"
+   ]
+  },
+  "stalls-F-9": {
+   "score": 71,
+   "rankInCategory": 99,
+   "rankInVenue": 119,
+   "category": "gold",
+   "flags": [
+    "too close"
+   ]
+  },
+  "stalls-G-1": {
+   "score": 74,
+   "rankInCategory": 87,
+   "rankInVenue": 107,
+   "category": "gold",
+   "flags": [
+    "too close",
+    "off centre"
+   ]
+  },
+  "stalls-G-10": {
+   "score": 82,
+   "rankInCategory": 39,
+   "rankInVenue": 59,
+   "category": "gold",
+   "flags": [
+    "too close"
+   ]
+  },
+  "stalls-G-11": {
+   "score": 83,
+   "rankInCategory": 33,
+   "rankInVenue": 53,
+   "category": "gold",
+   "flags": [
+    "too close"
+   ]
+  },
+  "stalls-G-12": {
+   "score": 83,
+   "rankInCategory": 33,
+   "rankInVenue": 53,
+   "category": "gold",
+   "flags": [
+    "too close"
+   ]
+  },
+  "stalls-G-13": {
+   "score": 82,
+   "rankInCategory": 39,
+   "rankInVenue": 59,
+   "category": "gold",
+   "flags": [
+    "too close"
+   ]
+  },
+  "stalls-G-14": {
+   "score": 81,
+   "rankInCategory": 51,
+   "rankInVenue": 71,
+   "category": "gold",
+   "flags": [
+    "too close"
+   ]
+  },
+  "stalls-G-15": {
+   "score": 80,
+   "rankInCategory": 59,
+   "rankInVenue": 79,
+   "category": "gold",
+   "flags": [
+    "too close"
+   ]
+  },
+  "stalls-G-16": {
+   "score": 79,
+   "rankInCategory": 65,
+   "rankInVenue": 85,
+   "category": "gold",
+   "flags": [
+    "too close"
+   ]
+  },
+  "stalls-G-17": {
+   "score": 78,
+   "rankInCategory": 69,
+   "rankInVenue": 89,
+   "category": "gold",
+   "flags": [
+    "too close"
+   ]
+  },
+  "stalls-G-18": {
+   "score": 76,
+   "rankInCategory": 79,
+   "rankInVenue": 99,
+   "category": "gold",
+   "flags": [
+    "too close"
+   ]
+  },
+  "stalls-G-19": {
+   "score": 75,
+   "rankInCategory": 81,
+   "rankInVenue": 101,
+   "category": "gold",
+   "flags": [
+    "too close"
+   ]
+  },
+  "stalls-G-2": {
+   "score": 74,
+   "rankInCategory": 87,
+   "rankInVenue": 107,
+   "category": "gold",
+   "flags": [
+    "too close"
+   ]
+  },
+  "stalls-G-20": {
+   "score": 75,
+   "rankInCategory": 81,
+   "rankInVenue": 101,
+   "category": "gold",
+   "flags": [
+    "too close"
+   ]
+  },
+  "stalls-G-21": {
+   "score": 74,
+   "rankInCategory": 87,
+   "rankInVenue": 107,
+   "category": "gold",
+   "flags": [
+    "too close"
+   ]
+  },
+  "stalls-G-22": {
+   "score": 74,
+   "rankInCategory": 87,
+   "rankInVenue": 107,
+   "category": "gold",
+   "flags": [
+    "too close",
+    "off centre"
+   ]
+  },
+  "stalls-G-3": {
+   "score": 75,
+   "rankInCategory": 81,
+   "rankInVenue": 101,
+   "category": "gold",
+   "flags": [
+    "too close"
+   ]
+  },
+  "stalls-G-4": {
+   "score": 75,
+   "rankInCategory": 81,
+   "rankInVenue": 101,
+   "category": "gold",
+   "flags": [
+    "too close"
+   ]
+  },
+  "stalls-G-5": {
+   "score": 76,
+   "rankInCategory": 79,
+   "rankInVenue": 99,
+   "category": "gold",
+   "flags": [
+    "too close"
+   ]
+  },
+  "stalls-G-6": {
+   "score": 78,
+   "rankInCategory": 69,
+   "rankInVenue": 89,
+   "category": "gold",
+   "flags": [
+    "too close"
+   ]
+  },
+  "stalls-G-7": {
+   "score": 79,
+   "rankInCategory": 65,
+   "rankInVenue": 85,
+   "category": "gold",
+   "flags": [
+    "too close"
+   ]
+  },
+  "stalls-G-8": {
+   "score": 80,
+   "rankInCategory": 59,
+   "rankInVenue": 79,
+   "category": "gold",
+   "flags": [
+    "too close"
+   ]
+  },
+  "stalls-G-9": {
+   "score": 81,
+   "rankInCategory": 51,
+   "rankInVenue": 71,
+   "category": "gold",
+   "flags": [
+    "too close"
+   ]
+  },
+  "stalls-H-1": {
+   "score": 77,
+   "rankInCategory": 75,
+   "rankInVenue": 95,
+   "category": "gold",
+   "flags": []
+  },
+  "stalls-H-10": {
+   "score": 85,
+   "rankInCategory": 23,
+   "rankInVenue": 43,
+   "category": "gold",
+   "flags": [
+    "too close"
+   ]
+  },
+  "stalls-H-11": {
+   "score": 86,
+   "rankInCategory": 17,
+   "rankInVenue": 37,
+   "category": "gold",
+   "flags": [
+    "too close"
+   ]
+  },
+  "stalls-H-12": {
+   "score": 86,
+   "rankInCategory": 17,
+   "rankInVenue": 37,
+   "category": "gold",
+   "flags": [
+    "too close"
+   ]
+  },
+  "stalls-H-13": {
+   "score": 85,
+   "rankInCategory": 23,
+   "rankInVenue": 43,
+   "category": "gold",
+   "flags": [
+    "too close"
+   ]
+  },
+  "stalls-H-14": {
+   "score": 84,
+   "rankInCategory": 27,
+   "rankInVenue": 47,
+   "category": "gold",
+   "flags": [
+    "too close"
+   ]
+  },
+  "stalls-H-15": {
+   "score": 83,
+   "rankInCategory": 33,
+   "rankInVenue": 53,
+   "category": "gold",
+   "flags": [
+    "too close"
+   ]
+  },
+  "stalls-H-16": {
+   "score": 82,
+   "rankInCategory": 39,
+   "rankInVenue": 59,
+   "category": "gold",
+   "flags": [
+    "too close"
+   ]
+  },
+  "stalls-H-17": {
+   "score": 81,
+   "rankInCategory": 51,
+   "rankInVenue": 71,
+   "category": "gold",
+   "flags": [
+    "too close"
+   ]
+  },
+  "stalls-H-18": {
+   "score": 79,
+   "rankInCategory": 65,
+   "rankInVenue": 85,
+   "category": "gold",
+   "flags": [
+    "too close"
+   ]
+  },
+  "stalls-H-19": {
+   "score": 78,
+   "rankInCategory": 69,
+   "rankInVenue": 89,
+   "category": "gold",
+   "flags": [
+    "too close"
+   ]
+  },
+  "stalls-H-2": {
+   "score": 77,
+   "rankInCategory": 75,
+   "rankInVenue": 95,
+   "category": "gold",
+   "flags": [
+    "too close"
+   ]
+  },
+  "stalls-H-20": {
+   "score": 78,
+   "rankInCategory": 69,
+   "rankInVenue": 89,
+   "category": "gold",
+   "flags": [
+    "too close"
+   ]
+  },
+  "stalls-H-21": {
+   "score": 77,
+   "rankInCategory": 75,
+   "rankInVenue": 95,
+   "category": "gold",
+   "flags": [
+    "too close"
+   ]
+  },
+  "stalls-H-22": {
+   "score": 77,
+   "rankInCategory": 75,
+   "rankInVenue": 95,
+   "category": "gold",
+   "flags": []
+  },
+  "stalls-H-3": {
+   "score": 78,
+   "rankInCategory": 69,
+   "rankInVenue": 89,
+   "category": "gold",
+   "flags": [
+    "too close"
+   ]
+  },
+  "stalls-H-4": {
+   "score": 78,
+   "rankInCategory": 69,
+   "rankInVenue": 89,
+   "category": "gold",
+   "flags": [
+    "too close"
+   ]
+  },
+  "stalls-H-5": {
+   "score": 79,
+   "rankInCategory": 65,
+   "rankInVenue": 85,
+   "category": "gold",
+   "flags": [
+    "too close"
+   ]
+  },
+  "stalls-H-6": {
+   "score": 81,
+   "rankInCategory": 51,
+   "rankInVenue": 71,
+   "category": "gold",
+   "flags": [
+    "too close"
+   ]
+  },
+  "stalls-H-7": {
+   "score": 82,
+   "rankInCategory": 39,
+   "rankInVenue": 59,
+   "category": "gold",
+   "flags": [
+    "too close"
+   ]
+  },
+  "stalls-H-8": {
+   "score": 83,
+   "rankInCategory": 33,
+   "rankInVenue": 53,
+   "category": "gold",
+   "flags": [
+    "too close"
+   ]
+  },
+  "stalls-H-9": {
+   "score": 84,
+   "rankInCategory": 27,
+   "rankInVenue": 47,
+   "category": "gold",
+   "flags": [
+    "too close"
+   ]
+  },
+  "stalls-I-1": {
+   "score": 80,
+   "rankInCategory": 59,
+   "rankInVenue": 79,
+   "category": "gold",
+   "flags": []
+  },
+  "stalls-I-10": {
+   "score": 88,
+   "rankInCategory": 9,
+   "rankInVenue": 29,
+   "category": "gold",
+   "flags": [
+    "too close"
+   ]
+  },
+  "stalls-I-11": {
+   "score": 89,
+   "rankInCategory": 5,
+   "rankInVenue": 25,
+   "category": "gold",
+   "flags": [
+    "too close"
+   ]
+  },
+  "stalls-I-12": {
+   "score": 89,
+   "rankInCategory": 5,
+   "rankInVenue": 25,
+   "category": "gold",
+   "flags": [
+    "too close"
+   ]
+  },
+  "stalls-I-13": {
+   "score": 88,
+   "rankInCategory": 9,
+   "rankInVenue": 29,
+   "category": "gold",
+   "flags": [
+    "too close"
+   ]
+  },
+  "stalls-I-14": {
+   "score": 87,
+   "rankInCategory": 13,
+   "rankInVenue": 33,
+   "category": "gold",
+   "flags": [
+    "too close"
+   ]
+  },
+  "stalls-I-15": {
+   "score": 86,
+   "rankInCategory": 17,
+   "rankInVenue": 37,
+   "category": "gold",
+   "flags": [
+    "too close"
+   ]
+  },
+  "stalls-I-16": {
+   "score": 85,
+   "rankInCategory": 23,
+   "rankInVenue": 43,
+   "category": "gold",
+   "flags": [
+    "too close"
+   ]
+  },
+  "stalls-I-17": {
+   "score": 84,
+   "rankInCategory": 27,
+   "rankInVenue": 47,
+   "category": "gold",
+   "flags": [
+    "too close"
+   ]
+  },
+  "stalls-I-18": {
+   "score": 82,
+   "rankInCategory": 39,
+   "rankInVenue": 59,
+   "category": "gold",
+   "flags": [
+    "too close"
+   ]
+  },
+  "stalls-I-19": {
+   "score": 81,
+   "rankInCategory": 51,
+   "rankInVenue": 71,
+   "category": "gold",
+   "flags": []
+  },
+  "stalls-I-2": {
+   "score": 80,
+   "rankInCategory": 59,
+   "rankInVenue": 79,
+   "category": "gold",
+   "flags": []
+  },
+  "stalls-I-20": {
+   "score": 81,
+   "rankInCategory": 51,
+   "rankInVenue": 71,
+   "category": "gold",
+   "flags": []
+  },
+  "stalls-I-21": {
+   "score": 80,
+   "rankInCategory": 59,
+   "rankInVenue": 79,
+   "category": "gold",
+   "flags": []
+  },
+  "stalls-I-22": {
+   "score": 80,
+   "rankInCategory": 59,
+   "rankInVenue": 79,
+   "category": "gold",
+   "flags": []
+  },
+  "stalls-I-3": {
+   "score": 81,
+   "rankInCategory": 51,
+   "rankInVenue": 71,
+   "category": "gold",
+   "flags": []
+  },
+  "stalls-I-4": {
+   "score": 81,
+   "rankInCategory": 51,
+   "rankInVenue": 71,
+   "category": "gold",
+   "flags": []
+  },
+  "stalls-I-5": {
+   "score": 82,
+   "rankInCategory": 39,
+   "rankInVenue": 59,
+   "category": "gold",
+   "flags": [
+    "too close"
+   ]
+  },
+  "stalls-I-6": {
+   "score": 84,
+   "rankInCategory": 27,
+   "rankInVenue": 47,
+   "category": "gold",
+   "flags": [
+    "too close"
+   ]
+  },
+  "stalls-I-7": {
+   "score": 85,
+   "rankInCategory": 23,
+   "rankInVenue": 43,
+   "category": "gold",
+   "flags": [
+    "too close"
+   ]
+  },
+  "stalls-I-8": {
+   "score": 86,
+   "rankInCategory": 17,
+   "rankInVenue": 37,
+   "category": "gold",
+   "flags": [
+    "too close"
+   ]
+  },
+  "stalls-I-9": {
+   "score": 87,
+   "rankInCategory": 13,
+   "rankInVenue": 33,
+   "category": "gold",
+   "flags": [
+    "too close"
+   ]
+  },
+  "stalls-J-1": {
+   "score": 82,
+   "rankInCategory": 39,
+   "rankInVenue": 59,
+   "category": "gold",
+   "flags": []
+  },
+  "stalls-J-10": {
+   "score": 90,
+   "rankInCategory": 3,
+   "rankInVenue": 21,
+   "category": "gold",
+   "flags": []
+  },
+  "stalls-J-11": {
+   "score": 91,
+   "rankInCategory": 1,
+   "rankInVenue": 17,
+   "category": "gold",
+   "flags": []
+  },
+  "stalls-J-12": {
+   "score": 91,
+   "rankInCategory": 1,
+   "rankInVenue": 17,
+   "category": "gold",
+   "flags": []
+  },
+  "stalls-J-13": {
+   "score": 90,
+   "rankInCategory": 3,
+   "rankInVenue": 21,
+   "category": "gold",
+   "flags": []
+  },
+  "stalls-J-14": {
+   "score": 89,
+   "rankInCategory": 5,
+   "rankInVenue": 25,
+   "category": "gold",
+   "flags": []
+  },
+  "stalls-J-15": {
+   "score": 88,
+   "rankInCategory": 9,
+   "rankInVenue": 29,
+   "category": "gold",
+   "flags": []
+  },
+  "stalls-J-16": {
+   "score": 87,
+   "rankInCategory": 13,
+   "rankInVenue": 33,
+   "category": "gold",
+   "flags": []
+  },
+  "stalls-J-17": {
+   "score": 86,
+   "rankInCategory": 17,
+   "rankInVenue": 37,
+   "category": "gold",
+   "flags": []
+  },
+  "stalls-J-18": {
+   "score": 84,
+   "rankInCategory": 27,
+   "rankInVenue": 47,
+   "category": "gold",
+   "flags": []
+  },
+  "stalls-J-19": {
+   "score": 83,
+   "rankInCategory": 33,
+   "rankInVenue": 53,
+   "category": "gold",
+   "flags": []
+  },
+  "stalls-J-2": {
+   "score": 82,
+   "rankInCategory": 39,
+   "rankInVenue": 59,
+   "category": "gold",
+   "flags": []
+  },
+  "stalls-J-20": {
+   "score": 82,
+   "rankInCategory": 39,
+   "rankInVenue": 59,
+   "category": "gold",
+   "flags": []
+  },
+  "stalls-J-21": {
+   "score": 82,
+   "rankInCategory": 39,
+   "rankInVenue": 59,
+   "category": "gold",
+   "flags": []
+  },
+  "stalls-J-22": {
+   "score": 82,
+   "rankInCategory": 39,
+   "rankInVenue": 59,
+   "category": "gold",
+   "flags": []
+  },
+  "stalls-J-3": {
+   "score": 82,
+   "rankInCategory": 39,
+   "rankInVenue": 59,
+   "category": "gold",
+   "flags": []
+  },
+  "stalls-J-4": {
+   "score": 83,
+   "rankInCategory": 33,
+   "rankInVenue": 53,
+   "category": "gold",
+   "flags": []
+  },
+  "stalls-J-5": {
+   "score": 84,
+   "rankInCategory": 27,
+   "rankInVenue": 47,
+   "category": "gold",
+   "flags": []
+  },
+  "stalls-J-6": {
+   "score": 86,
+   "rankInCategory": 17,
+   "rankInVenue": 37,
+   "category": "gold",
+   "flags": []
+  },
+  "stalls-J-7": {
+   "score": 87,
+   "rankInCategory": 13,
+   "rankInVenue": 33,
+   "category": "gold",
+   "flags": []
+  },
+  "stalls-J-8": {
+   "score": 88,
+   "rankInCategory": 9,
+   "rankInVenue": 29,
+   "category": "gold",
+   "flags": []
+  },
+  "stalls-J-9": {
+   "score": 89,
+   "rankInCategory": 5,
+   "rankInVenue": 25,
+   "category": "gold",
+   "flags": []
+  }
+ }
+}

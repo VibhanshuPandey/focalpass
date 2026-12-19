@@ -1,0 +1,226 @@
+{
+  "version": 1,
+  "space": "glTF: metres, Y up, +Z toward the screen; seat origin on the floor under the seat centre",
+  "standard": {
+    "file": "seat_standard.glb",
+    "eye": [
+      0,
+      1.15,
+      0
+    ],
+    "width": 0.55,
+    "parts": [
+      "SM_SeatStd_Shell",
+      "SM_SeatStd_Cushion",
+      "SM_SeatStd_ArmL",
+      "SM_SeatStd_ArmEnd",
+      "SM_SeatStd_Plate",
+      "SM_SeatStd_Leg"
+    ],
+    "rowEndOnly": [
+      "SM_SeatStd_ArmEnd"
+    ],
+    "lods": [
+      "",
+      "_LOD1",
+      "_LOD2"
+    ],
+    "lodMeshes": {
+      "0": [
+        "SM_SeatStd_Shell",
+        "SM_SeatStd_Cushion",
+        "SM_SeatStd_ArmL",
+        "SM_SeatStd_ArmEnd",
+        "SM_SeatStd_Plate",
+        "SM_SeatStd_Leg"
+      ],
+      "1": [
+        "SM_SeatStd_Body_LOD1",
+        "SM_SeatStd_ArmEnd_LOD1"
+      ],
+      "2": [
+        "SM_SeatStd_Body_LOD2",
+        "SM_SeatStd_ArmEnd_LOD2"
+      ]
+    },
+    "tris": [
+      2264,
+      474,
+      139
+    ],
+    "variants": {
+      "silver": "T_Standard_BaseColor.webp",
+      "gold": "T_Standard_BaseColor_Gold.webp"
+    },
+    "glowMask": "T_Standard_Glow.webp",
+    "glowMaskColorSpace": "none",
+    "glowMaskUse": "multiply the per-seat status colour by this mask as emissive on the LOD meshes; it uses TEXCOORD_0 of the LOD1/LOD2 meshes (the baked atlas, same UVs as baseColor). Hero meshes have their own material M_Glow on the piping: drive its emissive per instance instead.",
+    "lodPolicy": {
+      "heroInstances": 4,
+      "heroFor": "selected seat + left, right and the seat in front",
+      "lod1Within": 13.0,
+      "units": "metres, eye to seat origin, horizontal",
+      "venueTriCap": 150000
+    },
+    "heroMaterials": "hero: glTF factors + seamless detail tiles placed by KHR_texture_transform + ambient occlusion in COLOR_0 (enable vertexColors); LOD1/LOD2: baked atlas"
+  },
+  "recliner": {
+    "file": "seat_recliner.glb",
+    "width": 0.8,
+    "parts": [
+      "SM_Recliner_Base",
+      "SM_Recliner_Back",
+      "SM_Recliner_Footrest",
+      "SM_Recliner_Glow",
+      "SM_Recliner_Linkage"
+    ],
+    "hinges": {
+      "back": [
+        0.0,
+        0.5,
+        -0.2
+      ],
+      "footrest": [
+        0.0,
+        0.4,
+        0.3615
+      ]
+    },
+    "backDeg": [
+      100,
+      150
+    ],
+    "footrestReach": 0.5,
+    "pose": {
+      "backRotX": [
+        0,
+        -50
+      ],
+      "footrestRotX": [
+        0,
+        -82
+      ],
+      "footrestSlide": [
+        0,
+        0,
+        0.1353
+      ],
+      "note": "t in [0, 1]: lerp each pair. Rotations are degrees about the node's own +X axis, right-handed; the Blender->glTF basis change is itself a rotation about X, so the signs are the same in glTF (negative tips the back toward +Y-up/-Z, i.e. away from the screen). footrestSlide is a glTF-space translation at t = 1 added to the footrest node; SM_Recliner_Linkage takes the same translation, no rotation."
+    },
+    "eye": {
+      "upright": [
+        0.0,
+        1.12,
+        -0.0
+      ],
+      "reclined": [
+        0.0,
+        0.95,
+        -0.3
+      ]
+    },
+    "headPitchDeg": [
+      0,
+      17
+    ],
+    "lods": [
+      "",
+      "_LOD1",
+      "_LOD2"
+    ],
+    "lodMeshes": {
+      "0": [
+        "SM_Recliner_Base",
+        "SM_Recliner_Back",
+        "SM_Recliner_Footrest",
+        "SM_Recliner_Glow",
+        "SM_Recliner_Linkage"
+      ],
+      "1": [
+        "SM_Recliner_Base_LOD1",
+        "SM_Recliner_Back_LOD1",
+        "SM_Recliner_Footrest_LOD1",
+        "SM_Recliner_Linkage_LOD1"
+      ],
+      "2": [
+        "SM_Recliner_Base_LOD2",
+        "SM_Recliner_Back_LOD2",
+        "SM_Recliner_Footrest_LOD2",
+        "SM_Recliner_Linkage_LOD2"
+      ]
+    },
+    "tris": [
+      3036,
+      500,
+      135
+    ],
+    "glowMask": "T_Recliner_Glow.webp",
+    "glowMaskColorSpace": "none",
+    "glowMaskUse": "multiply the per-seat status colour by this mask as emissive on the LOD meshes; it uses TEXCOORD_0 of the LOD1/LOD2 meshes (the baked atlas, same UVs as baseColor). Hero meshes have their own material M_Glow on the piping: drive its emissive per instance instead.",
+    "lodPolicy": {
+      "heroInstances": 4,
+      "heroFor": "selected seat + left, right and the seat in front",
+      "lod1Within": 13.0,
+      "units": "metres, eye to seat origin, horizontal",
+      "venueTriCap": 150000
+    },
+    "heroMaterials": "hero: glTF factors + seamless detail tiles placed by KHR_texture_transform + ambient occlusion in COLOR_0 (enable vertexColors); LOD1/LOD2: baked atlas"
+  },
+  "hall": {
+    "file": "hall_kit.glb",
+    "modules": [
+      "SM_WallPanel",
+      "SM_CoveStrip",
+      "SM_StepLight",
+      "SM_MaskCurtain",
+      "SM_Speaker",
+      "SM_ExitSign",
+      "SM_HandRail",
+      "SM_StairRail",
+      "SM_RailLevel",
+      "SM_RailPost",
+      "SM_ProjectionPort",
+      "SM_StageSegment",
+      "SM_BaffleSegment",
+      "SM_MaskTrack",
+      "SM_CeilingCloud",
+      "SM_AirGrille",
+      "SM_RowMarker",
+      "SM_ExitDoor"
+    ],
+    "mounts": {
+      "SM_WallPanel": "wall: back face on the wall plane, origin bottom centre, front +Z",
+      "SM_CoveStrip": "wall: back face on the wall plane at the trough base, front +Z, light washes up",
+      "SM_StepLight": "riser: back face on the riser face, origin centre, front +Z (face it down the aisle)",
+      "SM_MaskCurtain": "hangs from its track: origin top centre, extends down -Y, front +Z",
+      "SM_Speaker": "wall: back face on the wall plane, origin centre, front +Z",
+      "SM_ExitSign": "wall: back face on the wall plane, origin centre, front +Z",
+      "SM_HandRail": "floor: origin at the base of its first post, level rail runs along -Z for 1.2 m",
+      "SM_StairRail": "nosing: one tread, see stairRail",
+      "SM_RailLevel": "nosing/landing: one tread, see stairRail",
+      "SM_RailPost": "nosing/landing: origin at the post base",
+      "SM_ProjectionPort": "back wall: back face on the wall plane, origin centre, front +Z (faces the screen)",
+      "SM_StageSegment": "floor: origin at the stage front edge centre; platform runs back along -Z, fascia faces +Z (rotate 180 deg so the fascia faces the audience)",
+      "SM_BaffleSegment": "screen surround: back face on the screen plane, origin centre, front +Z; rotate 90 deg about Z for side runs",
+      "SM_MaskTrack": "ceiling/wall bracket: origin on the mount, track runs along X",
+      "SM_CeilingCloud": "ceiling: origin at the ceiling mount (top centre), panel hangs 0.3 m below",
+      "SM_AirGrille": "surface: back face on the mounting surface, origin centre, front +Z",
+      "SM_RowMarker": "seat side or riser: back face on the mount, origin centre, front +Z (faces the aisle)",
+      "SM_ExitDoor": "wall: back face on the wall plane, origin floor centre, front +Z"
+    },
+    "carpetMaterial": "M_Carpet",
+    "batching": "static modules sharing a material should be merged/instanced per material by the engine",
+    "stairRail": {
+      "module": "SM_StairRail",
+      "level": "SM_RailLevel",
+      "post": "SM_RailPost",
+      "postEvery": 4,
+      "run": 0.3,
+      "rise": 0.17,
+      "railHeight": 0.9,
+      "stepRise": 0.17,
+      "stepTread": 0.3,
+      "note": "one piece per tread, in module-local glTF space the flight climbs along -Z. Place pieces with the seats' yaw convention (local +Z faces the screen), so local -Z points away from the screen, i.e. up the rake (+z in venue space). SM_StairRail i at nosing i: origin + i*(0, rise, -run) in local space, scaled uniformly by venueRise/stepRise (keeps the pitch). Landings and the top extension: SM_RailLevel per tread at landing height. SM_RailPost at both ends of every run and every postEvery treads (scale its height only)."
+    }
+  }
+}

@@ -1,0 +1,187 @@
+{
+  "id": "grand-cinema",
+  "name": "Grand Cinema",
+  "type": "cinema",
+  "screen": {
+    "width": 16,
+    "height": 7,
+    "curveRadius": 22,
+    "elevation": 1.2
+  },
+  "categories": {
+    "silver": {
+      "color": "#9aa4b2",
+      "price": 250,
+      "variant": "silver"
+    },
+    "gold": {
+      "color": "#d4a72c",
+      "price": 380,
+      "variant": "gold"
+    },
+    "recliner": {
+      "color": "#b4473f",
+      "price": 650
+    }
+  },
+  "tiers": [
+    {
+      "id": "stalls",
+      "name": "Stalls",
+      "baseY": 0,
+      "baseZ": 6,
+      "rakeStepY": 0.3,
+      "rowSpacingZ": 1,
+      "curveRadius": 20,
+      "seatSpacingX": 0.55,
+      "aisleWidth": 1.2,
+      "rows": [
+        {
+          "label": "A",
+          "seats": 22,
+          "aisles": [
+            5,
+            17
+          ],
+          "category": "silver"
+        },
+        {
+          "label": "B",
+          "seats": 22,
+          "aisles": [
+            5,
+            17
+          ],
+          "category": "silver",
+          "rise": 0.3
+        },
+        {
+          "label": "C",
+          "seats": 22,
+          "aisles": [
+            5,
+            17
+          ],
+          "category": "silver",
+          "rise": 0.3
+        },
+        {
+          "label": "D",
+          "seats": 22,
+          "aisles": [
+            5,
+            17
+          ],
+          "category": "silver",
+          "rise": 0.3
+        },
+        {
+          "label": "E",
+          "seats": 22,
+          "aisles": [
+            5,
+            17
+          ],
+          "category": "gold",
+          "rise": 0.32
+        },
+        {
+          "label": "F",
+          "seats": 22,
+          "aisles": [
+            5,
+            17
+          ],
+          "category": "gold",
+          "rise": 0.34
+        },
+        {
+          "label": "G",
+          "seats": 22,
+          "aisles": [
+            5,
+            17
+          ],
+          "category": "gold",
+          "rise": 0.45
+        },
+        {
+          "label": "H",
+          "seats": 22,
+          "aisles": [
+            5,
+            17
+          ],
+          "category": "gold",
+          "rise": 0.45
+        },
+        {
+          "label": "I",
+          "seats": 22,
+          "aisles": [
+            5,
+            17
+          ],
+          "category": "gold",
+          "rise": 0.45
+        },
+        {
+          "label": "J",
+          "seats": 22,
+          "aisles": [
+            5,
+            17
+          ],
+          "category": "gold",
+          "rise": 0.45
+        }
+      ]
+    },
+    {
+      "id": "recliners",
+      "name": "Recliners",
+      "baseY": 4.45,
+      "baseZ": 17.8,
+      "rakeStepY": 0.51,
+      "rowSpacingZ": 2,
+      "curveRadius": 30,
+      "seatSpacingX": 0.95,
+      "seatType": "recliner",
+      "aisleWidth": 1.2,
+      "rows": [
+        {
+          "label": "K",
+          "seats": 10,
+          "aisles": [
+            5
+          ],
+          "category": "recliner"
+        },
+        {
+          "label": "L",
+          "seats": 10,
+          "aisles": [
+            5
+          ],
+          "category": "recliner",
+          "rise": 0.92
+        }
+      ]
+    }
+  ],
+  "hall": {
+    "width": 19.2,
+    "backZ": 21.5,
+    "height": 11
+  },
+  "accessibility": {
+    "wheelchair": [
+      "stalls-A-1",
+      "stalls-A-22"
+    ],
+    "companion": [
+      "stalls-A-2",
+      "stalls-A-21"
+    ]
+  }
+}
