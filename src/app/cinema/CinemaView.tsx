@@ -140,13 +140,16 @@ export function CinemaView({
             layout={layout}
             store={store}
             occupancy={occupancy}
-            className={display === "3d" ? `absolute inset-0 ${inputOff ? "pointer-events-none" : ""}` : "hidden"}
+            // never hidden: on a phone GPU (Adreno 619) hiding a live WebGL canvas and showing it again loses the
+            // context a moment later, which drops the page to the no-3D fallback. Seats covers it instead.
+            className={`absolute inset-0 ${inputOff ? "pointer-events-none" : ""}`}
             onFail={() => setSceneFailed(true)}
             onReady={onReady}
             paused={paused}
             touch={touch}
           />
         )}
+        {webgl && display === "grid" && <div aria-hidden data-testid="grid-cover" className="absolute inset-0 bg-[#0b0d12]" />}
         {showGrid && (
           <SeatGrid
             venue={venue}
