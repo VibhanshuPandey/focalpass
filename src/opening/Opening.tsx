@@ -512,7 +512,7 @@ export function OpeningHome() {
         touch="scroll"
         inputOff={touring}
         onStageVisible={setStageVisible}
-        overlay={<TourCards beats={TOUR} cardRefs={cardRefs} scores={cinema.scores} display={display.className} webgl={webglOk} />}
+        overlay={<TourCards beats={TOUR} cardRefs={cardRefs} scores={cinema.scores} display={display.className} webgl={webglOk} beat={tour.beat} />}
         after={<Sections />}
       />
       {phase === "done" && (
