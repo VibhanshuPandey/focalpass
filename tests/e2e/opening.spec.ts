@@ -180,6 +180,12 @@ test("controls are thumb-sized and the film covers the screen", async ({ page })
     expect(b.height).toBeGreaterThanOrEqual(44);
     expect(b.width).toBeGreaterThanOrEqual(44);
   }
+  // Start and Skip are separate targets: no overlap and a clear gap between them, at every width
+  const s = (await start(page).boundingBox())!;
+  const k = (await page.getByRole("button", { name: "Skip" }).boundingBox())!;
+  const gapX = Math.max(k.x - (s.x + s.width), s.x - (k.x + k.width));
+  const gapY = Math.max(k.y - (s.y + s.height), s.y - (k.y + k.height));
+  expect(Math.max(gapX, gapY)).toBeGreaterThanOrEqual(12);
   const poster = (await page.getByTestId("opening").boundingBox())!;
   expect(poster.width).toBeGreaterThanOrEqual(vp.width - 1);
   expect(poster.height).toBeGreaterThanOrEqual(vp.height - 1);

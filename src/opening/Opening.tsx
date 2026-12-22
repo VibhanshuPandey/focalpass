@@ -571,8 +571,9 @@ export function OpeningHome() {
           {/* letterbox: above the film and the bloom, below the controls (barsAt opens them into the hall) */}
           <div ref={barTop} data-testid="bars-top" aria-hidden className="absolute inset-x-0 top-0 origin-top bg-black" style={{ height: 0 }} />
           <div ref={barBottom} data-testid="bars-bottom" aria-hidden className="absolute inset-x-0 bottom-0 origin-bottom bg-black" style={{ height: 0 }} />
+          {/* Start sits above the Skip/Mute corner row (2.75rem tall + 1rem gap) so the two never share a thumb on phones */}
           {phase === "gate" && (
-            <div className="absolute inset-x-0 bottom-0 flex flex-col items-center bg-gradient-to-t from-black/80 to-transparent px-6 pt-24 pb-[max(2.5rem,env(safe-area-inset-bottom))]">
+            <div className="absolute inset-x-0 bottom-0 flex flex-col items-center bg-gradient-to-t from-black/80 to-transparent px-6 pt-24 pb-[calc(max(1rem,env(safe-area-inset-bottom))_+_3.75rem)]">
               <button
                 type="button"
                 onClick={press}
