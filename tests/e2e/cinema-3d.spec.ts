@@ -12,6 +12,14 @@ test("cinema renders with one seat mesh per tier and no console errors", async (
   expect(errors).toEqual([]);
 });
 
+test("with a mouse the top bar says click, not tap", async ({ page }) => {
+  await openCinema(page);
+  const bar = page.getByTestId("view-bar");
+  await expect(bar).toContainText("Click a block of seats");
+  await page.evaluate(() => window.__focalpass!.selectSection("stalls-1"));
+  await expect(bar).toContainText("Click a seat to see its view");
+});
+
 test("selecting a seat flies the camera to its eye-level view", async ({ page }) => {
   await openCinema(page);
   await page.evaluate(() => window.__focalpass!.selectSeat("stalls-F-7"));
