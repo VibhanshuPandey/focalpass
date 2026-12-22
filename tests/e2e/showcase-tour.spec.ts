@@ -342,6 +342,18 @@ test("a seat picked at the last stop, then back to the top: the overview", async
   await expect.poll(() => pic(page)).toBe("scroll");
 });
 
+test("a seat picked the moment the controls come back at Your turn is kept", async ({ page }) => {
+  await openHome(page);
+  await cardAt(page, 2);
+  await expect.poll(() => seatId(page), { timeout: 5_000 }).toBe("stalls-F-9");
+  await cardAt(page, 3);
+  // pick on the very frame the controls come back, inside the 150 ms the stop waits for the scroll to rest
+  await page.waitForFunction(() => getComputedStyle(document.querySelector('[data-testid="venue-canvas"]')!).pointerEvents !== "none", null, { polling: "raf", timeout: 5_000 });
+  await page.evaluate(() => window.__focalpass!.selectSeat("stalls-C-10"));
+  await page.waitForTimeout(600); // past the beat settle and the recline delay
+  expect(await seatId(page)).toBe("stalls-C-10");
+});
+
 test("Back during the tour returns to the overview, with no flight after it", async ({ page }) => {
   await openHome(page);
   await cardAt(page, 1);
