@@ -34,6 +34,7 @@ export function useTour(
   const timer = useRef(0);
   const settle = useRef(0);
   const applied = useRef<number | null>(null);
+  const applying = useRef(false);
 
   const apply = useCallback(
     (i: number) => {
@@ -43,7 +44,11 @@ export function useTour(
       // the best seat and Your turn share Row L but are not adjacent, so the flight back to L-6 comes from the not-sameSeat path (a new seat flies in upright first).
       // The seat changes before the picture, so anything watching the screen sees the stop's seat already in place.
       const sameSeat = st.mode === "seat" && st.seatId === b.seatId;
-      if (!sameSeat) st.selectSeat(b.seatId);
+      if (!sameSeat) {
+        applying.current = true;
+        st.selectSeat(b.seatId);
+        applying.current = false;
+      }
       st.setPicture(b.picture);
       st.setLighting(b.lighting);
       st.setExposure(b.exposure ?? 1);
@@ -106,6 +111,17 @@ export function useTour(
       window.clearTimeout(settle.current);
     };
   }, [enabled, cards, apply]);
+
+  // a seat the visitor picks wins over a stop still waiting for the scroll to rest (Your turn's controls show
+  // before its stop is applied): drop the wait and count the stop as done, so it does not fly back over the pick
+  useEffect(() => {
+    if (!enabled) return;
+    return store.subscribe((s, prev) => {
+      if (applying.current || !s.seatId || s.seatId === prev.seatId) return;
+      window.clearTimeout(settle.current);
+      if (beat.current !== null) applied.current = beat.current;
+    });
+  }, [enabled, store]);
 
   const disarm = useCallback(() => {
     window.clearTimeout(settle.current);

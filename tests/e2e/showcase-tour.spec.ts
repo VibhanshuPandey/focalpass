@@ -342,6 +342,35 @@ test("a seat picked at the last stop, then back to the top: the overview", async
   await expect.poll(() => pic(page)).toBe("scroll");
 });
 
+test("at Your turn the cards before it clear off the controls", async ({ page }) => {
+  await openHome(page);
+  await cardAt(page, 2);
+  await expect.poll(() => seatId(page), { timeout: 5_000 }).toBe("stalls-F-9");
+  // Your turn has started (its top is past the middle) while Row F's card is still on screen, over the view bar
+  await cardAt(page, 3, 0.45);
+  await expect.poll(() => inputOff(page), { timeout: 5_000 }).toBe(false);
+  const caption = page.getByTestId("tour-card-your-seat").getByTestId("tour-caption");
+  const box = (await caption.boundingBox())!;
+  expect(box.y + box.height).toBeGreaterThan(0); // still in the viewport
+  await expect.poll(() => caption.evaluate((el) => getComputedStyle(el).opacity), { timeout: 3_000 }).toBe("0");
+  await expect(caption).toHaveCSS("visibility", "hidden");
+  // back up to Row F: its card is there again
+  await cardAt(page, 2);
+  await expect.poll(() => caption.evaluate((el) => getComputedStyle(el).opacity), { timeout: 3_000 }).toBe("1");
+});
+
+test("a seat picked the moment the controls come back at Your turn is kept", async ({ page }) => {
+  await openHome(page);
+  await cardAt(page, 2);
+  await expect.poll(() => seatId(page), { timeout: 5_000 }).toBe("stalls-F-9");
+  await cardAt(page, 3);
+  // pick on the very frame the controls come back, inside the 150 ms the stop waits for the scroll to rest
+  await page.waitForFunction(() => getComputedStyle(document.querySelector('[data-testid="venue-canvas"]')!).pointerEvents !== "none", null, { polling: "raf", timeout: 5_000 });
+  await page.evaluate(() => window.__focalpass!.selectSeat("stalls-C-10"));
+  await page.waitForTimeout(600); // past the beat settle and the recline delay
+  expect(await seatId(page)).toBe("stalls-C-10");
+});
+
 test("Back during the tour returns to the overview, with no flight after it", async ({ page }) => {
   await openHome(page);
   await cardAt(page, 1);

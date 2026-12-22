@@ -108,6 +108,11 @@ test("if 3D fails after the WebGL check, the grid shows instead of a blank page"
   await expect(page.getByTestId("seat-grid")).toBeVisible();
 });
 
+test("on a touch screen the top bar says tap", async ({ page }) => {
+  await openCinema(page);
+  await expect(page.getByTestId("view-bar")).toContainText("Tap a block of seats");
+});
+
 test("without 3D the top bar does not tell you to drag or tap blocks", async ({ page }) => {
   await page.addInitScript(() => {
     const orig = HTMLCanvasElement.prototype.getContext;

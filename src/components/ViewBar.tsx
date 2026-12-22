@@ -13,9 +13,10 @@ const titleCase = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 /** Top bar: Back on the left (thumb/mouse start point), what you are looking at in the middle. */
 /** lookHint: how to look around in a seat view, worded for the input that does it there. */
 /** homeHref: at the top level (the whole hall), Back leaves for this page instead of hiding (the full cinema -> home). */
-type Props = { venue: Venue; layout: Layout; store: ViewStore; in3d: boolean; scores?: Scores | null; lookHint?: string; homeHref?: string };
+/** pick: the word for choosing in 3D, "Tap" on touch screens, "Click" with a mouse. */
+type Props = { venue: Venue; layout: Layout; store: ViewStore; in3d: boolean; scores?: Scores | null; lookHint?: string; homeHref?: string; pick?: "Tap" | "Click" };
 
-export function ViewBar({ venue, layout, store, in3d, scores, lookHint = "drag to look around", homeHref }: Props) {
+export function ViewBar({ venue, layout, store, in3d, scores, lookHint = "drag to look around", homeHref, pick = "Tap" }: Props) {
   const mode = useStore(store, (s) => s.mode);
   const sectionId = useStore(store, (s) => s.sectionId);
   const seatId = useStore(store, (s) => s.seatId);
@@ -25,10 +26,10 @@ export function ViewBar({ venue, layout, store, in3d, scores, lookHint = "drag t
   const seat = layout.seats.find((s) => s.id === seatId);
 
   let title = venue.name;
-  let hint = in3d ? "Tap a block of seats" : "Pick a seat";
+  let hint = in3d ? `${pick} a block of seats` : "Pick a seat";
   if (mode === "section" && section) {
     title = section.label;
-    hint = in3d ? "Tap a seat to see its view" : "Pick a seat";
+    hint = in3d ? `${pick} a seat to see its view` : "Pick a seat";
   }
   if (mode === "seat" && seat) {
     const cat = venue.categories[seat.category];

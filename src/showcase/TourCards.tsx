@@ -10,6 +10,8 @@ type Props = {
   display: string;
   /** false: no 3D on this device, each card shows its seat's still (public/showcase) instead of the live hall */
   webgl?: boolean;
+  /** the stop on screen (useTour's beat); once it hands the controls back, the cards before it fade so they never sit over them */
+  beat?: number | null;
 };
 
 /**
@@ -18,7 +20,9 @@ type Props = {
  * seat view), so the card never covers what it is talking about. Proximity: number, seat and line in one block;
  * Von Restorff: any flagged seat's score line turns amber with its flags; the best seat's says so in gold.
  */
-export function TourCards({ beats, cardRefs, scores, display, webgl = true }: Props) {
+export function TourCards({ beats, cardRefs, scores, display, webgl = true, beat = null }: Props) {
+  // Your turn starts while the card before it is still in the top half, over the view bar and seat map
+  const clearBefore = beat !== null && beats[beat]?.controls ? beat : -1;
   return (
     <div className="pointer-events-none relative z-10">
       <h1 className="sr-only">FocalPass: see the view from your seat before you book</h1>
@@ -50,9 +54,10 @@ export function TourCards({ beats, cardRefs, scores, display, webgl = true }: Pr
               )
             )}
             <div
+              data-testid="tour-caption"
               // the last stop's message is on the screen and its controls are back: the card stays out of the way
               // (screen readers still get it)
-              className={`${b.controls && webgl ? "sr-only" : ""} pointer-events-auto relative w-full max-w-sm rounded-2xl bg-[#0b0d12]/75 p-5 text-white ring-1 ring-white/10 backdrop-blur-md md:mt-[28svh]`}
+              className={`${b.controls && webgl ? "sr-only" : ""} ${i < clearBefore ? "invisible opacity-0" : "opacity-100"} pointer-events-auto relative transition-[opacity,visibility] duration-300 w-full max-w-sm rounded-2xl bg-[#0b0d12]/75 p-5 text-white ring-1 ring-white/10 backdrop-blur-md md:mt-[28svh]`}
             >
               <p className="text-xs font-medium tracking-[0.2em] text-white/55 uppercase">
                 {i + 1} / {beats.length}
