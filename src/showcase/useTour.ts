@@ -41,7 +41,8 @@ export function useTour(
       const b = TOUR[i];
       const st = store.getState();
       window.clearTimeout(timer.current);
-      // the best seat and Your turn share Row L but are not adjacent, so the flight back to L-6 comes from the not-sameSeat path (a new seat flies in upright first).
+      // The best seat and Your turn share Row L but are not adjacent, so the flight back to L-6 comes from
+      // the not-sameSeat path (a new seat flies in upright first).
       // The seat changes before the picture, so anything watching the screen sees the stop's seat already in place.
       const sameSeat = st.mode === "seat" && st.seatId === b.seatId;
       if (!sameSeat) {
