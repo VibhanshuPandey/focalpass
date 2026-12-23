@@ -83,6 +83,7 @@ export function HallLights({ venue, store, apiRef }: { venue: Venue; store: View
   // exposure eases with the same 1.2 s as the lights (the screen material is not tone-mapped: only the hall changes)
   useFrame(({ gl }) => {
     const e = ev.current;
+    if (e.shown === e.to && gl.toneMappingExposure === e.to) return; // settled: nothing to ease
     const k = e.start < 0 ? 1 : Math.min(1, (performance.now() / 1000 - e.start) / SECONDS);
     e.shown = e.from + (e.to - e.from) * k * k * (3 - 2 * k);
     if (gl.toneMappingExposure !== e.shown) gl.toneMappingExposure = e.shown;

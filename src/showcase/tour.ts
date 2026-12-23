@@ -42,7 +42,7 @@ export const TOUR: readonly TourBeat[] = [
     title: "Row A, Seat 11",
     body: "Too close. Neck up the whole film. FocalPass tells you before you book.",
   },
-  { id: "your-seat", seatId: "stalls-F-9", recline: 0, lighting: "preshow", picture: "film", controls: false, title: "Row F, Seat 9", body: "This is your view. Before you pay." },
+  { id: "your-seat", seatId: "stalls-F-9", recline: 0, lighting: "preshow", picture: "film", controls: false, title: "Row F, Seat 9", body: "A bit close to the screen. Now you know, before you pay." },
   { id: "your-turn", seatId: "recliners-L-6", recline: 1, lighting: "film", exposure: BEST_SEAT_EXPOSURE, picture: "yourturn", controls: true, title: "Your turn", body: "Pick any seat on the map." },
 ];
 

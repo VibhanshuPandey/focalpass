@@ -62,7 +62,17 @@ test("Back goes seat -> section -> overview", async ({ page }) => {
 test("clicking a section then a seat with the mouse works", async ({ page }) => {
   await openCinema(page);
   await cameraSettled(page);
-  const at = () => page.evaluate(() => window.__focalpass!.seatScreen("stalls-F-11"));
+  // click only once a raycast at that pixel really finds F-11 (the kit can still be swapping LODs under load)
+  const at = async () => {
+    let p = { x: 0, y: 0 };
+    await expect
+      .poll(async () => {
+        p = await page.evaluate(() => window.__focalpass!.seatScreen("stalls-F-11"));
+        return (await page.evaluate(({ x, y }) => window.__focalpass!.hitAt(x, y), p))?.seatId;
+      }, { timeout: 20_000 })
+      .toBe("stalls-F-11");
+    return p;
+  };
   let p = await at();
   await page.mouse.click(p.x, p.y);
   await expect.poll(() => page.evaluate(() => window.__focalpass!.view().mode)).toBe("section");
