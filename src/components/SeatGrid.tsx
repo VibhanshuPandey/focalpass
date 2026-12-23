@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, type CSSProperties } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { useStore } from "zustand";
 import type { Layout, Seat } from "@/venue/layout";
 import type { Venue } from "@/venue/schema";
@@ -11,6 +11,8 @@ import { accessNotes } from "./seatLabel";
 import type { Scores } from "@/venue/scores";
 import { bestInCategory } from "@/venue/scores";
 import { topSeatIds } from "@/venue/minimap";
+import { PriceLegend } from "./PriceLegend";
+import { SELECTED, SOLD, SOLD_STRIKE } from "./seatColours";
 
 const titleCase = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
@@ -28,7 +30,6 @@ type Props = {
   style?: CSSProperties;
 };
 
-const SOLD = "#16181d";
 const STAR = "#f5c542";
 
 /**
@@ -71,6 +72,16 @@ export function SeatGrid({ venue, layout, store, occupancy, onPick, scores, foll
     }
   };
 
+  // The open tab can sit past the right edge of the strip (the phone sheet opens on Recliners Right):
+  // scroll the strip itself so it is in view, never the page.
+  const tabs = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const list = tabs.current;
+    const el = list?.querySelector<HTMLElement>('[aria-selected="true"]');
+    if (!list || !el) return;
+    list.scrollLeft = el.offsetLeft - (list.clientWidth - el.offsetWidth) / 2;
+  }, [section?.id]);
+
   const rows = useMemo(() => {
     const ids = new Set(section?.seatIds);
     const byRow = new Map<string, Seat[]>();
@@ -80,7 +91,7 @@ export function SeatGrid({ venue, layout, store, occupancy, onPick, scores, foll
 
   return (
     <div className={className} style={style} data-testid="seat-grid">
-      <div role="tablist" aria-label="Sections" className="flex gap-2 overflow-x-auto px-3 pb-3">
+      <div ref={tabs} role="tablist" aria-label="Sections" className="relative flex gap-2 overflow-x-auto px-3 pb-3">
         {layout.sections.map((s) => (
           <button
             key={s.id}
@@ -116,6 +127,10 @@ export function SeatGrid({ venue, layout, store, occupancy, onPick, scores, foll
           </button>
         </div>
       )}
+
+      <div className="px-3 pb-3">
+        <PriceLegend venue={venue} compact />
+      </div>
 
       <div className="mx-3 mb-4 rounded-sm bg-gradient-to-b from-white/70 to-white/10 py-1 text-center text-[10px] font-semibold tracking-[0.3em] text-[#0b0d12]">
         SCREEN
@@ -155,7 +170,8 @@ export function SeatGrid({ venue, layout, store, occupancy, onPick, scores, foll
                     onClick={() => onPick(s)}
                     style={{
                       // a sold wheelchair space must read as sold; the access blue stays as its outline
-                      backgroundColor: selected ? "#ffffff" : sold ? SOLD : wheelchair ? ACCESS_BLUE : cat?.color,
+                      backgroundColor: selected ? SELECTED : sold ? SOLD : wheelchair ? ACCESS_BLUE : cat?.color,
+                      backgroundImage: sold && !selected ? SOLD_STRIKE : undefined,
                       boxShadow: edges.join(", ") || undefined,
                     }}
                     className={`relative flex size-11 items-center justify-center rounded-md ${dim ? "opacity-25" : ""} text-xs font-semibold shadow-sm ring-white transition hover:ring-2 focus-visible:ring-2 focus-visible:outline-none ${

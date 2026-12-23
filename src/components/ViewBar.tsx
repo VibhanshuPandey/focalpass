@@ -7,6 +7,7 @@ import type { ViewStore } from "@/state/view";
 import { accessNotes } from "./seatLabel";
 import { flagWords } from "./scoreWords";
 import type { Scores } from "@/venue/scores";
+import type { Occupancy } from "@/state/occupancy";
 
 const titleCase = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
@@ -14,9 +15,10 @@ const titleCase = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 /** lookHint: how to look around in a seat view, worded for the input that does it there. */
 /** homeHref: at the top level (the whole hall), Back leaves for this page instead of hiding (the full cinema -> home). */
 /** pick: the word for choosing in 3D, "Tap" on touch screens, "Click" with a mouse. */
-type Props = { venue: Venue; layout: Layout; store: ViewStore; in3d: boolean; scores?: Scores | null; lookHint?: string; homeHref?: string; pick?: "Tap" | "Click" };
+/** occupancy: a sold seat can still be previewed; the bar says so first. */
+type Props = { venue: Venue; layout: Layout; store: ViewStore; in3d: boolean; scores?: Scores | null; lookHint?: string; homeHref?: string; pick?: "Tap" | "Click"; occupancy?: Occupancy };
 
-export function ViewBar({ venue, layout, store, in3d, scores, lookHint = "drag to look around", homeHref, pick = "Tap" }: Props) {
+export function ViewBar({ venue, layout, store, in3d, scores, lookHint = "drag to look around", homeHref, pick = "Tap", occupancy }: Props) {
   const mode = useStore(store, (s) => s.mode);
   const sectionId = useStore(store, (s) => s.sectionId);
   const seatId = useStore(store, (s) => s.seatId);
@@ -36,7 +38,8 @@ export function ViewBar({ venue, layout, store, in3d, scores, lookHint = "drag t
     title = `${titleCase(seat.category)} · Row ${seat.row} · Seat ${seat.number}`;
     const price = cat ? `₹${cat.price}` : "";
     const notes = accessNotes(seat);
-    hint = (in3d ? [price, ...notes, lookHint] : [price, ...notes]).filter(Boolean).join(" · ");
+    const sold = occupancy?.seats[seat.id] === "sold" ? "Sold, preview only" : "";
+    hint = (in3d ? [sold, price, ...notes, lookHint] : [sold, price, ...notes]).filter(Boolean).join(" · ");
   }
   const sc = mode === "seat" && seat ? scores?.seats[seat.id] : undefined;
   const scoreLine = sc ? [`View score ${sc.score}`, ...flagWords(sc.flags)].join(" · ") : null;

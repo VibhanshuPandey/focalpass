@@ -1,6 +1,6 @@
 {
  "venue": "grand-cinema",
- "venueHash": "f8e5c6b51df9ff6a63301876326da45c192dacd1",
+ "venueHash": "3a9e06509f98f6a452b11f1801af9b48c8c2876d",
  "layoutHash": "d1eb35e1281295cc546627b9775aa540747350bb",
  "formula": "C-value 40% (0 at <= 0 mm, 60 at 60 mm, 100 at >= 120 mm) + vertical angle 20% (100 at <= 25 deg, 0 at >= 45 deg) + horizontal angle 20% (100 at 45 deg, 0 at <= 20 and >= 80 deg) + off-centre 20% (100 at 0 deg, 0 at >= 40 deg); upright, Scope, every seat in front occupied",
  "seats": {

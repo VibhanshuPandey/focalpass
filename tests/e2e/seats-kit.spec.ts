@@ -80,6 +80,8 @@ test("a sold seat can be previewed and shows as sold in 3D and in the grid", asy
   await page.getByRole("group", { name: "View mode" }).getByRole("button", { name: "Seats" }).click();
   const btn = page.getByTestId("seat-grid").getByRole("button", { name: new RegExp(`Row ${sold.row} Seat ${sold.number}\\b`) });
   await expect(btn).toHaveAttribute("data-status", "sold");
+  // the view bar says it is sold, not only the colour
+  await expect(page.getByTestId("view-bar")).toContainText("Sold, preview only");
 });
 
 test("an available seat in seat view glows the selected accent", async ({ page }) => {

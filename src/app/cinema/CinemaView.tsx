@@ -168,7 +168,7 @@ export function CinemaView({
             <MiniMapPhone venue={venue} layout={layout} store={store} occupancy={occupancy} scores={scores} onPick={(seat) => store.getState().selectSeat(seat.id)} />
           </>
         )}
-        {!uiHidden && <ViewBar venue={venue} layout={layout} store={store} in3d={webgl && display === "3d"} scores={scores} lookHint={lookHint} homeHref={homeHref} pick={coarse ? "Tap" : "Click"} />}
+        {!uiHidden && <ViewBar venue={venue} layout={layout} store={store} in3d={webgl && display === "3d"} scores={scores} lookHint={lookHint} homeHref={homeHref} pick={coarse ? "Tap" : "Click"} occupancy={occupancy} />}
         {uiHidden ? null : webgl ? (
           <div className="pointer-events-none absolute inset-x-0 bottom-4 z-10 flex flex-col items-center gap-2">
             {showDock && <SeatDock layout={layout} store={store} />}

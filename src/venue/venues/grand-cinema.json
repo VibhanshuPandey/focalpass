@@ -10,7 +10,7 @@
   },
   "categories": {
     "silver": {
-      "color": "#9aa4b2",
+      "color": "#4fb3a0",
       "price": 250,
       "variant": "silver"
     },
@@ -20,7 +20,7 @@
       "variant": "gold"
     },
     "recliner": {
-      "color": "#b4473f",
+      "color": "#a07ae0",
       "price": 650
     }
   },
