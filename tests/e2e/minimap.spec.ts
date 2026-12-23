@@ -1,6 +1,11 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import scores from "../../src/venue/scores/grand-cinema.json";
+import cinema from "../../src/venue/venues/grand-cinema.json";
+import { parseVenue } from "../../src/venue/schema";
+import { layoutVenue } from "../../src/venue/layout";
 import { cameraSettled, openCinema } from "./helpers";
+
+const layout = layoutVenue(parseVenue(cinema));
 
 type S = { rankInCategory: number; category: string };
 const seats = scores.seats as Record<string, S>;
@@ -127,6 +132,27 @@ test.describe("phone seat map", () => {
     await sheet.getByRole("tab", { name: "Recliners Left" }).tap();
     await sheet.getByRole("button", { name: "Close" }).tap();
     expect((await view(page)).mode).toBe("overview");
+  });
+
+  test("the sheet opens with the current block's tab in view and a key for every colour", async ({ page }) => {
+    // the last tab in the strip sits past the right edge at phone widths
+    const last = layout.sections[layout.sections.length - 1];
+    await openCinema(page);
+    await page.evaluate((id) => window.__focalpass!.selectSeat(id), last.seatIds[0]);
+    await cameraSettled(page);
+    await page.getByRole("button", { name: "Open seat map" }).tap();
+    const sheet = page.getByRole("dialog", { name: "Seat map" });
+    const tab = sheet.getByRole("tab", { name: last.label });
+    await expect(tab).toHaveAttribute("aria-selected", "true");
+    const strip = (await sheet.getByRole("tablist").boundingBox())!;
+    await expect.poll(async () => {
+      const t = (await tab.boundingBox())!;
+      return t.x >= strip.x && t.x + t.width <= strip.x + strip.width;
+    }).toBe(true);
+    const key = sheet.getByTestId("seat-key");
+    await expect(key).toContainText("Sold");
+    await expect(key).toContainText("Your seat");
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
   });
 
   test("Close shuts the sheet and the page still scrolls", async ({ page }) => {
