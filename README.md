@@ -1,36 +1,63 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# FocalPass
 
-## Getting Started
+See the screen from your seat before you book it.
 
-First, run the development server:
+FocalPass is a 3D seat-view demo for ticketing. Open a cinema, tap any seat, and the
+camera flies there and shows you the real view at eye level: how big the screen is,
+how far you have to look up, whose head is in the way. Every seat also gets a score,
+so "is Row F too close?" has an answer before you pay.
+
+## What it does
+
+- **The hall is built from data.** One venue JSON (240 seats, two tiers, aisles,
+  recliners, wheelchair and companion spaces) drives the 3D hall, the 2D seat map and
+  the scores.
+- **Fly to any seat and look around** at eye level, with a recline toggle on recliner
+  seats. Desktop goes overview, then section, then seat; phones get a 3D view and a
+  thumb-sized 2D seat map.
+- **Seat scores, 0 to 100**, from sightline clearance (C-value), vertical and
+  horizontal viewing angle, and distance off-centre.
+- **A 10-second opening**, rendered in Blender and cross-faded frame-exact into the
+  live WebGL hall, followed by a short guided tour of the best and worst seats.
+- **It degrades properly.** Reduced motion skips the animation, and a phone without
+  WebGL gets the full 2D seat map instead of a blank canvas.
+
+## Stack
+
+Next.js 16, React 19, TypeScript, three.js with react-three-fiber and drei, zustand,
+zod. The seat and hall kit and the opening are built by Python scripts that drive
+Blender, so every asset can be rebuilt from source.
+
+## Testing
+
+- 186 unit tests (Vitest): layout, scores, camera paths, tour state.
+- Browser tests (Playwright) at desktop 1440 and phone widths 360 and 390.
+- Production-build budget tests for draw calls and triangle counts.
+- Checked on a budget Android phone (Adreno 619): 50 to 60 fps through the opening
+  and the tour.
+
+## Run it
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+pnpm install
+pnpm dev          # http://localhost:3100
+pnpm test         # unit tests
+pnpm e2e          # browser tests
+pnpm e2e:prod     # production build checks
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Status
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+The cinema is done. Next: an arena, a cricket stadium and a theatre with a balcony from
+the same engine, then booking with seat holds.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Credits
 
-## Learn More
+Sounds are CC0 from Freesound, and the title font is Big Shoulders (SIL OFL 1.1). Full
+list in [art/opening/SOUNDS.md](art/opening/SOUNDS.md) and
+[art/opening/CREDITS.md](art/opening/CREDITS.md).
 
-To learn more about Next.js, take a look at the following resources:
+## Licence
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Copyright (c) 2026 Vibhanshu Pandey. All rights reserved. The code is public to read;
+no licence is granted to copy, modify or redistribute it.
